@@ -1,13 +1,3 @@
-import { normalizeTopologyDefinition } from './topologySchema.js';
-import { suggestRouterAddress, suggestServerAddress, suggestAccessSubnet } from './addressPlanner.js';
-import {
-  ACCESS_TECHNOLOGIES,
-  DEFAULT_ACCESS_TECHNOLOGY,
-  CORE_LINK_DEFAULTS,
-  SERVER_SERVICES,
-  DEFAULT_SERVER_SERVICE
-} from './networkCatalog.js';
-
 export const CHANGE_TYPES = {
   RELOADED: 'reloaded',
   STRUCTURE: 'structure',
@@ -15,15 +5,17 @@ export const CHANGE_TYPES = {
   POSITION: 'position'
 };
 
-// Editable copy of a topology definition; every mutation notifies the listeners with the kind of change
+// Editable copy of a topology definition; every mutation notifies the listeners with the kind of change.
+// The profile supplies what depends on the kind of network: normalisation and default values of new elements.
 export class TopologyDocument {
-  constructor(topologyDefinition) {
+  constructor(topologyDefinition, topologyProfile) {
+    this.topologyProfile = topologyProfile;
     this.changeListeners = new Set();
     this.load(topologyDefinition);
   }
 
   load(topologyDefinition) {
-    this.definition = normalizeTopologyDefinition(structuredClone(topologyDefinition));
+    this.definition = this.topologyProfile.normalize(structuredClone(topologyDefinition));
     this.notify(CHANGE_TYPES.RELOADED);
   }
 
@@ -67,33 +59,7 @@ export class TopologyDocument {
   }
 
   createNodeDefaults(nodeType) {
-    switch (nodeType) {
-      case 'router': {
-        const id = this.createUniqueId('R');
-        return { id, type: 'router', label: id, ip: suggestRouterAddress(this.definition) };
-      }
-      case 'access': {
-        const technology = ACCESS_TECHNOLOGIES[DEFAULT_ACCESS_TECHNOLOGY];
-        return {
-          id: this.createUniqueId('acceso-'),
-          type: 'access',
-          label: `Acceso ${technology.label}`,
-          accessTechnology: DEFAULT_ACCESS_TECHNOLOGY,
-          subnet: suggestAccessSubnet(this.definition),
-          hostedAgentClasses: [...technology.defaultHostedClasses]
-        };
-      }
-      case 'server':
-        return {
-          id: this.createUniqueId('servidor-'),
-          type: 'server',
-          label: SERVER_SERVICES[DEFAULT_SERVER_SERVICE].label,
-          service: DEFAULT_SERVER_SERVICE,
-          ip: suggestServerAddress(this.definition)
-        };
-      default:
-        throw new Error(`Unknown node type: ${nodeType}`);
-    }
+    return this.topologyProfile.createNodeDefaults(nodeType, this.definition, (prefix) => this.createUniqueId(prefix));
   }
 
   updateNode(nodeId, changes) {
@@ -136,11 +102,8 @@ export class TopologyDocument {
     return link;
   }
 
-  // A link that touches an access network takes the typical parameters of its technology
   getLinkDefaults(sourceNodeId, targetNodeId) {
-    const accessNode = [this.getNode(sourceNodeId), this.getNode(targetNodeId)].find((node) => node.type === 'access');
-    const technology = accessNode ? ACCESS_TECHNOLOGIES[accessNode.accessTechnology] : null;
-    return { ...(technology ? technology.linkDefaults : CORE_LINK_DEFAULTS) };
+    return this.topologyProfile.getLinkDefaults(this.getNode(sourceNodeId), this.getNode(targetNodeId));
   }
 
   updateLink(linkId, changes) {

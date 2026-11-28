@@ -1,0 +1,65 @@
+import { RoutingTable } from '../../topology/routing.js';
+
+const REFERENCE_BANDWIDTH_MBPS = 100000;
+const MINIMUM_IGP_COST = 1;
+
+export const ROUTING_ALGORITHMS = {
+  igp: { label: 'IGP (coste según ancho de banda)', flexAlgorithmNumber: 0 },
+  flexAlgoLatency: { label: 'Flex-Algo 128 (mínima latencia)', flexAlgorithmNumber: 128 }
+};
+
+// One routing table per algorithm (IS-IS/OSPF-like cost or Flex-Algo minimum delay); tables are rebuilt after link changes
+export class PathPlanner {
+  constructor(networkModel) {
+    this.networkModel = networkModel;
+    this.routingTablesByAlgorithm = new Map();
+  }
+
+  invalidate() {
+    this.routingTablesByAlgorithm.clear();
+  }
+
+  getRoutingTable(algorithmId) {
+    if (!this.routingTablesByAlgorithm.has(algorithmId)) {
+      const getLinkWeight =
+        algorithmId === 'flexAlgoLatency'
+          ? (link) => link.latencyMs
+          : (link) => Math.max(MINIMUM_IGP_COST, REFERENCE_BANDWIDTH_MBPS / link.bandwidthMbps);
+      this.routingTablesByAlgorithm.set(
+        algorithmId,
+        new RoutingTable(this.networkModel.topology, {
+          getLinkWeight,
+          isLinkUsable: (link) => this.networkModel.isLinkUp(link.id),
+          canTransit: (nodeId) => this.networkModel.isRouter(nodeId)
+        })
+      );
+    }
+    return this.routingTablesByAlgorithm.get(algorithmId);
+  }
+
+  selectAlgorithm(sliceId, settings) {
+    return settings.flexAlgoEnabled && sliceId === 'urllc' ? 'flexAlgoLatency' : 'igp';
+  }
+
+  findPath(sourceNodeId, destinationNodeId, algorithmId) {
+    return this.getRoutingTable(algorithmId).getRoute(sourceNodeId, destinationNodeId);
+  }
+
+  // Anycast-like choice: the reachable data network with the lowest propagation latency
+  findNearestDataNetworkPath(accessId, algorithmId) {
+    let bestPath = null;
+    let bestLatencyMs = Infinity;
+    for (const dataNetwork of this.networkModel.dataNetworks) {
+      const path = this.findPath(accessId, dataNetwork.id, algorithmId);
+      if (!path) {
+        continue;
+      }
+      const latencyMs = path.links.reduce((total, link) => total + link.latencyMs, 0);
+      if (latencyMs < bestLatencyMs) {
+        bestLatencyMs = latencyMs;
+        bestPath = path;
+      }
+    }
+    return bestPath;
+  }
+}

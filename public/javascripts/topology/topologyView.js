@@ -14,29 +14,25 @@ const ELEMENT_CLASSES = {
   HAS_ERROR: 'has-error'
 };
 
-const TOPOLOGY_STYLE = [
-  {
-    selector: 'node',
-    style: {
-      label: 'data(label)',
-      'text-wrap': 'wrap',
-      'text-valign': 'bottom',
-      'text-margin-y': 6,
-      'font-family': 'Barlow, Helvetica Neue, Arial, sans-serif',
-      'font-size': 12,
-      color: '#1B2A3A',
-      'text-background-color': '#EEF2F6',
-      'text-background-opacity': 0.85,
-      'text-background-padding': 2
-    }
-  },
-  { selector: 'node[type = "router"]', style: { shape: 'ellipse', width: 38, height: 38, 'background-color': '#2F5BEA' } },
-  {
-    selector: 'node[type = "access"]',
-    style: { shape: 'round-rectangle', width: 48, height: 30, 'background-color': '#FFFFFF', 'border-width': 2, 'border-color': '#1B2A3A' }
-  },
-  { selector: 'node[type = "server"]', style: { shape: 'rectangle', width: 34, height: 40, 'background-color': '#1B2A3A' } },
-  { selector: 'edge', style: { width: 'data(width)', 'line-color': '#9AA9BA', 'curve-style': 'straight' } },
+const BASE_NODE_STYLE = {
+  selector: 'node',
+  style: {
+    label: 'data(label)',
+    'text-wrap': 'wrap',
+    'text-valign': 'bottom',
+    'text-margin-y': 6,
+    'font-family': 'Barlow, Helvetica Neue, Arial, sans-serif',
+    'font-size': 12,
+    color: '#1B2A3A',
+    'text-background-color': '#EEF2F6',
+    'text-background-opacity': 0.85,
+    'text-background-padding': 2
+  }
+};
+
+const BASE_EDGE_STYLE = { selector: 'edge', style: { width: 'data(width)', 'line-color': '#9AA9BA', 'curve-style': 'straight' } };
+
+const INTERACTION_STYLES = [
   { selector: `node.${ELEMENT_CLASSES.HAS_ERROR}`, style: { 'border-width': 3, 'border-color': ERROR_COLOR } },
   { selector: `edge.${ELEMENT_CLASSES.HAS_ERROR}`, style: { 'line-color': ERROR_COLOR, 'line-style': 'dashed' } },
   { selector: `node.${ELEMENT_CLASSES.SELECTED}`, style: { 'border-width': 4, 'border-color': HIGHLIGHT_COLOR } },
@@ -44,20 +40,20 @@ const TOPOLOGY_STYLE = [
   { selector: `node.${ELEMENT_CLASSES.LINK_SOURCE}`, style: { 'border-width': 4, 'border-style': 'dashed', 'border-color': HIGHLIGHT_COLOR } }
 ];
 
-function buildNodeLabel(node, agentCount) {
-  const addressLine = node.subnet || node.ip || '';
-  const agentLine = node.type === 'access' ? `\n${agentCount || 0} agentes` : '';
-  return `${node.label}\n${addressLine}${agentLine}`;
+// The presentation decides node shapes, labels and purely visual extra elements (for example control channels)
+function buildStylesheet(presentation) {
+  return [BASE_NODE_STYLE, BASE_EDGE_STYLE, ...presentation.nodeStyles, ...(presentation.extraStyles || []), ...INTERACTION_STYLES];
 }
 
 export class TopologyView {
-  constructor(containerElement, topologyDefinition) {
+  constructor(containerElement, topologyDefinition, presentation) {
     this.containerElement = containerElement;
-    this.agentCountByNodeId = {};
+    this.presentation = presentation;
+    this.annotationByNodeId = {};
     this.nodesById = new Map();
     this.cy = cytoscape({
       container: containerElement,
-      style: TOPOLOGY_STYLE,
+      style: buildStylesheet(presentation),
       autoungrabify: true,
       autounselectify: true,
       boxSelectionEnabled: false,
@@ -81,9 +77,11 @@ export class TopologyView {
   // Synchronises the graph with the definition, keeping existing elements so pan, zoom and link widths survive edits
   renderDefinition(topologyDefinition) {
     this.nodesById = new Map(topologyDefinition.nodes.map((node) => [node.id, node]));
+    const extraElements = this.presentation.buildExtraElements(topologyDefinition);
     const wantedElementIds = new Set([
       ...topologyDefinition.nodes.map((node) => node.id),
-      ...topologyDefinition.links.map((link) => link.id)
+      ...topologyDefinition.links.map((link) => link.id),
+      ...extraElements.map((element) => element.data.id)
     ]);
 
     this.cy.batch(() => {
@@ -93,7 +91,12 @@ export class TopologyView {
         }
       });
       for (const node of topologyDefinition.nodes) {
-        const nodeData = { id: node.id, type: node.type, label: buildNodeLabel(node, this.agentCountByNodeId[node.id]) };
+        const nodeData = {
+          id: node.id,
+          type: node.type,
+          technology: node.accessTechnology || '',
+          label: this.presentation.buildNodeLabel(node, this.annotationByNodeId[node.id])
+        };
         const existingNode = this.cy.getElementById(node.id);
         if (existingNode.empty()) {
           this.cy.add({ group: 'nodes', data: nodeData, position: { ...node.position } });
@@ -110,13 +113,22 @@ export class TopologyView {
           });
         }
       }
+      for (const extraElement of extraElements) {
+        const existingElement = this.cy.getElementById(extraElement.data.id);
+        if (existingElement.empty()) {
+          this.cy.add({ ...extraElement, classes: `${extraElement.classes || ''} view-extra` });
+        } else {
+          existingElement.data(extraElement.data);
+        }
+      }
     });
   }
 
-  setAgentCounts(agentCountByNodeId) {
-    this.agentCountByNodeId = agentCountByNodeId;
+  // Annotations are extra per-node values that the presentation shows in the labels (for example agent counts)
+  setNodeAnnotations(annotationByNodeId) {
+    this.annotationByNodeId = annotationByNodeId;
     for (const [nodeId, node] of this.nodesById) {
-      this.cy.getElementById(nodeId).data('label', buildNodeLabel(node, agentCountByNodeId[nodeId]));
+      this.cy.getElementById(nodeId).data('label', this.presentation.buildNodeLabel(node, annotationByNodeId[nodeId]));
     }
   }
 
@@ -138,7 +150,11 @@ export class TopologyView {
   }
 
   onLinkTap(listener) {
-    this.cy.on('tap', 'edge', (event) => listener(event.target.id()));
+    this.cy.on('tap', 'edge', (event) => {
+      if (!event.target.hasClass('view-extra')) {
+        listener(event.target.id());
+      }
+    });
   }
 
   onNodeMoved(listener) {
@@ -180,7 +196,31 @@ export class TopologyView {
   }
 
   resetLinkLoads() {
-    this.cy.edges().forEach((edge) => edge.data('width', BASE_LINK_WIDTH_PX));
+    this.cy.edges().forEach((edge) => {
+      edge.data('width', BASE_LINK_WIDTH_PX);
+      edge.removeStyle('line-color');
+    });
+  }
+
+  // Explicit width and colour per link, for views that encode utilisation rather than volume
+  setLinkAppearance(appearanceByLinkId) {
+    this.cy.batch(() => {
+      for (const [linkId, appearance] of Object.entries(appearanceByLinkId)) {
+        const edge = this.cy.getElementById(linkId);
+        if (edge.empty()) {
+          continue;
+        }
+        edge.data('width', appearance.width);
+        if (appearance.color) {
+          edge.style('line-color', appearance.color);
+        }
+        edge.style('line-style', appearance.lineStyle || 'solid');
+      }
+    });
+  }
+
+  getZoom() {
+    return this.cy.zoom();
   }
 
   // Returns null when the node no longer exists (for example, after an edit)

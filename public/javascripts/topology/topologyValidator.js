@@ -2,6 +2,8 @@ import { isValidIpv4, isValidCidr, subnetsOverlap, isAddressInSubnet, getAgentCa
 import { SERVER_SERVICES } from './networkCatalog.js';
 import { TRAFFIC_CLASSES } from '../shared/trafficClasses.js';
 import { DEFAULT_TRAFFIC_PROFILE } from '../shared/trafficProfile.js';
+import { ValidationReport, describeNode } from './validationReport.js';
+import { findUnreachableNodeIds } from './graphConnectivity.js';
 
 const SERVICE_REQUIRED_BY_CLASS = {
   'human-mobile': ['web', 'social'],
@@ -10,29 +12,6 @@ const SERVICE_REQUIRED_BY_CLASS = {
   genai: ['social'],
   sensor: ['iot']
 };
-
-class ValidationReport {
-  constructor() {
-    this.errors = [];
-    this.warnings = [];
-  }
-
-  addError(message, elementId = null) {
-    this.errors.push({ message, elementId });
-  }
-
-  addWarning(message, elementId = null) {
-    this.warnings.push({ message, elementId });
-  }
-
-  isValid() {
-    return this.errors.length === 0;
-  }
-}
-
-function describeNode(node) {
-  return node.label && node.label !== node.id ? `"${node.label}" (${node.id})` : `"${node.id}"`;
-}
 
 function formatAgentCount(agentCount) {
   return `${agentCount} ${agentCount === 1 ? 'agente' : 'agentes'}`;
@@ -93,25 +72,9 @@ function validateConnectivity(definition, report) {
     report.addError('La red está vacía.');
     return;
   }
-  const neighborsByNodeId = new Map(definition.nodes.map((node) => [node.id, []]));
-  for (const link of definition.links) {
-    neighborsByNodeId.get(link.source).push(link.target);
-    neighborsByNodeId.get(link.target).push(link.source);
-  }
-  const reachedNodeIds = new Set([definition.nodes[0].id]);
-  const pendingNodeIds = [definition.nodes[0].id];
-  while (pendingNodeIds.length > 0) {
-    for (const neighborNodeId of neighborsByNodeId.get(pendingNodeIds.pop())) {
-      if (!reachedNodeIds.has(neighborNodeId)) {
-        reachedNodeIds.add(neighborNodeId);
-        pendingNodeIds.push(neighborNodeId);
-      }
-    }
-  }
-  for (const node of definition.nodes) {
-    if (!reachedNodeIds.has(node.id)) {
-      report.addError(`${describeNode(node)} no está conectado con el resto de la red.`, node.id);
-    }
+  for (const nodeId of findUnreachableNodeIds(definition.nodes, definition.links)) {
+    const node = definition.nodes.find((candidate) => candidate.id === nodeId);
+    report.addError(`${describeNode(node)} no está conectado con el resto de la red.`, node.id);
   }
 }
 

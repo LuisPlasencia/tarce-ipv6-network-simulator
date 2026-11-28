@@ -8,7 +8,12 @@ router.get('/', function(req, res, next) {
 
 /* GET simulate page. */
 router.get('/simulate', function(req, res, next) {
-  res.render('simulate', { title: 'Simulador | Trabajo de TARCE', currentPage: 'simulate' });
+  res.render('simulate', { title: 'Internet muerta | Trabajo de TARCE', currentPage: 'simulate' });
+});
+
+/* GET IPv6 and network slicing lab page. */
+router.get('/slicing', function(req, res, next) {
+  res.render('slicing', { title: 'Red IPv6 y slicing | Trabajo de TARCE', currentPage: 'slicing' });
 });
 
 /* GET real Internet data page. */

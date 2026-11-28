@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="es">
+  <%- include('partials/head') %>
+  <body>
+    <%- include('partials/nav') %>
+    <main class="page simulate-page lab-page">
+      <h1 class="page-title">Red IPv6 y network slicing</h1>
+      <p class="page-lead">Una red de operador IPv6 con accesos 5G, FTTH, xDSL y WiFi. Cambia el tráfico en tiempo real y observa cómo los slices, el controlador SDN, los contenedores de la nube y los agentes zero-touch reaccionan, y qué protocolos viajan por el plano de control y por el de usuario.</p>
+      <p class="simulation-disclaimer">Modelo fluido de colas por slice con paquetes trazadores. Los mensajes de control se representan, no se ejecuta software real. El paso de 5QI a DSCP es configuración de cada operador (aquí, RFC 4594).</p>
+
+      <div id="lab-workspace" class="lab-workspace">
+      <div class="simulator-layout">
+        <section class="network-panel" aria-label="Topología de red">
+          <div id="stage-slot" class="stage-slot">
+            <div id="lab-stage" class="network-stage lab-stage">
+              <div id="topology-view" class="topology-view"></div>
+              <canvas id="lane-layer" class="packet-layer" aria-hidden="true"></canvas>
+              <canvas id="container-layer" class="packet-layer" aria-hidden="true"></canvas>
+              <canvas id="packet-layer" class="packet-layer" aria-hidden="true"></canvas>
+              <div class="stage-toolbar">
+                <button type="button" id="stage-play-button" class="stage-button">Iniciar</button>
+                <button type="button" id="freeze-button" class="stage-button" aria-pressed="false" title="Detiene los paquetes donde están para inspeccionarlos">Congelar</button>
+                <button type="button" id="fullscreen-button" class="stage-button" aria-pressed="false">Pantalla completa</button>
+                <button type="button" id="floating-return-button" class="stage-button" hidden>Volver al grafo</button>
+                <button type="button" id="floating-close-button" class="stage-button" aria-label="Cerrar la miniatura" hidden>×</button>
+              </div>
+              <span id="lab-time" class="lab-time" aria-live="off">0 s</span>
+              <p id="freeze-banner" class="freeze-banner" hidden>Vista congelada: pasa el ratón por encima de un paquete o púlsalo.</p>
+              <div id="packet-tooltip" class="packet-tooltip" role="tooltip" hidden></div>
+              <div id="packet-card" class="packet-card" role="dialog" aria-label="Detalles del paquete" hidden></div>
+            </div>
+          </div>
+          <section class="slice-insight" aria-labelledby="slice-insight-title">
+            <h2 id="slice-insight-title" class="panel-heading">Slices: configuración y ocupación</h2>
+            <p id="slice-mode" class="slice-mode"></p>
+            <p class="panel-hint slice-insight-hint">Pulsa una slice para resaltar sus paquetes y carriles. Pulsa un enlace o una red de acceso del grafo para ver cómo se reparte su capacidad; por defecto se muestra el enlace más cargado.</p>
+            <div class="slice-insight-grid">
+              <div id="slice-cards" class="slice-cards"></div>
+              <div id="resource-occupancy" class="resource-occupancy" aria-live="off"></div>
+            </div>
+          </section>
+          <div id="lab-legend" class="lab-legend"></div>
+        </section>
+
+        <aside class="side-panel">
+          <div class="mode-tabs mode-tabs-3" role="tablist" aria-label="Modo de trabajo">
+            <button type="button" role="tab" id="simulation-tab" class="mode-tab" aria-controls="simulation-panel" aria-selected="true">Simulación</button>
+            <button type="button" role="tab" id="traffic-tab" class="mode-tab" aria-controls="traffic-panel" aria-selected="false">Tráfico</button>
+            <button type="button" role="tab" id="editor-tab" class="mode-tab" aria-controls="editor-panel" aria-selected="false">Editor de red</button>
+          </div>
+
+          <div id="simulation-panel" role="tabpanel" aria-labelledby="simulation-tab" class="control-panel">
+            <p id="lab-status" class="panel-message" role="alert" hidden></p>
+            <div class="control-row">
+              <button type="button" id="play-pause-button" class="button button-primary">Iniciar</button>
+              <button type="button" id="reset-button" class="button">Reiniciar</button>
+            </div>
+            <label class="control-field">
+              <span>Velocidad</span>
+              <select id="speed-select">
+                <option value="0.1">x0,1 (muy lenta)</option>
+                <option value="0.25">x0,25</option>
+                <option value="0.5">x0,5</option>
+                <option value="1" selected>x1</option>
+                <option value="2">x2</option>
+                <option value="5">x5</option>
+              </select>
+            </label>
+            <fieldset class="population-fieldset">
+              <legend>Aislamiento del tráfico</legend>
+              <div id="slicing-mode-options" class="choice-list"></div>
+            </fieldset>
+            <fieldset class="population-fieldset">
+              <legend>Funciones de red</legend>
+              <div id="lab-options" class="choice-list"></div>
+            </fieldset>
+            <label class="control-field">
+              <span>Carga global <output id="load-output">x1,0</output></span>
+              <input type="range" id="load-input" min="0.2" max="3" step="0.1" value="1">
+            </label>
+          </div>
+
+          <div id="traffic-panel" role="tabpanel" aria-labelledby="traffic-tab" class="control-panel" hidden>
+            <section class="editor-section">
+              <h2 class="panel-heading">Escenarios</h2>
+              <div id="scenario-buttons" class="scenario-grid"></div>
+            </section>
+            <section class="editor-section">
+              <h2 class="panel-heading">Demanda por red de acceso</h2>
+              <label class="control-field">
+                <span>Red de acceso</span>
+                <select id="access-select"></select>
+              </label>
+              <div id="demand-controls"></div>
+              <div id="access-detail" class="access-detail"></div>
+            </section>
+            <section class="editor-section">
+              <h2 class="panel-heading">Fallos de enlace</h2>
+              <label class="control-field">
+                <span>Enlace</span>
+                <select id="link-select"></select>
+              </label>
+              <button type="button" id="link-toggle-button" class="tool-button tool-button-danger">Cortar enlace</button>
+              <p id="failed-links-text" class="panel-hint"></p>
+            </section>
+          </div>
+
+          <div id="editor-panel" role="tabpanel" aria-labelledby="editor-tab" class="control-panel editor-panel" hidden>
+            <section class="editor-section">
+              <h2 class="panel-heading">Red</h2>
+              <label class="control-field">
+                <span>Ejemplo</span>
+                <select id="preset-select"></select>
+              </label>
+              <div class="control-row control-row-wrap">
+                <button type="button" id="load-preset-button" class="button">Cargar</button>
+                <label class="button file-button">Importar<input type="file" id="import-input" accept="application/json,.json"></label>
+                <button type="button" id="export-button" class="button">Exportar</button>
+              </div>
+            </section>
+
+            <section class="editor-section">
+              <h2 class="panel-heading">Herramientas</h2>
+              <div id="tool-grid" class="tool-grid">
+                <button type="button" class="tool-button" data-tool="select" aria-pressed="true">Seleccionar</button>
+                <button type="button" class="tool-button" data-tool="add-link" aria-pressed="false">Enlace</button>
+                <button type="button" class="tool-button" data-tool="add-router" aria-pressed="false">Router</button>
+                <button type="button" class="tool-button" data-tool="add-access" aria-pressed="false">Acceso</button>
+                <button type="button" class="tool-button" data-tool="add-server" aria-pressed="false">Red de datos</button>
+                <button type="button" id="delete-button" class="tool-button tool-button-danger" disabled>Eliminar</button>
+              </div>
+              <p id="tool-hint" class="panel-hint" aria-live="polite"></p>
+            </section>
+
+            <section class="editor-section">
+              <h2 class="panel-heading">Propiedades</h2>
+              <div id="properties-panel" class="properties-panel"></div>
+            </section>
+
+            <section class="editor-section">
+              <h2 class="panel-heading">Validación</h2>
+              <ul id="validation-list" class="validation-list" aria-live="polite"></ul>
+            </section>
+
+            <button type="button" id="apply-button" class="button button-primary">Aplicar y simular</button>
+          </div>
+        </aside>
+      </div>
+
+      <button type="button" id="observatory-toggle" class="button observatory-toggle" aria-expanded="false" hidden>Mostrar observatorio</button>
+      <section class="observatory" aria-label="Observatorio">
+        <div class="mode-tabs mode-tabs-6" role="tablist" aria-label="Vista del observatorio">
+          <button type="button" role="tab" id="slices-tab" class="mode-tab" aria-controls="slices-panel" aria-selected="true">Slices</button>
+          <button type="button" role="tab" id="cloud-tab" class="mode-tab" aria-controls="cloud-panel" aria-selected="false">Nube y contenedores</button>
+          <button type="button" role="tab" id="agents-tab" class="mode-tab" aria-controls="agents-panel" aria-selected="false">Agentes zero-touch</button>
+          <button type="button" role="tab" id="control-tab" class="mode-tab" aria-controls="control-panel" aria-selected="false">Control y usuario</button>
+          <button type="button" role="tab" id="packet-tab" class="mode-tab" aria-controls="packet-panel" aria-selected="false">Paquete IPv6</button>
+          <button type="button" role="tab" id="transport-tab" class="mode-tab" aria-controls="transport-panel" aria-selected="false">Transporte</button>
+        </div>
+
+        <div id="slices-panel" role="tabpanel" aria-labelledby="slices-tab" class="observatory-panel">
+          <p class="panel-hint">Cada slice se identifica con S-NSSAI (SST/SD) en 5G y se marca con DSCP en la red IPv6. Mueve las cuotas para cambiar la capacidad reservada en los enlaces.</p>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Slice</th>
+                  <th scope="col">SST / SD</th>
+                  <th scope="col">5QI</th>
+                  <th scope="col">DSCP · TC</th>
+                  <th scope="col">Cuota</th>
+                  <th scope="col">SLA</th>
+                  <th scope="col">Demanda</th>
+                  <th scope="col">Cursado</th>
+                  <th scope="col">Latencia p. media</th>
+                  <th scope="col">Pérdida</th>
+                  <th scope="col">Cumple SLA</th>
+                </tr>
+              </thead>
+              <tbody id="slice-table-body"></tbody>
+            </table>
+          </div>
+          <div class="observatory-grid">
+            <div class="chart-card">
+              <h2 class="chart-title">Latencia por slice</h2>
+              <div class="chart-canvas-wrapper chart-canvas-medium">
+                <canvas id="slice-latency-chart"></canvas>
+              </div>
+            </div>
+            <div class="chart-card">
+              <h2 class="chart-title">SLA por red de acceso</h2>
+              <div id="access-sla-matrix" class="table-scroll"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="cloud-panel" role="tabpanel" aria-labelledby="cloud-tab" class="observatory-panel" hidden>
+          <p class="panel-hint">Los routers con recursos de cómputo piden microservicios a la nube; el orquestador descarga la imagen, la arranca y la quita cuando deja de hacer falta.</p>
+          <div class="observatory-grid">
+            <div>
+              <h2 class="panel-heading">Nodos del clúster</h2>
+              <div id="cluster-nodes" class="cluster-nodes"></div>
+              <h2 class="panel-heading">Pods de la nube</h2>
+              <div id="cloud-pods"></div>
+            </div>
+            <div>
+              <h2 class="panel-heading">Catálogo de microservicios</h2>
+              <div id="microservice-catalog" class="microservice-catalog"></div>
+              <h2 class="panel-heading">Eventos de Kubernetes</h2>
+              <ul id="cluster-events" class="event-list"></ul>
+            </div>
+          </div>
+        </div>
+
+        <div id="agents-panel" role="tabpanel" aria-labelledby="agents-tab" class="observatory-panel" hidden>
+          <p class="panel-hint">Agentes basados en reglas que siguen el ciclo observar, razonar, actuar y verificar. Si una acción empeora el servicio, se revierte.</p>
+          <div class="observatory-grid observatory-grid-wide-left">
+            <div id="agent-cards" class="agent-cards"></div>
+            <div id="agent-guardrails" class="agent-guardrails"></div>
+          </div>
+        </div>
+
+        <div id="control-panel" role="tabpanel" aria-labelledby="control-tab" class="observatory-panel" hidden>
+          <div id="plane-summary" class="plane-summary"></div>
+          <div class="observatory-grid">
+            <div class="table-scroll">
+              <h2 class="panel-heading">Plano de control</h2>
+              <table class="data-table compact-table">
+                <thead><tr><th scope="col">Protocolo</th><th scope="col">Transporte</th><th scope="col">Mensajes</th><th scope="col">Bytes</th><th scope="col">Para qué</th></tr></thead>
+                <tbody id="control-protocol-table"></tbody>
+              </table>
+            </div>
+            <div class="table-scroll">
+              <h2 class="panel-heading">Plano de usuario</h2>
+              <table class="data-table compact-table">
+                <thead><tr><th scope="col">Tráfico</th><th scope="col">Aplicación</th><th scope="col">Transporte</th><th scope="col">Slice y marcado</th></tr></thead>
+                <tbody id="user-protocol-table"></tbody>
+              </table>
+            </div>
+          </div>
+          <h2 class="panel-heading">Últimos mensajes de señalización</h2>
+          <div id="signaling-ladder" class="signaling-ladder"></div>
+          <ul id="signaling-log" class="signaling-log"></ul>
+        </div>
+
+        <div id="packet-panel" role="tabpanel" aria-labelledby="packet-tab" class="observatory-panel" hidden>
+          <p class="panel-hint">Elige un flujo y un salto para ver las cabeceras del paquete en ese tramo: la encapsulación cambia en el acceso, en el túnel GTP-U y en la red SRv6.</p>
+          <label class="control-field control-field-inline">
+            <span>Flujo</span>
+            <select id="dissector-flow-select"></select>
+          </label>
+          <p id="dissector-summary" class="panel-hint"></p>
+          <div id="dissector-hops" class="hop-list"></div>
+          <div id="dissector-layers" class="header-stack"></div>
+        </div>
+
+        <div id="transport-panel" role="tabpanel" aria-labelledby="transport-tab" class="observatory-panel" hidden>
+          <p class="panel-hint">Tres flujos (señalización, voz y vídeo) entre una red de acceso y una red de datos con dos caminos. Compara cómo SCTP, TCP, QUIC y UDP reaccionan a una pérdida y a la caída del camino principal.</p>
+          <div class="transport-toolbar">
+            <div id="transport-protocols" class="segmented-control" role="radiogroup" aria-label="Protocolo mostrado"></div>
+            <label class="control-field control-field-inline"><span>Origen</span><select id="transport-source"></select></label>
+            <label class="control-field control-field-inline"><span>Destino</span><select id="transport-destination"></select></label>
+            <button type="button" id="transport-restart" class="button">Reiniciar</button>
+          </div>
+          <div class="transport-toolbar">
+            <label class="control-field control-field-inline"><span>Perder un paquete de</span><select id="transport-loss-stream"></select></label>
+            <button type="button" id="transport-loss-button" class="tool-button">Perder paquete</button>
+            <button type="button" id="transport-cut-button" class="tool-button tool-button-danger">Cortar camino principal</button>
+          </div>
+          <div id="transport-paths" class="transport-paths"></div>
+          <div class="observatory-grid">
+            <div>
+              <h2 class="panel-heading">Establecimiento</h2>
+              <div id="transport-handshake" class="signaling-ladder"></div>
+              <ul id="transport-handshake-notes" class="panel-list"></ul>
+            </div>
+            <div>
+              <h2 class="panel-heading">Entrega por flujo y ronda</h2>
+              <div id="transport-lanes" class="transport-lanes"></div>
+              <h2 class="panel-heading">Ventana de congestión</h2>
+              <div class="chart-canvas-wrapper chart-canvas-short">
+                <canvas id="transport-window-chart"></canvas>
+              </div>
+              <p id="transport-window-note" class="panel-hint"></p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table compact-table">
+              <thead><tr><th scope="col">Protocolo</th><th scope="col">Datos tras</th><th scope="col">Camino activo</th><th scope="col">Entregados</th><th scope="col">Perdidos</th><th scope="col">Retenidos (HOL)</th><th scope="col">Retardo voz</th><th scope="col">Retardo vídeo</th></tr></thead>
+              <tbody id="transport-comparison-body"></tbody>
+            </table>
+          </div>
+          <div class="observatory-grid">
+            <div>
+              <h2 class="panel-heading">Eventos</h2>
+              <ul id="transport-events" class="event-list"></ul>
+            </div>
+            <div>
+              <h2 class="panel-heading">Propiedades</h2>
+              <ul id="transport-properties" class="panel-list"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+      </div>
+    </main>
+    <%- include('partials/footer') %>
+    <script src="/vendor/chart.js/chart.umd.min.js"></script>
+    <script type="module" src="/javascripts/pages/ipv6LabPage.js"></script>
+  </body>
+</html>

@@ -5,7 +5,7 @@
     <%- include('partials/nav') %>
     <main class="page data-page">
       <h1 class="page-title">Internet real</h1>
-      <p class="page-lead">Mediciones públicas del tráfico de Internet: qué parte es humana y qué parte automatizada, desde qué dispositivos llega, qué contenidos se piden y quién pide el multimedia. Con ellas puedes calibrar el simulador.</p>
+      <p class="page-lead">Mediciones públicas del tráfico de Internet: qué parte es humana y qué parte automatizada, desde qué dispositivos llega, qué contenidos se piden y quién pide el multimedia. Con ellas puedes calibrar los dos simuladores.</p>
       <p class="simulation-disclaimer">Cloudflare Radar cuenta peticiones HTTP que pasan por la red de Cloudflare, no bytes ni todo Internet. "Móvil" es el dispositivo que declara la petición, no la red celular. Las cifras de Ericsson sí miden bytes en redes móviles, pero no distinguen humanos de bots.</p>
 
       <div class="data-controls">
@@ -71,6 +71,13 @@
         </label>
         <ul id="calibration-preview" class="calibration-preview"></ul>
         <button type="button" id="calibrate-button" class="button button-primary" disabled>Calibrar y abrir el simulador</button>
+      </section>
+
+      <section class="chart-card data-section" aria-labelledby="ipv6-calibration-title">
+        <h2 id="ipv6-calibration-title" class="chart-title">Calibrar la red IPv6 y slicing</h2>
+        <p class="panel-hint">Reparte la demanda de las redes de acceso entre vídeo, voz, IoT y JSON/texto según el vídeo medido por Ericsson en redes móviles y, si Radar responde, según la parte automatizada y móvil del tráfico. El total ofrecido no cambia.</p>
+        <ul id="ipv6-calibration-preview" class="calibration-preview"></ul>
+        <button type="button" id="ipv6-calibrate-button" class="button button-primary" disabled>Calibrar y abrir la red IPv6</button>
       </section>
 
       <section class="data-section data-sources" aria-labelledby="sources-title">

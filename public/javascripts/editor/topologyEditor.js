@@ -4,22 +4,29 @@ import { ValidationPanel } from './validationPanel.js';
 import { EditorToolbar } from './editorToolbar.js';
 import { EDITOR_TOOLS } from './editorTools.js';
 import { CHANGE_TYPES } from '../topology/topologyDocument.js';
-import { validateTopology } from '../topology/topologyValidator.js';
-import { fetchTopology, fetchTopologySummaries } from '../topology/topologyRepository.js';
 import { downloadExperiment, parseExperiment } from '../topology/experimentFile.js';
 
 const EDITABLE_TARGET_TAGS = new Set(['INPUT', 'SELECT', 'TEXTAREA']);
 
-// Coordinates the editor widgets around a shared topology document
+// Coordinates the editor widgets around a shared topology document; the editor profile adapts it to each simulator
 export class TopologyEditor {
-  constructor({ topologyDocument, topologyView, elements, getSimulationSettings, onSimulationSettingsImported, onApply }) {
+  constructor({
+    topologyDocument,
+    topologyView,
+    editorProfile,
+    elements,
+    getSimulationSettings,
+    onSimulationSettingsImported,
+    onApply
+  }) {
     this.topologyDocument = topologyDocument;
+    this.editorProfile = editorProfile;
     this.topologyView = topologyView;
     this.getSimulationSettings = getSimulationSettings;
     this.onSimulationSettingsImported = onSimulationSettingsImported;
     this.isEnabled = false;
 
-    this.propertiesPanel = new PropertiesPanel(elements.propertiesContainer, topologyDocument);
+    this.propertiesPanel = new PropertiesPanel(elements.propertiesContainer, topologyDocument, editorProfile.propertyFields);
     this.validationPanel = new ValidationPanel(elements.validationList, {
       onIssueSelected: (elementId) => this.controller.selectElementById(elementId)
     });
@@ -57,7 +64,7 @@ export class TopologyEditor {
 
   async initializePresets(selectedPresetId) {
     try {
-      this.toolbar.setPresets(await fetchTopologySummaries(), selectedPresetId);
+      this.toolbar.setPresets(await this.editorProfile.fetchPresetSummaries(), selectedPresetId);
     } catch (error) {
       console.error(error);
     }
@@ -70,8 +77,7 @@ export class TopologyEditor {
   }
 
   validate() {
-    const { populationByClass, trafficProfile } = this.getSimulationSettings();
-    return validateTopology(this.topologyDocument.definition, populationByClass, trafficProfile);
+    return this.editorProfile.validate(this.topologyDocument.definition, this.getSimulationSettings());
   }
 
   revalidate() {
@@ -86,7 +92,7 @@ export class TopologyEditor {
 
   async loadPreset(presetId) {
     try {
-      this.topologyDocument.load(await fetchTopology(presetId));
+      this.topologyDocument.load(await this.editorProfile.fetchPreset(presetId));
       this.topologyView.fitToContainer();
     } catch (error) {
       this.validationPanel.showImportError(error.message);
@@ -96,7 +102,7 @@ export class TopologyEditor {
 
   async importExperiment(file) {
     try {
-      const { topologyDefinition, simulation } = parseExperiment(await file.text());
+      const { topologyDefinition, simulation } = parseExperiment(await file.text(), this.editorProfile.normalizeTopology);
       if (simulation) {
         this.onSimulationSettingsImported(simulation);
       }
@@ -109,7 +115,7 @@ export class TopologyEditor {
   }
 
   exportExperiment() {
-    downloadExperiment({ topologyDefinition: this.topologyDocument.toDefinition(), ...this.getSimulationSettings() });
+    downloadExperiment({ topologyDefinition: this.topologyDocument.toDefinition(), simulation: this.getSimulationSettings() });
   }
 
   handleKeyDown(event) {

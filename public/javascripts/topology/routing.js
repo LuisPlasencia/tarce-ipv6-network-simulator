@@ -1,7 +1,13 @@
-// Static shortest-path routing (Dijkstra) weighted by link latency
+// Static shortest-path routing (Dijkstra); by default weighted by link latency and using every link
 export class RoutingTable {
-  constructor(topology) {
+  constructor(
+    topology,
+    { getLinkWeight = (link) => link.latencyMs, isLinkUsable = () => true, canTransit = () => true } = {}
+  ) {
     this.topology = topology;
+    this.getLinkWeight = getLinkWeight;
+    this.isLinkUsable = isLinkUsable;
+    this.canTransit = canTransit;
     this.previousHopsBySource = new Map();
   }
 
@@ -43,9 +49,16 @@ export class RoutingTable {
         break;
       }
       unvisitedNodeIds.delete(closestNodeId);
+      // End points such as access or data networks can start or end a route but never forward traffic
+      if (closestNodeId !== sourceNodeId && !this.canTransit(closestNodeId)) {
+        continue;
+      }
 
       for (const { neighborNodeId, link } of this.topology.getNeighbors(closestNodeId)) {
-        const candidateDistance = distanceByNodeId.get(closestNodeId) + link.latencyMs;
+        if (!this.isLinkUsable(link)) {
+          continue;
+        }
+        const candidateDistance = distanceByNodeId.get(closestNodeId) + this.getLinkWeight(link);
         const knownDistance = distanceByNodeId.get(neighborNodeId);
         if (knownDistance === undefined || candidateDistance < knownDistance) {
           distanceByNodeId.set(neighborNodeId, candidateDistance);

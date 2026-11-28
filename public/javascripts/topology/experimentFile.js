@@ -1,5 +1,3 @@
-import { normalizeTopologyDefinition } from './topologySchema.js';
-
 const EXPERIMENT_FORMAT_VERSION = 1;
 
 function toFileName(topologyName) {
@@ -13,12 +11,12 @@ function toFileName(topologyName) {
 }
 
 // An experiment file bundles the topology with the seed and population so that a run can be reproduced
-export function downloadExperiment({ topologyDefinition, seed, populationByClass, trafficProfile }) {
+export function downloadExperiment({ topologyDefinition, simulation }) {
   const experiment = {
     formatVersion: EXPERIMENT_FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     topology: topologyDefinition,
-    simulation: { seed, populationByClass, trafficProfile }
+    simulation
   };
   const fileUrl = URL.createObjectURL(new Blob([JSON.stringify(experiment, null, 2)], { type: 'application/json' }));
   const downloadLink = document.createElement('a');
@@ -29,7 +27,7 @@ export function downloadExperiment({ topologyDefinition, seed, populationByClass
 }
 
 // Accepts both experiment files and bare topology files such as those in data/topologies
-export function parseExperiment(fileText) {
+export function parseExperiment(fileText, normalizeTopologyDefinition) {
   let parsedContent;
   try {
     parsedContent = JSON.parse(fileText);

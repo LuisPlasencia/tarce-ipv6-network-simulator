@@ -10,12 +10,13 @@ Trabajo de la asignatura **Tecnologías y Arquitecturas de Redes de Comunicació
 
 Es una aplicación web docente para estudiar la **teoría de la Internet muerta** (*Dead Internet Theory*, DIT): la idea de que una parte creciente del tráfico y del contenido de Internet no la generan personas, sino bots, rastreadores y agentes de IA generativa. Se trabaja con la **versión débil y técnicamente defendible** de la teoría (cambio en la composición del tráfico), no con la versión conspirativa. La interfaz lo deja claro con avisos de metodología.
 
-La aplicación tiene dos partes complementarias:
+La aplicación tiene tres partes:
 
 | Parte | Página | Qué hace |
 |---|---|---|
-| **Simulador** | `/simulate` | Emula una red IP sencilla con sus redes de acceso (FTTH, 5G, WiFi, LPWAN, centro de datos), pone en ella agentes de distintos tipos (humanos, bots, agentes GenIA, sensores IoT) y muestra gráficamente los paquetes, el reparto del tráfico y la proporción de contenido sintético. Incluye un **editor de red** para diseñar la topología. |
-| **Internet real** | `/data` | Consulta datos públicos reales (Cloudflare Radar y Ericsson Mobility Report): reparto humano/bot, móvil/escritorio, tipos de contenido, multimedia y rastreadores de IA. Permite **calibrar el simulador** con esas cifras. |
+| **Internet muerta** | `/simulate` | Emula una red IP sencilla con sus redes de acceso (FTTH, 5G, WiFi, LPWAN, centro de datos), pone en ella agentes de distintos tipos (humanos, bots, agentes GenIA, sensores IoT) y muestra gráficamente los paquetes, el reparto del tráfico y la proporción de contenido sintético. Incluye un **editor de red** para diseñar la topología. |
+| **Internet real** | `/data` | Consulta datos públicos reales (Cloudflare Radar y Ericsson Mobility Report): reparto humano/bot, móvil/escritorio, tipos de contenido, multimedia y rastreadores de IA. Permite **calibrar los dos simuladores** con esas cifras. |
+| **Red IPv6 y slicing** | `/slicing` | Red de operador IPv6 con accesos 5G (RAN, TN y CN configurables), FTTH, xDSL y WiFi. Muestra *network slicing* con tráfico que se cambia en tiempo real (vídeo, voz, IoT y JSON/texto), contenedores que los routers piden a la nube, agentes *zero-touch* simulados, el plano de control frente al de usuario, las cabeceras IPv6 de cada salto y una comparación SCTP/TCP/UDP. Tiene su propio editor de red. |
 
 Producción: https://lab1tarce.onrender.com (Render, servicio `srv-dbtmd58ae00c73f7gun0`).
 Repositorio: https://github.com/LuisPlasencia/render_app
@@ -83,12 +84,20 @@ Un `git push` a `main` dispara el despliegue en Render si el *auto-deploy* está
 │                         simulation/simulation.worker.js           │
 │                           └─ SimulationEngine (agentes, red, DES) │
 │                                                                   │
-│  pages/dataPage.js ── realData/ + calibration/                    │
+│  pages/ipv6LabPage.js ─┬─ ipv6Lab/topology, ui, visualization    │
+│                        ├─ ipv6Lab/transport (SCTP/TCP/UDP)       │
+│                        └─ ipv6Lab/engine/labClient.js            │
+│                                  │ postMessage                    │
+│                        ipv6Lab/engine/labWorker.js → LabEngine   │
+│                                                                   │
+│  pages/dataPage.js ── realData/ + calibration/ + ipv6Lab/calib.   │
 └───────────────┬───────────────────────────────────────────────────┘
                 │ HTTP (HTML + JSON)
 ┌───────────────┴──────────── Servidor Express ─────────────────────┐
-│ routes/index.js  → vistas EJS (/, /simulate, /data, /about)       │
-│ routes/api.js    → /api/topologies, /api/reference/mobile-traffic │
+│ routes/index.js  → vistas EJS (/, /simulate, /slicing, /data,     │
+│                    /about)                                        │
+│ routes/api.js    → /api/topologies, /api/ipv6-topologies,         │
+│                    /api/reference/mobile-traffic                  │
 │ routes/radar.js  → /api/radar/overview  ── services/radarOverview │
 │                                              └─ radarClient ──────┼──► Cloudflare Radar
 └───────────────────────────────────────────────────────────────────┘
@@ -127,22 +136,27 @@ render_app/
 │   ├── topologies/               Topologías de ejemplo (JSON) que sirve /api/topologies
 │   │   ├── default.json          Red de ejemplo: 3 routers, FTTH, 5G, LPWAN, centro de datos, 4 servidores
 │   │   └── campus-wifi.json      Campus con WiFi y granja de bots
+│   ├── ipv6Topologies/           Redes de ejemplo del laboratorio IPv6 (/api/ipv6-topologies)
+│   │   ├── operador-multiacceso.json  Seis routers, nube, 5G, FTTH, xDSL, WiFi y una CDN
+│   │   ├── industria-5g-urllc.json    Fábrica 5G con URLLC y ciudad eMBB (muestra Flex-Algo)
+│   │   └── cuello-de-botella.json     Tres accesos que comparten un enlace de 500 Mbps (muestra el slicing)
 │   └── reference/
 │       └── mobile-traffic.json   Indicadores de Ericsson Mobility Report (con fuente y fecha)
 ├── routes/
-│   ├── index.js                  Páginas: /, /simulate, /data, /about
-│   ├── api.js                    /api/topologies, /api/topologies/:name, /api/reference/mobile-traffic
+│   ├── index.js                  Páginas: /, /simulate, /slicing, /data, /about
+│   ├── api.js                    /api/topologies[/:name], /api/ipv6-topologies[/:name], /api/reference/mobile-traffic
 │   └── radar.js                  /api/radar/overview (proxy de Cloudflare Radar)
 ├── services/
 │   ├── environmentFile.js        Carga de .env sin dependencias
-│   ├── topologyRepository.js     Lee data/topologies (lista y carga, con validación de nombre)
+│   ├── topologyRepository.js     createTopologyRepository(carpeta): lista y carga JSON de data/<carpeta>
 │   ├── referenceRepository.js    Lee data/reference
 │   ├── radarClient.js            Llamadas HTTP a Radar con token, timeout y reintento en minúsculas
 │   ├── radarOverview.js          Consultas que necesita /data y normalización de respuestas
 │   └── responseCache.js          Caché en memoria con caducidad (30 min para Radar)
 ├── views/
 │   ├── index.ejs                 Portada
-│   ├── simulate.ejs              Simulador + editor de red
+│   ├── simulate.ejs              Simulador de Internet muerta + editor de red
+│   ├── slicing.ejs               Laboratorio IPv6 y slicing (escenario, pestañas laterales y observatorio)
 │   ├── data.ejs                  Internet real
 │   ├── about.ejs, error.ejs
 │   └── partials/                 head, nav, footer, network (SVG decorativo de la portada)
@@ -152,6 +166,7 @@ render_app/
     └── javascripts/
         ├── pages/                Punto de entrada de cada página (composición)
         │   ├── simulatePage.js
+        │   ├── ipv6LabPage.js
         │   └── dataPage.js
         ├── shared/               Constantes y utilidades comunes a cliente y Worker
         │   ├── trafficClasses.js     Clases de emisor (id, etiqueta, color, humano o no, población por defecto)
@@ -164,13 +179,17 @@ render_app/
         │   ├── topologyDocument.js   Copia editable con eventos de cambio (la usa el editor)
         │   ├── topologySchema.js     Comprobación estructural al importar
         │   ├── topologyValidator.js  Validación semántica (IP, subredes, conectividad, capacidad, servicios)
-        │   ├── routing.js            Dijkstra por latencia (tabla de rutas con caché por origen)
+        │   ├── validationReport.js   Errores y avisos de una validación (común a los dos simuladores)
+        │   ├── graphConnectivity.js  Nodos inalcanzables (común)
+        │   ├── deadInternetTopologyProfile.js  Normalización y valores por defecto de Internet muerta
+        │   ├── deadInternetPresentation.js     Estilos y etiquetas de nodos de Internet muerta
+        │   ├── routing.js            Dijkstra con peso, enlaces usables y nodos de tránsito configurables
         │   ├── ipAddressing.js       Utilidades IPv4/CIDR y asignación de direcciones
         │   ├── addressPlanner.js     Propone IP/subred libres para nodos nuevos
         │   ├── networkCatalog.js     Tecnologías de acceso, servicios, tipos de nodo y valores por defecto
         │   ├── topologyRepository.js Fetch de topologías desde la API
         │   ├── experimentFile.js     Exportar/importar experimentos (JSON)
-        │   └── topologyView.js       Vista Cytoscape (sincronización, modo edición, grosor por carga)
+        │   └── topologyView.js       Vista Cytoscape genérica: recibe una "presentación" (estilos, etiquetas, elementos extra)
         ├── simulation/           Motor de simulación (se ejecuta en el Worker)
         │   ├── simulationEngine.js   Orquesta agentes, red, eventos y métricas
         │   ├── eventQueue.js         Montículo binario por tiempo (desempate estable)
@@ -194,7 +213,9 @@ render_app/
         │   ├── statsPanel.js         Tarjetas de métricas (promedio de los últimos 10 s)
         │   └── trafficLegend.js      Leyenda de colores
         ├── editor/               Editor de topología
-        │   ├── topologyEditor.js         Coordina las piezas del editor
+        │   ├── topologyEditor.js         Coordina las piezas del editor (recibe un "perfil de editor")
+        │   ├── deadInternetEditorProfile.js   Campos, validación y ejemplos de Internet muerta
+        │   ├── deadInternetPropertyFields.js  Formularios de nodos y enlaces de Internet muerta
         │   ├── topologyEditorController.js  Herramientas, selección, clics → cambios en el documento
         │   ├── editorTools.js            Identificadores de herramientas
         │   ├── editorToolbar.js          Botones, ejemplos, importar/exportar, aplicar
@@ -214,14 +235,50 @@ render_app/
         └── calibration/          De datos reales a parámetros del simulador
             ├── calibrationProfile.js  Cálculo de población y perfil de vídeo
             ├── calibrationPreview.js  Resumen legible del perfil calculado
-            └── calibrationStore.js    Paso del perfil entre páginas (localStorage)
+            └── calibrationStore.js    Paso del perfil entre páginas (localStorage); createCalibrationStore(clave, página)
+
+public/javascripts/ipv6Lab/       Laboratorio IPv6 y slicing
+├── catalog/                      Datos de referencia, sin lógica
+│   ├── sliceCatalog.js           Slices URLLC, eMBB, mMTC y best effort: SST/SD, 5QI, DSCP, SLA, cuota
+│   ├── trafficTypes.js           Vídeo, voz, IoT y mensajería: slice, protocolo, tamaño, dirección
+│   ├── accessTechnologies.js     5G, FTTH, xDSL y WiFi: capacidad, latencia, aislamiento, marcado L2
+│   ├── microserviceCatalog.js    Imágenes que piden los routers y pods fijos de la nube
+│   ├── protocolCatalog.js        Protocolos del plano de control, GTP-U y roles
+│   └── labSettings.js            Modos de aislamiento y ajustes por defecto
+├── addressing/                   Direcciones IPv6 (RFC 5952), prefijos, flow label y propuestas para nodos nuevos
+├── topology/                     Perfil de topología, validador, campos del editor, presentación y perfil de editor
+├── engine/                       Motor (sin DOM, se ejecuta en el Worker)
+│   ├── labEngine.js              Orquesta pasos fluidos, instantáneas, agentes y telemetría
+│   ├── labNetworkModel.js        Nodos, enlaces y estado de los enlaces
+│   ├── pathPlanner.js            Rutas IGP (coste por ancho de banda) y Flex-Algo 128 (latencia)
+│   ├── queueModel.js             Colas por slice: FIFO, prioridad estricta y reserva con préstamo
+│   ├── sliceReservation.js       Capacidad garantizada de cada slice según su cuota
+│   ├── sliceOccupancy.js         Reservado, cursado, prestado y perdido por slice en cada recurso
+│   ├── accessSegmentModel.js     Tramo de acceso: PRB 5G, contención WiFi, UPF en borde o núcleo
+│   ├── trafficModel.js           Flujos, carga por enlace, latencia, pérdida y cumplimiento de SLA
+│   ├── controlPlane.js           Mensajes OpenFlow, NGAP/SCTP, PFCP, Kubernetes y gNMI con sus bytes
+│   ├── cloudCluster.js           Ciclo de vida de los pods en los routers y en la nube
+│   ├── zeroTouchAgents.js        Reglas observar → razonar → actuar → verificar con guardrails
+│   ├── tracerSampler.js          Paquetes trazadores que se animan
+│   ├── labWorker.js / labClient.js  Worker y su envoltorio para la página
+├── inspection/                   Vistas de solo lectura sobre la instantánea
+│   ├── headerStackBuilder.js     Cabeceras de un paquete en cada salto
+│   ├── resourceOccupancyView.js  Reparto de un enlace o acceso entre slices; enlace más cargado
+│   └── packetDescription.js      Descripción de un paquete animado (usuario o control)
+├── visualization/                Contenedores, carriles por slice (sliceLaneOverlay), colores de enlaces y leyenda
+├── ui/                           Controles, tráfico, panel 5G, slices, nube, agentes, control/usuario, disector,
+│                                 franja de slices (sliceStrip), ocupación (resourceOccupancyPanel),
+│                                 inspector de paquetes (packetInspector), pantalla completa, miniatura y congelar
+│                                 (stageViewModes) y formatos comunes (labFormat)
+├── transport/                    Comparación SCTP/TCP/UDP por rondas (independiente del motor fluido)
+└── calibration/                  Perfil de calibración desde /data, vista previa y almacenamiento
 ```
 
 ---
 
 ## 6. Funcionalidades
 
-### 6.1 Simulador (`/simulate`, pestaña "Simulación")
+### 6.1 Internet muerta (`/simulate`, pestaña "Simulación")
 
 - **Red**: nodos `router`, `access` (red de acceso con subred y tecnología) y `server` (servicio `web`, `social`, `video` o `iot`). Los enlaces tienen latencia (ms), ancho de banda (Mbps) y tasa de pérdida (0–1).
 - **Agentes** (cada uno vive en una red de acceso que aloja su clase y recibe una IP de su subred):
@@ -259,6 +316,7 @@ render_app/
 - Secciones de Radar: humanos/bots, dispositivo por clase, tipos de contenido (total/humanos/bots), quién pide vídeo/audio/imágenes y propósito de los rastreadores de IA. **Cada sección puede fallar por separado** y muestra su motivo.
 - Indicadores de Ericsson (en bytes) con enlace a la fuente.
 - Calibración: calcula la población y el perfil de vídeo, muestra una vista previa y al pulsar el botón abre el simulador ya calibrado.
+- Segunda calibración, para la red IPv6: ver 6.6. Funciona aunque falte el token de Radar, porque usa como mínimo el dato de Ericsson.
 
 ### 6.4 Calibración (`calibration/calibrationProfile.js`)
 
@@ -267,6 +325,37 @@ render_app/
   `r_automatizado` es la media ponderada de bot y GenIA con su proporción por defecto (10:8), porque Radar no los separa. Si alguna clase supera 40, se escala todo. Los sensores no se calibran (no hay datos públicos).
 - **Vídeo humano**: con la fracción de peticiones de vídeo de Radar, o con la fracción de peticiones necesaria para que el vídeo sea el X % de los **bytes** humanos (Ericsson, ≈75 %) según los tamaños de `messageCatalog.js`.
 - Las tasas salen de `getExpectedRequestsPerSecond()` de cada agente: **si cambias el comportamiento de un agente, actualiza ese método**.
+
+### 6.5 Red IPv6 y slicing (`/slicing`)
+
+**Modelo.** Es un modelo **fluido**: cada 0,1 s simulados se calcula la demanda de cada flujo (acceso × tipo de tráfico), su ruta y, en cada recurso compartido (tramo de acceso y enlaces), una cola por slice. Lo que se anima son **paquetes trazadores** (3 por paso, elegidos con peso √demanda para que los slices pequeños se vean). Los mensajes de control no ejecutan software real: se generan con su protocolo, transporte y tamaño.
+
+- **Aislamiento** (`queueModel.js`):
+  - *Sin slicing*: una cola FIFO; todos sufren el retardo y la pérdida del más cargado.
+  - *Solo DiffServ*: prioridad estricta por DSCP; protege URLLC pero puede dejar sin servicio a best effort.
+  - *Network slicing*: capacidad reservada por slice (cuota), con préstamo de lo que otro slice no usa.
+  - Retardo M/M/1 multiplicado por un factor de ráfagas de 25 y limitado por el búfer (30 ms en el núcleo, 60 ms en el acceso); la pérdida sale del exceso de demanda.
+- **Accesos**: 5G con cuota de PRB por slice, latencia de la red de transporte N3 y UPF por slice en el borde o en el núcleo (el túnel GTP-U se ve en el disector); FTTH con reserva (T-CONT/VLAN); xDSL con prioridad (PCP); WiFi con contención (eficiencia 0,65, WMM).
+- **Encaminamiento**: IGP con coste 100000/ancho de banda. Si se activa SRv6 Flex-Algo, el slice URLLC usa el algoritmo 128 (mínima latencia) con una lista de segmentos. Los routers son los únicos nodos de tránsito.
+- **Slices** (`sliceCatalog.js`): URLLC (SST 2, 5QI 82, EF), eMBB (SST 1, 5QI 9, AF41), mMTC (SST 3, AF11) y best effort (DF). El paso de 5QI a DSCP es configuración de operador; aquí se sigue RFC 4594. Traffic Class = DSCP << 2.
+- **Nube** (`cloudCluster.js`): los routers con CPU y memoria ejecutan pods (agente de telemetría siempre; UPF de borde, caché de vídeo y pasarela IoT cuando un agente los pide). Ciclo: pendiente → descargando imagen (800 Mbps) → arrancando → en ejecución, más caído y terminando. La caché de vídeo sirve el 40 % de los pedidos desde el router y la pasarela IoT reduce un 60 % los bytes de IoT.
+- **Agentes zero-touch** (`zeroTouchAgents.js`), cada 2 s y en este orden de reglas: UPF de borde para URLLC, activar slicing, activar Flex-Algo, reequilibrar cuotas (si se equivoca, la verificación lo revierte), caché de vídeo, pasarela IoT y retirar contenedores sin uso. Guardrails: catálogo cerrado de acciones, cuotas entre 5 y 70 %, una acción cada 2 s, espera de 8 s por regla y reversión automática.
+- **Plano de control** (`controlPlane.js`): arranque (OpenFlow HELLO/FEATURES, asociación SCTP de 4 pasos, NG SETUP, sesiones PDU con PFCP), políticas de slicing y SRv6, avisos de caída de enlace y telemetría gNMI. Cada mensaje suma las cabeceras IPv6, de transporte y, si toca, TLS.
+- **Slices bajo el grafo**: una tarjeta por slice (SST, 5QI, DSCP, cuota, SLA, ocupación en el recurso enfocado y cumplimiento en toda la red) y el reparto del recurso enfocado (el enlace más cargado, o el enlace o acceso que se pulse en el grafo) en dos barras: *reservado por configuración* y *ocupado ahora*, con la tabla de reservado, demanda, cursado, préstamo, pérdida y cola. Pulsar una tarjeta resalta los paquetes y carriles de esa slice.
+- **Carriles por slice** (interruptor en la leyenda): cada enlace se dibuja con un carril de color por slice cuyo grosor crece con la raíz del tráfico cursado.
+- **Ver mientras se cambian parámetros**: botón *Pantalla completa* (grafo y panel lateral; el observatorio pasa a un cajón) y miniatura flotante del propio escenario cuando el grafo sale de la pantalla al bajar.
+- **Velocidad y congelar**: velocidades x0,1 y x0,25; por debajo de x1 los paquetes también van más despacio (hasta 3 veces). *Congelar* detiene la simulación y los paquetes donde están: al pasar el ratón se ve un resumen y al pulsar, una ficha completa con acceso directo a sus cabeceras en el disector. Pulsar un paquete en movimiento congela la vista.
+- **Pestañas laterales**: Simulación (reproducción, aislamiento, funciones, carga global), Tráfico (escenarios, demanda por acceso y tipo, detalle 5G, cortar enlaces) y Editor de red.
+- **Observatorio**: Slices (tabla con cuotas editables, latencia en el tiempo, SLA por acceso), Nube y contenedores, Agentes zero-touch, Control y usuario (bytes de cada plano, diagrama de secuencia y registro), Paquete IPv6 (cabeceras por salto: L2, túnel N3, IPv6, Hop-by-Hop con el ID de slice, SRH, transporte y aplicación) y Transporte.
+- **Transporte** (`transport/`): modelo por rondas (RTT) independiente del fluido, con tres flujos (señalización, voz y vídeo) y dos caminos calculados sobre la red. Compara SCTP, TCP, QUIC y UDP: el bloqueo de cabeza de línea de TCP frente a los streams independientes de SCTP y QUIC, la pérdida sin recuperación de UDP, la ventana de congestión, los RTT antes de enviar datos, el *failover* de SCTP tras 3 retransmisiones (vuelve al principal cuando responde el HEARTBEAT), la migración de QUIC tras 2 PTO con PATH_CHALLENGE/PATH_RESPONSE y ventana reiniciada (se queda en el camino nuevo) y los 4 RTT que tarda el IGP en reconverger para TCP y UDP. El comportamiento de cada protocolo se declara en `transportProtocols.js` (`isReliable`, `hasIndependentStreams`, `pathRecovery`). Los cortes de enlace se comparten con la simulación principal.
+- **Editor**: el mismo `TopologyEditor` con `IPV6_EDITOR_PROFILE`. Valida una única nube sin enlaces de datos, loopbacks y localizadores SRv6 únicos, prefijos sin solapes, cada acceso conectado a un router, recursos de los routers, suma de PRB (aviso) y conectividad del plano de datos.
+
+### 6.6 Calibración de la red IPv6 (`ipv6Lab/calibration/ipv6CalibrationProfile.js`)
+
+Mantiene el tráfico total ofrecido y cambia solo su reparto. Cada dato es opcional:
+- **Vídeo en 5G**: el vídeo pasa a ser el X % de los bytes de cada acceso 5G (Ericsson, ≈75 %); el resto conserva sus proporciones.
+- **Automatizado** (Radar, humanos/bots): la mensajería JSON/texto se multiplica por 1/(1 − s), como máximo ×5, y se renormaliza.
+- **Móvil** (Radar, dispositivos humanos): los accesos radio (5G y WiFi) pasan a llevar esa fracción del total y los cableados (FTTH y xDSL) el resto. Es una aproximación.
 
 ---
 
@@ -342,6 +431,29 @@ Valores en %. Las claves de Radar se normalizan a `snake_case` en minúsculas. E
 ```
 Solo se aplica si el simulador se abre con `/simulate?calibracion=1`. El parámetro se borra de la URL al aplicarlo.
 
+### 7.6 Topología IPv6 (`data/ipv6Topologies/*.json`)
+```js
+{ id, name,
+  nodes: [
+    { id: 'nube', type: 'cloud', label, position, controlChannelLatencyMs },
+    { id: 'R2', type: 'router', label, loopback: '2001:db8::2', srv6Locator: 'fc00:0:2::/48',
+      cpuMillicores: 8000, memoryMiB: 16384, position },
+    { id: 'RA1', type: 'access', label, accessTechnology: '5g' | 'ftth' | 'xdsl' | 'wifi',
+      prefix: '2001:db8:a1::/48', capacityMbps, demandMbpsByType: { video, voice, iot, messaging },
+      fiveG: { prbSharePercentBySlice, transportLatencyMs, centralUpfLatencyMs, upfPlacementBySlice }, position },
+    { id: 'DN1', type: 'server', label, prefix: '2001:db8:d1::/48', position }
+  ],
+  links: [{ id, source, target, latencyMs, bandwidthMbps, lossRate }] }
+```
+Los campos que faltan se completan al normalizar (`ipv6TopologyProfile.js`). La nube no tiene enlaces de datos: los canales de control se dibujan como elementos extra.
+
+### 7.7 Perfil de calibración IPv6 (localStorage `tarce.ipv6CalibrationProfile`)
+```js
+{ createdAt, sourceDescription,
+  inputs: { mobileVideoByteShare, automatedRequestShare, humanMobileShare } }  // cada uno puede ser null
+```
+Se aplica al abrir `/slicing?calibracion=1`.
+
 ---
 
 ## 8. Flujos internos
@@ -364,6 +476,23 @@ Solo se aplica si el simulador se abre con `/simulate?calibracion=1`. El paráme
 ### 8.3 Cambios en el editor
 `TopologyDocument` emite `reloaded | structure | properties | position`. La página vuelve a pintar el grafo (salvo con `position`) y el editor revalida. **El listener de la vista se registra antes que el del editor**, para que el grafo esté actualizado cuando el editor marca errores.
 
+### 8.4 Protocolo página ↔ Worker del laboratorio IPv6
+| Dirección | `type` | Datos |
+|---|---|---|
+| Página → Worker | `configure` | `topologyDefinition`, `settings` (recrea el motor) |
+| Página → Worker | `start` / `pause` / `set-speed` | — / — / `simulatedSecondsPerRealSecond` |
+| Página → Worker | `update-settings` | `changes` (aislamiento, cuotas, Flex-Algo, agentes...) |
+| Página → Worker | `set-demand` | `accessId`, `trafficTypeId`, `demandMbps` |
+| Página → Worker | `set-link-state` | `linkId`, `isUp` |
+| Worker → Página | `tick` (cada 50 ms reales) | `currentTime`, `transmissions` (máx. 60), `snapshot` cada 0,5 s simulados |
+
+Cada enlace y cada acceso de la instantánea incluyen `occupancyBySlice` (`guaranteedMbps` o `null` si no hay reserva, `demandMbps`, `carriedMbps`, `lostMbps`, `borrowedMbps`, `unusedReservedMbps`, `queueDelayMs`). Los mensajes de control animados llevan `message`, `detail`, `bytes`, `fromRole` y `toRole` para la ficha del paquete.
+
+Con la simulación en pausa, cada cambio devuelve enseguida un `tick` con una instantánea recalculada, para que el efecto se vea sin avanzar el tiempo. Los agentes también cambian ajustes: la página detecta `snapshot.settingsVersion` y actualiza los controles.
+
+### 8.5 Piezas compartidas entre los dos simuladores
+`TopologyDocument`, `TopologyView`, `TopologyEditor`, `PacketRenderer`, `RoutingTable`, `ModeTabs` y `StatusMessage` son genéricos. `PacketRenderer` anima con su propio reloj para poder congelarse (`setFrozen`), ralentizarse (`setAnimationSlowdown`), atenuar paquetes (`setEmphasis`) y localizar el paquete bajo el puntero (`findPacketAt`); Internet muerta no usa esas opciones. Todos reciben un **perfil** (normalización y valores por defecto), una **presentación** (estilos y etiquetas) o un **perfil de editor** (campos, validación y ejemplos). Cada simulador tiene los suyos: `deadInternet*` e `ipv6*`.
+
 ---
 
 ## 9. Cómo extender
@@ -384,6 +513,14 @@ Solo se aplica si el simulador se abre con `/simulate?calibracion=1`. El paráme
 1. Consulta en `RADAR_QUERIES` y sección en `SECTION_QUERIES` (`services/radarOverview.js`), más su caso en `buildSection`.
 2. Tarjeta en `views/data.ejs` y su caso en `realData/overviewDashboard.js` (gráfico y `buildChartData`).
 3. Etiquetas nuevas en `realData/radarLabels.js`.
+
+### Laboratorio IPv6
+- **Tipo de tráfico**: `ipv6Lab/catalog/trafficTypes.js` (slice, protocolo, tamaño, dirección, carga de ejemplo). La demanda por defecto de cada tecnología está en `accessTechnologies.js`.
+- **Slice**: `sliceCatalog.js` (y su cuota en `createDefaultSliceShares`); en 5G, también su cuota de PRB en `createDefaultFiveGConfiguration`.
+- **Tecnología de acceso**: `accessTechnologies.js` (capacidad, latencia, modelo de aislamiento, marcado L2) y su estilo en `ipv6Presentation.js`.
+- **Microservicio**: `microserviceCatalog.js` y, si cambia el tráfico, su efecto en `trafficModel.js`.
+- **Regla de agente**: un método más en `zeroTouchAgents.js`, en el orden deseado de `evaluate`, que devuelva una tarjeta con lo observado, lo razonado y la acción.
+- **Protocolo de control**: `protocolCatalog.js` y los envíos en `controlPlane.js`.
 
 ### Añadir una métrica
 1. Contadores en `metricsCollector.js` (`createWindow` y `recordTransmission`).
@@ -421,7 +558,19 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
   Con la misma semilla, el resultado debe ser idéntico.
 - **API de Radar falsa**: arrancar un servidor local que imite `/http/summary/:dimension` y `/ai/bots/summary/:dimension`, y lanzar la app con `RADAR_API_BASE_URL=http://localhost:PUERTO` y un token cualquiera.
 - **Navegador sin interfaz** (Playwright/Chrome) para recorrer los flujos: simular, editar, validar, exportar/importar y calibrar.
-- Comprobaciones manuales mínimas antes de subir: `/`, `/simulate` (iniciar, editor, aplicar), `/data` (con y sin token) y la consola sin errores. El 404 de `favicon.ico` es conocido.
+- **Laboratorio IPv6 sin navegador**:
+  ```js
+  const { LabEngine } = await import('./public/javascripts/ipv6Lab/engine/labEngine.js');
+  const { createDefaultLabSettings } = await import('./public/javascripts/ipv6Lab/catalog/labSettings.js');
+  const { IPV6_TOPOLOGY_PROFILE } = await import('./public/javascripts/ipv6Lab/topology/ipv6TopologyProfile.js');
+  const topologyDefinition = IPV6_TOPOLOGY_PROFILE.normalize(rawJson);
+  const settings = { ...createDefaultLabSettings(), slicingMode: 'none', zeroTouchEnabled: false };
+  const engine = new LabEngine({ topologyDefinition, settings });
+  engine.advanceTo(30);
+  console.log(engine.buildSnapshot().slices);
+  ```
+  Con el ejemplo "Cuello de botella", URLLC pierde ≈8 % sin slicing y ≈0,03 % con slicing.
+- Comprobaciones manuales mínimas antes de subir: `/`, `/simulate` (iniciar, editor, aplicar), `/slicing` (iniciar, cambiar aislamiento, escenario, cortar enlace, editor, cada pestaña del observatorio), `/data` (con y sin token, y los dos botones de calibrar) y la consola sin errores. El 404 de `favicon.ico` es conocido.
 
 ---
 
@@ -433,6 +582,8 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
 - No hay fuente pública del tráfico IoT: los sensores son un supuesto del modelo.
 - Las respuestas reales de Radar se han probado contra una API simulada. Si alguna sección muestra "Sin datos", revisar el nombre de la dimensión o la combinación de filtros en `radarOverview.js`.
 - Cargar un ejemplo o importar en el editor sustituye la red sin pedir confirmación.
+- Laboratorio IPv6: es un modelo fluido con colas M/M/1 corregidas, no un simulador de paquetes; las latencias de las CDN, los tiempos de arranque de los contenedores y los tamaños de los mensajes son valores típicos, no medidos. Los agentes zero-touch son reglas, no un LLM.
+- La comparación de transporte usa un modelo por rondas con una pérdida inyectada a mano; no reproduce todos los temporizadores reales (RTO, Path.Max.Retrans configurables, SACK).
 - La caché de Radar es en memoria: se pierde al reiniciar el servidor (Render reinicia los servicios gratuitos tras un rato de inactividad).
 
 ---
@@ -445,8 +596,9 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
 | 2 | Hecha | MVP del simulador (motor DES, agentes, animación, métricas) |
 | 3 | Hecha | Editor de topología con validación e importación/exportación |
 | 4 | Hecha | Internet real (Radar + Ericsson), tráfico de vídeo y calibración |
-| 5 | Pendiente | Métricas DIT avanzadas: hilos coloreados por autor, diversidad léxica (*model collapse*), algoritmo de recomendación por *engagement* activable |
-| 6 | Opcional | Pocos agentes "ricos" con LLM a través del backend (con caché y límites); calibración de enlaces con Ookla Open Data; serie temporal de Radar |
+| 5 | Hecha | Red IPv6 y slicing: accesos 5G/FTTH/xDSL/WiFi, slices, SDN, contenedores, zero-touch, planos de control y usuario, SCTP/TCP/UDP y su calibración |
+| 6 | Pendiente | Métricas DIT avanzadas: hilos coloreados por autor, diversidad léxica (*model collapse*), algoritmo de recomendación por *engagement* activable |
+| 7 | Opcional | Pocos agentes "ricos" con LLM a través del backend (con caché y límites); calibración de enlaces con Ookla Open Data; serie temporal de Radar |
 
 ---
 
@@ -454,3 +606,4 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
 
 - Cloudflare Radar — https://radar.cloudflare.com (API bajo licencia CC BY-NC 4.0; documentación en https://developers.cloudflare.com/radar/).
 - Ericsson Mobility Report — https://www.ericsson.com/en/reports-and-papers/mobility-report (indicadores concretos y URL en `data/reference/mobile-traffic.json`).
+- Normas usadas en el laboratorio IPv6: 3GPP TS 23.501 (arquitectura 5G, S-NSSAI y 5QI), TS 38.413 (NGAP), TS 29.244 (PFCP), TS 29.281 (GTP-U); RFC 8200 (IPv6), RFC 5952 (formato de direcciones), RFC 6437 (flow label), RFC 4594 (clases DiffServ), RFC 8754 y RFC 8986 (SRv6), RFC 9350 (Flex-Algo), RFC 9260 (SCTP); OpenFlow 1.3 (ONF).

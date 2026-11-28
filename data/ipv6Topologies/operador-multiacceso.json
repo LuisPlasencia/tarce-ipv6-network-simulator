@@ -1,0 +1,270 @@
+{
+  "name": "Operador con 5G, FTTH, xDSL y WiFi",
+  "description": "Esquema de la pizarra: seis routers IPv6, cuatro redes de acceso, una red de datos y la nube con el controlador SDN, Kubernetes y los agentes GenIA.",
+  "nodes": [
+    {
+      "id": "nube",
+      "type": "cloud",
+      "label": "Nube",
+      "controlChannelLatencyMs": 8,
+      "position": {
+        "x": 450,
+        "y": 30
+      }
+    },
+    {
+      "id": "R1",
+      "type": "router",
+      "label": "R1",
+      "loopback": "2001:db8::1",
+      "srv6Locator": "fc00:0:1::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 250,
+        "y": 230
+      }
+    },
+    {
+      "id": "R2",
+      "type": "router",
+      "label": "R2 (Docker)",
+      "loopback": "2001:db8::2",
+      "srv6Locator": "fc00:0:2::/48",
+      "cpuMillicores": 8000,
+      "memoryMiB": 16384,
+      "position": {
+        "x": 620,
+        "y": 200
+      }
+    },
+    {
+      "id": "R3",
+      "type": "router",
+      "label": "R3",
+      "loopback": "2001:db8::3",
+      "srv6Locator": "fc00:0:3::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 430,
+        "y": 310
+      }
+    },
+    {
+      "id": "R4",
+      "type": "router",
+      "label": "R4",
+      "loopback": "2001:db8::4",
+      "srv6Locator": "fc00:0:4::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 150,
+        "y": 430
+      }
+    },
+    {
+      "id": "R5",
+      "type": "router",
+      "label": "R5",
+      "loopback": "2001:db8::5",
+      "srv6Locator": "fc00:0:5::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 380,
+        "y": 470
+      }
+    },
+    {
+      "id": "R6",
+      "type": "router",
+      "label": "R6",
+      "loopback": "2001:db8::6",
+      "srv6Locator": "fc00:0:6::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 590,
+        "y": 420
+      }
+    },
+    {
+      "id": "RA4",
+      "type": "access",
+      "label": "RA4 · FTTH",
+      "accessTechnology": "ftth",
+      "prefix": "2001:db8:a4::/48",
+      "position": {
+        "x": 80,
+        "y": 130
+      }
+    },
+    {
+      "id": "RA2",
+      "type": "access",
+      "label": "RA2 · xDSL",
+      "accessTechnology": "xdsl",
+      "prefix": "2001:db8:a2::/48",
+      "position": {
+        "x": 800,
+        "y": 100
+      }
+    },
+    {
+      "id": "RA3",
+      "type": "access",
+      "label": "RA3 · WiFi",
+      "accessTechnology": "wifi",
+      "prefix": "2001:db8:a3::/48",
+      "position": {
+        "x": 90,
+        "y": 590
+      }
+    },
+    {
+      "id": "RA1",
+      "type": "access",
+      "label": "RA1 · 5G",
+      "accessTechnology": "5g",
+      "prefix": "2001:db8:a1::/48",
+      "position": {
+        "x": 790,
+        "y": 540
+      }
+    },
+    {
+      "id": "DN1",
+      "type": "server",
+      "label": "Internet (CDN)",
+      "prefix": "2001:db8:d1::/48",
+      "position": {
+        "x": 850,
+        "y": 310
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "RA4-R1",
+      "source": "RA4",
+      "target": "R1",
+      "latencyMs": 1,
+      "bandwidthMbps": 10000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "RA2-R2",
+      "source": "RA2",
+      "target": "R2",
+      "latencyMs": 3,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0005
+    },
+    {
+      "id": "RA3-R4",
+      "source": "RA3",
+      "target": "R4",
+      "latencyMs": 2,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0005
+    },
+    {
+      "id": "RA1-R6",
+      "source": "RA1",
+      "target": "R6",
+      "latencyMs": 2,
+      "bandwidthMbps": 10000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R1-R2",
+      "source": "R1",
+      "target": "R2",
+      "latencyMs": 5,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R1-R3",
+      "source": "R1",
+      "target": "R3",
+      "latencyMs": 3,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R1-R4",
+      "source": "R1",
+      "target": "R4",
+      "latencyMs": 4,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R2-R3",
+      "source": "R2",
+      "target": "R3",
+      "latencyMs": 4,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R3-R4",
+      "source": "R3",
+      "target": "R4",
+      "latencyMs": 4,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R3-R5",
+      "source": "R3",
+      "target": "R5",
+      "latencyMs": 3,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R3-R6",
+      "source": "R3",
+      "target": "R6",
+      "latencyMs": 3,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R4-R5",
+      "source": "R4",
+      "target": "R5",
+      "latencyMs": 4,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R5-R6",
+      "source": "R5",
+      "target": "R6",
+      "latencyMs": 3,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "DN1-R2",
+      "source": "DN1",
+      "target": "R2",
+      "latencyMs": 2,
+      "bandwidthMbps": 10000,
+      "lossRate": 0
+    },
+    {
+      "id": "DN1-R6",
+      "source": "DN1",
+      "target": "R6",
+      "latencyMs": 2,
+      "bandwidthMbps": 10000,
+      "lossRate": 0
+    }
+  ]
+}

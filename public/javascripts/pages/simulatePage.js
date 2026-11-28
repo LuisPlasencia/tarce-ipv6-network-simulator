@@ -11,6 +11,10 @@ import { SimulationControls } from '../ui/simulationControls.js';
 import { ModeTabs, PAGE_MODES } from '../ui/modeTabs.js';
 import { StatusMessage } from '../ui/statusMessage.js';
 import { TopologyEditor } from '../editor/topologyEditor.js';
+import { DEAD_INTERNET_EDITOR_PROFILE } from '../editor/deadInternetEditorProfile.js';
+import { DEAD_INTERNET_TOPOLOGY_PROFILE } from '../topology/deadInternetTopologyProfile.js';
+import { DEAD_INTERNET_PRESENTATION } from '../topology/deadInternetPresentation.js';
+import { TRAFFIC_CLASS_BY_ID } from '../shared/trafficClasses.js';
 import { takeRequestedCalibrationProfile } from '../calibration/calibrationStore.js';
 
 const DEFAULT_TOPOLOGY_ID = 'default';
@@ -27,8 +31,8 @@ async function initializeSimulatePage() {
     return;
   }
 
-  const topologyDocument = new TopologyDocument(initialTopologyDefinition);
-  const topologyView = new TopologyView(topologyContainer, topologyDocument.definition);
+  const topologyDocument = new TopologyDocument(initialTopologyDefinition, DEAD_INTERNET_TOPOLOGY_PROFILE);
+  const topologyView = new TopologyView(topologyContainer, topologyDocument.definition, DEAD_INTERNET_PRESENTATION);
   // Registered before the editor so the graph is already updated when the editor reacts to the same change
   topologyDocument.onChange((changeType) => {
     if (changeType !== CHANGE_TYPES.POSITION) {
@@ -36,7 +40,9 @@ async function initializeSimulatePage() {
     }
   });
 
-  const packetRenderer = new PacketRenderer(document.getElementById('packet-layer'), topologyView);
+  const packetRenderer = new PacketRenderer(document.getElementById('packet-layer'), topologyView, {
+    resolveColor: (transmission) => TRAFFIC_CLASS_BY_ID[transmission.trafficClassId].color
+  });
   const trafficShareChart = new TrafficShareChart(
     document.getElementById('traffic-share-chart'),
     document.getElementById('chart-title')
@@ -51,7 +57,7 @@ async function initializeSimulatePage() {
   let totalMessages = 0;
 
   const simulationClient = new SimulationClient({
-    onReady: ({ agentCountByNodeId }) => topologyView.setAgentCounts(agentCountByNodeId),
+    onReady: ({ agentCountByNodeId }) => topologyView.setNodeAnnotations(agentCountByNodeId),
     onTick: (tick) => {
       // Ticks already in flight when the editor opens refer to the old network and are ignored
       if (currentMode !== PAGE_MODES.SIMULATION) {
@@ -205,6 +211,7 @@ async function initializeSimulatePage() {
   const topologyEditor = new TopologyEditor({
     topologyDocument,
     topologyView,
+    editorProfile: DEAD_INTERNET_EDITOR_PROFILE,
     elements: {
       toolContainer: document.getElementById('tool-grid'),
       toolHint: document.getElementById('tool-hint'),

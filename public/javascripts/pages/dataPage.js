@@ -5,6 +5,9 @@ import { LOCATION_OPTIONS, DATE_RANGE_OPTIONS, describeLocation, describeDateRan
 import { buildCalibrationProfile } from '../calibration/calibrationProfile.js';
 import { renderCalibrationPreview } from '../calibration/calibrationPreview.js';
 import { saveCalibrationProfile, buildCalibratedSimulatorUrl } from '../calibration/calibrationStore.js';
+import { buildIpv6CalibrationProfile } from '../ipv6Lab/calibration/ipv6CalibrationProfile.js';
+import { renderIpv6CalibrationPreview } from '../ipv6Lab/calibration/ipv6CalibrationPreview.js';
+import { saveIpv6CalibrationProfile, buildCalibratedIpv6LabUrl } from '../ipv6Lab/calibration/ipv6CalibrationStore.js';
 import { StatusMessage } from '../ui/statusMessage.js';
 
 const DEFAULT_DATE_RANGE = '7d';
@@ -28,7 +31,9 @@ async function initializeDataPage() {
     mobileReference: document.getElementById('mobile-reference'),
     videoTargetSelect: document.getElementById('video-target-select'),
     calibrationPreview: document.getElementById('calibration-preview'),
-    calibrateButton: document.getElementById('calibrate-button')
+    calibrateButton: document.getElementById('calibrate-button'),
+    ipv6CalibrationPreview: document.getElementById('ipv6-calibration-preview'),
+    ipv6CalibrateButton: document.getElementById('ipv6-calibrate-button')
   };
   const pageStatus = new StatusMessage(document.getElementById('data-status'));
   const dashboard = new OverviewDashboard({
@@ -45,6 +50,32 @@ async function initializeDataPage() {
   let currentOverview = null;
   let mobileVideoByteShare = null;
   let currentCalibrationProfile = null;
+  let currentIpv6CalibrationProfile = null;
+
+  const describeSources = () => {
+    const sources = [];
+    if (mobileVideoByteShare !== null) {
+      sources.push('Ericsson Mobility Report');
+    }
+    if (currentOverview) {
+      sources.push(`Cloudflare Radar, ${describeLocation(currentOverview.location || '')}, ${describeDateRange(currentOverview.dateRange)}`);
+    }
+    return sources.join(' y ');
+  };
+
+  const updateIpv6Calibration = () => {
+    currentIpv6CalibrationProfile = buildIpv6CalibrationProfile({
+      overview: currentOverview,
+      mobileVideoByteShare,
+      sourceDescription: describeSources()
+    });
+    elements.ipv6CalibrateButton.disabled = !currentIpv6CalibrationProfile;
+    if (currentIpv6CalibrationProfile) {
+      renderIpv6CalibrationPreview(elements.ipv6CalibrationPreview, currentIpv6CalibrationProfile);
+    } else {
+      elements.ipv6CalibrationPreview.replaceChildren();
+    }
+  };
 
   const updateCalibration = () => {
     currentCalibrationProfile = currentOverview
@@ -61,6 +92,7 @@ async function initializeDataPage() {
     } else {
       elements.calibrationPreview.replaceChildren();
     }
+    updateIpv6Calibration();
   };
 
   const loadOverview = async () => {
@@ -92,6 +124,13 @@ async function initializeDataPage() {
   elements.calibrateButton.addEventListener('click', () => {
     if (currentCalibrationProfile && saveCalibrationProfile(currentCalibrationProfile)) {
       window.location.href = buildCalibratedSimulatorUrl();
+    } else {
+      pageStatus.show('El navegador no permite guardar la calibración (almacenamiento local bloqueado).');
+    }
+  });
+  elements.ipv6CalibrateButton.addEventListener('click', () => {
+    if (currentIpv6CalibrationProfile && saveIpv6CalibrationProfile(currentIpv6CalibrationProfile)) {
+      window.location.href = buildCalibratedIpv6LabUrl();
     } else {
       pageStatus.show('El navegador no permite guardar la calibración (almacenamiento local bloqueado).');
     }

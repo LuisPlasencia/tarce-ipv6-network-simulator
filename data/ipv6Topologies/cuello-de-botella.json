@@ -1,0 +1,146 @@
+{
+  "name": "Cuello de botella compartido",
+  "description": "FTTH, WiFi y xDSL comparten un único enlace de 500 Mbps hacia la red de datos. Compara FIFO, DiffServ y slicing con el mismo tráfico.",
+  "nodes": [
+    {
+      "id": "nube",
+      "type": "cloud",
+      "label": "Nube",
+      "controlChannelLatencyMs": 8,
+      "position": {
+        "x": 380,
+        "y": 30
+      }
+    },
+    {
+      "id": "R1",
+      "type": "router",
+      "label": "R1",
+      "loopback": "2001:db8::1",
+      "srv6Locator": "fc00:0:1::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 260,
+        "y": 260
+      }
+    },
+    {
+      "id": "R2",
+      "type": "router",
+      "label": "R2",
+      "loopback": "2001:db8::2",
+      "srv6Locator": "fc00:0:2::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 520,
+        "y": 260
+      }
+    },
+    {
+      "id": "RA1",
+      "type": "access",
+      "label": "Acceso FTTH",
+      "accessTechnology": "ftth",
+      "prefix": "2001:db8:a1::/48",
+      "position": {
+        "x": 70,
+        "y": 120
+      }
+    },
+    {
+      "id": "RA2",
+      "type": "access",
+      "label": "Acceso WiFi",
+      "accessTechnology": "wifi",
+      "prefix": "2001:db8:a2::/48",
+      "position": {
+        "x": 60,
+        "y": 280
+      }
+    },
+    {
+      "id": "RA3",
+      "type": "access",
+      "label": "Acceso xDSL",
+      "accessTechnology": "xdsl",
+      "prefix": "2001:db8:a3::/48",
+      "position": {
+        "x": 80,
+        "y": 430
+      }
+    },
+    {
+      "id": "RA4",
+      "type": "access",
+      "label": "Acceso 5G",
+      "accessTechnology": "5g",
+      "prefix": "2001:db8:a4::/48",
+      "position": {
+        "x": 520,
+        "y": 450
+      }
+    },
+    {
+      "id": "DN1",
+      "type": "server",
+      "label": "Internet (CDN)",
+      "prefix": "2001:db8:d1::/48",
+      "position": {
+        "x": 760,
+        "y": 260
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "RA1-R1",
+      "source": "RA1",
+      "target": "R1",
+      "latencyMs": 1,
+      "bandwidthMbps": 10000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "RA2-R1",
+      "source": "RA2",
+      "target": "R1",
+      "latencyMs": 2,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0005
+    },
+    {
+      "id": "RA3-R1",
+      "source": "RA3",
+      "target": "R1",
+      "latencyMs": 3,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0005
+    },
+    {
+      "id": "RA4-R2",
+      "source": "RA4",
+      "target": "R2",
+      "latencyMs": 2,
+      "bandwidthMbps": 10000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R1-R2",
+      "source": "R1",
+      "target": "R2",
+      "latencyMs": 2,
+      "bandwidthMbps": 500,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "DN1-R2",
+      "source": "DN1",
+      "target": "R2",
+      "latencyMs": 2,
+      "bandwidthMbps": 10000,
+      "lossRate": 0
+    }
+  ]
+}

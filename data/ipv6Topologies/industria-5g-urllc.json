@@ -1,0 +1,184 @@
+{
+  "name": "Fábrica 5G con URLLC y ciudad eMBB",
+  "description": "Dos redes 5G con necesidades opuestas (control industrial de baja latencia y vídeo masivo) y un acceso FTTH que comparten un núcleo pequeño. Útil para Flex-Algo y UPF de borde.",
+  "nodes": [
+    {
+      "id": "nube",
+      "type": "cloud",
+      "label": "Nube",
+      "controlChannelLatencyMs": 8,
+      "position": {
+        "x": 400,
+        "y": 30
+      }
+    },
+    {
+      "id": "R1",
+      "type": "router",
+      "label": "R1",
+      "loopback": "2001:db8::1",
+      "srv6Locator": "fc00:0:1::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 200,
+        "y": 230
+      }
+    },
+    {
+      "id": "R2",
+      "type": "router",
+      "label": "R2",
+      "loopback": "2001:db8::2",
+      "srv6Locator": "fc00:0:2::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 400,
+        "y": 330
+      }
+    },
+    {
+      "id": "R3",
+      "type": "router",
+      "label": "R3",
+      "loopback": "2001:db8::3",
+      "srv6Locator": "fc00:0:3::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 610,
+        "y": 230
+      }
+    },
+    {
+      "id": "RA1",
+      "type": "access",
+      "label": "Fábrica 5G",
+      "accessTechnology": "5g",
+      "prefix": "2001:db8:a1::/48",
+      "position": {
+        "x": 70,
+        "y": 400
+      },
+      "demandMbpsByType": {
+        "video": 40,
+        "voice": 60,
+        "iot": 30,
+        "messaging": 10
+      },
+      "fiveG": {
+        "prbSharePercentBySlice": {
+          "urllc": 40,
+          "embb": 30,
+          "mmtc": 20,
+          "default": 10
+        },
+        "transportLatencyMs": 1,
+        "centralUpfLatencyMs": 14,
+        "upfPlacementBySlice": {
+          "urllc": "edge",
+          "embb": "central",
+          "mmtc": "central",
+          "default": "central"
+        }
+      }
+    },
+    {
+      "id": "RA2",
+      "type": "access",
+      "label": "Ciudad 5G",
+      "accessTechnology": "5g",
+      "prefix": "2001:db8:a2::/48",
+      "position": {
+        "x": 740,
+        "y": 420
+      },
+      "demandMbpsByType": {
+        "video": 450,
+        "voice": 20,
+        "iot": 5,
+        "messaging": 15
+      }
+    },
+    {
+      "id": "RA3",
+      "type": "access",
+      "label": "Barrio FTTH",
+      "accessTechnology": "ftth",
+      "prefix": "2001:db8:a3::/48",
+      "position": {
+        "x": 60,
+        "y": 110
+      }
+    },
+    {
+      "id": "DN1",
+      "type": "server",
+      "label": "Internet (CDN)",
+      "prefix": "2001:db8:d1::/48",
+      "position": {
+        "x": 780,
+        "y": 110
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "RA1-R1",
+      "source": "RA1",
+      "target": "R1",
+      "latencyMs": 1,
+      "bandwidthMbps": 10000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "RA2-R3",
+      "source": "RA2",
+      "target": "R3",
+      "latencyMs": 1,
+      "bandwidthMbps": 10000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "RA3-R1",
+      "source": "RA3",
+      "target": "R1",
+      "latencyMs": 1,
+      "bandwidthMbps": 10000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R1-R2",
+      "source": "R1",
+      "target": "R2",
+      "latencyMs": 2,
+      "bandwidthMbps": 600,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R2-R3",
+      "source": "R2",
+      "target": "R3",
+      "latencyMs": 2,
+      "bandwidthMbps": 600,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R1-R3",
+      "source": "R1",
+      "target": "R3",
+      "latencyMs": 8,
+      "bandwidthMbps": 400,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "DN1-R3",
+      "source": "DN1",
+      "target": "R3",
+      "latencyMs": 1,
+      "bandwidthMbps": 10000,
+      "lossRate": 0
+    }
+  ]
+}
