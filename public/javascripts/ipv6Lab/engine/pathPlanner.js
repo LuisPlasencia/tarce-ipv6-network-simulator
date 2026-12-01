@@ -37,8 +37,9 @@ export class PathPlanner {
     return this.routingTablesByAlgorithm.get(algorithmId);
   }
 
-  selectAlgorithm(sliceId, settings) {
-    return settings.flexAlgoEnabled && sliceId === 'urllc' ? 'flexAlgoLatency' : 'igp';
+  // Flex-Algo 128 only carries the slices marked as low latency
+  selectAlgorithm(slice, settings) {
+    return settings.flexAlgoEnabled && Boolean(slice && slice.isLowLatency) ? 'flexAlgoLatency' : 'igp';
   }
 
   findPath(sourceNodeId, destinationNodeId, algorithmId) {

@@ -1,5 +1,3 @@
-import { SLICES } from '../catalog/sliceCatalog.js';
-
 const MINIMUM_LANE_WIDTH_PX = 1.5;
 const LANE_WIDTH_SCALE_PX = 10;
 const LANE_GAP_PX = 1;
@@ -14,6 +12,7 @@ export class SliceLaneOverlay {
     this.context = canvasElement.getContext('2d');
     this.topologyView = topologyView;
     this.links = [];
+    this.slices = [];
     this.linkSnapshots = {};
     this.isVisible = false;
     this.emphasizedSliceId = null;
@@ -37,8 +36,9 @@ export class SliceLaneOverlay {
     this.links = links;
   }
 
-  update(linkSnapshots) {
+  update(linkSnapshots, slices) {
     this.linkSnapshots = linkSnapshots;
+    this.slices = slices;
   }
 
   setVisible(isVisible) {
@@ -79,8 +79,8 @@ export class SliceLaneOverlay {
     }
     const direction = { x: (end.x - start.x) / length, y: (end.y - start.y) / length };
     const normal = { x: -direction.y, y: direction.x };
-    const lanes = SLICES.map((slice) => {
-      const carriedMbps = linkSnapshot.occupancyBySlice[slice.id].carriedMbps;
+    const lanes = this.slices.map((slice) => {
+      const carriedMbps = linkSnapshot.occupancyBySlice[slice.id] ? linkSnapshot.occupancyBySlice[slice.id].carriedMbps : 0;
       const width = carriedMbps > MINIMUM_VISIBLE_MBPS ? MINIMUM_LANE_WIDTH_PX + LANE_WIDTH_SCALE_PX * Math.sqrt(carriedMbps / linkSnapshot.capacityMbps) : 0;
       return { slice, width: width * Math.max(0.6, Math.min(zoom, 1.4)) };
     }).filter((lane) => lane.width > 0);

@@ -1,4 +1,3 @@
-import { SLICES } from '../catalog/sliceCatalog.js';
 import { DISCIPLINE_DESCRIPTIONS } from '../inspection/resourceOccupancyView.js';
 import { formatMbps, formatMs, formatPercent } from './labFormat.js';
 
@@ -67,21 +66,21 @@ export class ResourceOccupancyPanel {
     mode.append(createElement('strong', '', `${discipline.label}. `), discipline.explanation);
 
     const capacity = view.capacityMbps || 1;
-    const hasReservation = SLICES.some((slice) => view.occupancyBySlice[slice.id].guaranteedMbps !== null);
+    const hasReservation = view.slices.some((slice) => view.occupancyBySlice[slice.id].guaranteedMbps !== null);
     const reservedSegments = hasReservation
-      ? SLICES.map((slice) => {
+      ? view.slices.map((slice) => {
           const occupancy = view.occupancyBySlice[slice.id];
           return createSegment((occupancy.guaranteedMbps / capacity) * 100, slice.color, `${slice.label} ${formatMbps(occupancy.guaranteedMbps)}`, 'is-reserved');
         })
       : [createSegment(100, '#9AA9BA', 'Sin reserva: toda la capacidad es común', 'is-shared')];
-    const carriedTotal = SLICES.reduce((total, slice) => total + view.occupancyBySlice[slice.id].carriedMbps, 0);
-    const usedSegments = SLICES.map((slice) => {
+    const carriedTotal = view.slices.reduce((total, slice) => total + view.occupancyBySlice[slice.id].carriedMbps, 0);
+    const usedSegments = view.slices.map((slice) => {
       const occupancy = view.occupancyBySlice[slice.id];
       return createSegment((occupancy.carriedMbps / capacity) * 100, slice.color, `${slice.label} ${formatMbps(occupancy.carriedMbps)}`, 'is-used');
     });
     usedSegments.push(createSegment(Math.max(0, 100 - (carriedTotal / capacity) * 100), '#FFFFFF', `libre ${formatMbps(Math.max(0, capacity - carriedTotal))}`, 'is-free'));
 
-    const lostSlices = SLICES.filter((slice) => view.occupancyBySlice[slice.id].lostMbps > 0.5);
+    const lostSlices = view.slices.filter((slice) => view.occupancyBySlice[slice.id].lostMbps > 0.5);
     const overflow = createElement(
       'p',
       lostSlices.length ? 'occupancy-overflow' : 'occupancy-ok',
@@ -100,7 +99,7 @@ export class ResourceOccupancyPanel {
     const head = createElement('thead');
     head.appendChild(headRow);
     const body = createElement('tbody');
-    for (const slice of SLICES) {
+    for (const slice of view.slices) {
       const occupancy = view.occupancyBySlice[slice.id];
       const row = createElement('tr');
       const nameCell = createElement('td');

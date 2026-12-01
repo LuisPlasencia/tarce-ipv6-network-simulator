@@ -1,6 +1,6 @@
 import { CONTROL_PROTOCOLS, CONTROL_ROLES, USER_PLANE_ENCAPSULATIONS } from '../catalog/protocolCatalog.js';
 import { TRAFFIC_TYPES } from '../catalog/trafficTypes.js';
-import { SLICE_BY_ID } from '../catalog/sliceCatalog.js';
+import { getSlicePlanView } from '../catalog/slicePlan.js';
 import { renderSignalingLadder } from './signalingLadder.js';
 
 const LADDER_MESSAGE_COUNT = 12;
@@ -32,15 +32,28 @@ export class ControlPlanePanel {
     this.controlTableBody = controlTableBody;
     this.ladderContainer = ladderContainer;
     this.logList = logList;
-    userTableBody.append(
-      ...TRAFFIC_TYPES.map((trafficType) =>
-        createRow([
+    this.userTableBody = userTableBody;
+    this.planSignature = null;
+    this.setSlicePlan(null);
+  }
+
+  setSlicePlan(slicePlan) {
+    const signature = JSON.stringify(slicePlan);
+    if (signature === this.planSignature) {
+      return;
+    }
+    this.planSignature = signature;
+    const planView = getSlicePlanView(slicePlan);
+    this.userTableBody.replaceChildren(
+      ...TRAFFIC_TYPES.map((trafficType) => {
+        const slice = planView.getSlice(planView.getTrafficSliceId(trafficType.id));
+        return createRow([
           trafficType.label,
           trafficType.application,
           `${trafficType.transport.name} sobre ${trafficType.transport.layer4} ${trafficType.transport.port}`,
-          `${SLICE_BY_ID[trafficType.sliceId].label} · ${SLICE_BY_ID[trafficType.sliceId].dscpName}`
-        ])
-      ),
+          `${slice.label} · ${slice.dscpName}`
+        ]);
+      }),
       createRow(['Túnel 5G', USER_PLANE_ENCAPSULATIONS.gtpu.label, USER_PLANE_ENCAPSULATIONS.gtpu.transport, 'Hereda el marcado del paquete interior'])
     );
   }

@@ -238,8 +238,17 @@ render_app/
             └── calibrationStore.js    Paso del perfil entre páginas (localStorage); createCalibrationStore(clave, página)
 
 public/javascripts/ipv6Lab/       Laboratorio IPv6 y slicing
+├── levels/labLevels.js           Los seis niveles: red, capacidades del motor, pestañas, opciones y lección
+├── page/                         Piezas de la página: sesión (labSession), escenario (labStage), niveles
+│                                 (levelNavigator, levelVisibility, levelSettings, levelUrl), seguir un paquete
+│                                 (packetFollower) y pestañas laterales (slicesTab, containersTab, sliceInsightController)
 ├── catalog/                      Datos de referencia, sin lógica
 │   ├── sliceCatalog.js           Slices URLLC, eMBB, mMTC y best effort: SST/SD, 5QI, DSCP, SLA, cuota
+│   ├── slicePlan.js              Plan de slices editable (lista ordenada por prioridad y tráfico → slice)
+│   ├── slicePlanValidator.js     Validación del plan (SST, SD, 5QI, DSCP, SLA, duplicados)
+│   ├── dscpCodepoints.js         Nombres de los DSCP
+│   ├── agentConfiguration.js     Reglas y parámetros configurables de los agentes
+│   ├── orchestrationRuleCatalog.js  Métricas, comparadores y acciones de las reglas del nivel 5
 │   ├── trafficTypes.js           Vídeo, voz, IoT y mensajería: slice, protocolo, tamaño, dirección
 │   ├── accessTechnologies.js     5G, FTTH, xDSL y WiFi: capacidad, latencia, aislamiento, marcado L2
 │   ├── microserviceCatalog.js    Imágenes que piden los routers y pods fijos de la nube
@@ -259,6 +268,7 @@ public/javascripts/ipv6Lab/       Laboratorio IPv6 y slicing
 │   ├── controlPlane.js           Mensajes OpenFlow, NGAP/SCTP, PFCP, Kubernetes y gNMI con sus bytes
 │   ├── cloudCluster.js           Ciclo de vida de los pods en los routers y en la nube
 │   ├── zeroTouchAgents.js        Reglas observar → razonar → actuar → verificar con guardrails
+│   ├── orchestrationRuleEngine.js  Reglas «si métrica supera umbral durante X s, entonces acción» (nivel 5)
 │   ├── tracerSampler.js          Paquetes trazadores que se animan
 │   ├── labWorker.js / labClient.js  Worker y su envoltorio para la página
 ├── inspection/                   Vistas de solo lectura sobre la instantánea
@@ -270,7 +280,10 @@ public/javascripts/ipv6Lab/       Laboratorio IPv6 y slicing
 │                                 franja de slices (sliceStrip), ocupación (resourceOccupancyPanel),
 │                                 inspector de paquetes (packetInspector), pantalla completa, miniatura y congelar
 │                                 (stageViewModes) y formatos comunes (labFormat)
-├── transport/                    Comparación SCTP/TCP/UDP por rondas (independiente del motor fluido)
+├── sctp/                         Nivel 3: asociación SCTP por ticks (emisor, receptor, caminos, campos de los
+│                                 chunks), su reloj en la página (sctpLabController) y sus paneles
+├── orchestration/                Lector de YAML reducido y manifiestos Deployment ↔ despliegues declarados
+├── transport/                    Comparación SCTP/TCP/QUIC/UDP por rondas (independiente del motor fluido)
 └── calibration/                  Perfil de calibración desde /data, vista previa y almacenamiento
 ```
 
@@ -328,6 +341,19 @@ public/javascripts/ipv6Lab/       Laboratorio IPv6 y slicing
 
 ### 6.5 Red IPv6 y slicing (`/slicing`)
 
+**Niveles.** La página se recorre en seis niveles (`levels/labLevels.js`, `?nivel=N` en la dirección). Cada nivel carga su red de ejemplo y fija qué simula el motor (`settings.capabilities`: plano de control, clúster, reglas y agentes), qué pestañas, opciones y elementos `data-lab-feature` se ven, y una lección con ideas clave y cosas que probar:
+
+| Nivel | Red | Qué añade |
+|---|---|---|
+| 1 · IPv6 y Hop-by-Hop | `nivel-1-ipv6-hbh` | Sin controlador. «Seguir un paquete» lo anima despacio y el analizador muestra la cadena de cabeceras y qué hace cada router |
+| 2 · Slicing a mano | `nivel-2-slicing-manual` | Modos de aislamiento, editor del plan de slices y la configuración que hay que escribir en cada router |
+| 3 · SCTP | `nivel-3-sctp` | Solo SCTP gNB ↔ AMF: asociación, chunks, streams, pérdidas, multihoming y failover |
+| 4 · SDN y contenedores | `nivel-4-sdn-contenedores` | Controlador SDN, núcleo 5G y despliegues declarados por el operador |
+| 5 · Contenedores programables | `nivel-5-contenedores-programables` | Desplegar a mano, manifiestos YAML y reglas propias |
+| 6 · Agentes zero-touch | `operador-multiacceso` | La red completa con agentes configurables y el transporte |
+
+Calibrar desde `/data` abre siempre el nivel 6. Importar un experimento conserva las capacidades del nivel (`mergeImportedSettings`).
+
 **Modelo.** Es un modelo **fluido**: cada 0,1 s simulados se calcula la demanda de cada flujo (acceso × tipo de tráfico), su ruta y, en cada recurso compartido (tramo de acceso y enlaces), una cola por slice. Lo que se anima son **paquetes trazadores** (3 por paso, elegidos con peso √demanda para que los slices pequeños se vean). Los mensajes de control no ejecutan software real: se generan con su protocolo, transporte y tamaño.
 
 - **Aislamiento** (`queueModel.js`):
@@ -337,16 +363,18 @@ public/javascripts/ipv6Lab/       Laboratorio IPv6 y slicing
   - Retardo M/M/1 multiplicado por un factor de ráfagas de 25 y limitado por el búfer (30 ms en el núcleo, 60 ms en el acceso); la pérdida sale del exceso de demanda.
 - **Accesos**: 5G con cuota de PRB por slice, latencia de la red de transporte N3 y UPF por slice en el borde o en el núcleo (el túnel GTP-U se ve en el disector); FTTH con reserva (T-CONT/VLAN); xDSL con prioridad (PCP); WiFi con contención (eficiencia 0,65, WMM).
 - **Encaminamiento**: IGP con coste 100000/ancho de banda. Si se activa SRv6 Flex-Algo, el slice URLLC usa el algoritmo 128 (mínima latencia) con una lista de segmentos. Los routers son los únicos nodos de tránsito.
-- **Slices** (`sliceCatalog.js`): URLLC (SST 2, 5QI 82, EF), eMBB (SST 1, 5QI 9, AF41), mMTC (SST 3, AF11) y best effort (DF). El paso de 5QI a DSCP es configuración de operador; aquí se sigue RFC 4594. Traffic Class = DSCP << 2.
-- **Nube** (`cloudCluster.js`): los routers con CPU y memoria ejecutan pods (agente de telemetría siempre; UPF de borde, caché de vídeo y pasarela IoT cuando un agente los pide). Ciclo: pendiente → descargando imagen (800 Mbps) → arrancando → en ejecución, más caído y terminando. La caché de vídeo sirve el 40 % de los pedidos desde el router y la pasarela IoT reduce un 60 % los bytes de IoT.
-- **Agentes zero-touch** (`zeroTouchAgents.js`), cada 2 s y en este orden de reglas: UPF de borde para URLLC, activar slicing, activar Flex-Algo, reequilibrar cuotas (si se equivoca, la verificación lo revierte), caché de vídeo, pasarela IoT y retirar contenedores sin uso. Guardrails: catálogo cerrado de acciones, cuotas entre 5 y 70 %, una acción cada 2 s, espera de 8 s por regla y reversión automática.
+- **Slices** (`sliceCatalog.js`, `slicePlan.js`): por defecto URLLC (SST 2, 5QI 82, EF), eMBB (SST 1, 5QI 9, AF41), mMTC (SST 3, AF11) y best effort (DF). El paso de 5QI a DSCP es configuración de operador; aquí se sigue RFC 4594. Traffic Class = DSCP << 2. El plan es editable (`settings.slicePlan`, hasta 8 slices): el orden es la prioridad, `isLowLatency` decide mini-slots 5G y Flex-Algo, y cada tipo de tráfico va a una slice. Dos slices con el mismo DSCP solo se aceptan con Hop-by-Hop activo.
+- **Nube** (`cloudCluster.js`): funciona con *Deployments* (nombre, imagen, router, réplicas, CPU, memoria, parámetros y origen: sistema, declarado, regla o agente) que se reconcilian con pods; si un pod no cabe se queda pendiente. Cada réplica de caché o pasarela atiende un máximo de tráfico (`capacityMbpsPerReplica`) y sus parámetros (`CACHE_HIT_RATIO`, `AGGREGATION_RATIO`) cambian el efecto en el tráfico. Los routers con CPU y memoria ejecutan pods (agente de telemetría siempre; UPF de borde, caché de vídeo y pasarela IoT cuando se declaran o un agente los pide). Ciclo: pendiente → descargando imagen (800 Mbps) → arrancando → en ejecución, más caído y terminando. La caché de vídeo sirve el 40 % de los pedidos desde el router y la pasarela IoT reduce un 60 % los bytes de IoT.
+- **Agentes zero-touch** (`zeroTouchAgents.js`), cada 2 s y en este orden de reglas: UPF de borde para URLLC, activar slicing, activar Flex-Algo, reequilibrar cuotas (si se equivoca, la verificación lo revierte), caché de vídeo, pasarela IoT y retirar contenedores sin uso. Guardrails: catálogo cerrado de acciones, cuotas entre 5 y 70 %, una acción cada 2 s, espera de 8 s por regla y reversión automática. Todos los umbrales y las reglas activas están en `settings.agentConfiguration` (`agentConfiguration.js`) y se cambian en la pestaña lateral Agentes.
+- **Reglas del orquestador** (`orchestrationRuleEngine.js`, nivel 5): se evalúan cada 2 s; una regla se dispara una vez cuando su condición se mantiene el tiempo pedido y espera su enfriamiento antes de repetir. Sus despliegues se llaman `regla-<imagen>-<router>`.
+- **SCTP paso a paso** (`sctp/`, nivel 3): modelo por ticks independiente del fluido (RFC 9260): TSN/SSN, SACK con bloques de huecos, retransmisión rápida tras 3 SACK, T3-rtx con RTO que se dobla, HEARTBEAT, Path.Max.Retrans = 2 y vuelta al primario. Los paquetes se animan por los dos caminos del grafo y cada uno se puede abrir chunk a chunk.
 - **Plano de control** (`controlPlane.js`): arranque (OpenFlow HELLO/FEATURES, asociación SCTP de 4 pasos, NG SETUP, sesiones PDU con PFCP), políticas de slicing y SRv6, avisos de caída de enlace y telemetría gNMI. Cada mensaje suma las cabeceras IPv6, de transporte y, si toca, TLS.
 - **Slices bajo el grafo**: una tarjeta por slice (SST, 5QI, DSCP, cuota, SLA, ocupación en el recurso enfocado y cumplimiento en toda la red) y el reparto del recurso enfocado (el enlace más cargado, o el enlace o acceso que se pulse en el grafo) en dos barras: *reservado por configuración* y *ocupado ahora*, con la tabla de reservado, demanda, cursado, préstamo, pérdida y cola. Pulsar una tarjeta resalta los paquetes y carriles de esa slice.
 - **Carriles por slice** (interruptor en la leyenda): cada enlace se dibuja con un carril de color por slice cuyo grosor crece con la raíz del tráfico cursado.
 - **Ver mientras se cambian parámetros**: botón *Pantalla completa* (grafo y panel lateral; el observatorio pasa a un cajón) y miniatura flotante del propio escenario cuando el grafo sale de la pantalla al bajar.
 - **Velocidad y congelar**: velocidades x0,1 y x0,25; por debajo de x1 los paquetes también van más despacio (hasta 3 veces). *Congelar* detiene la simulación y los paquetes donde están: al pasar el ratón se ve un resumen y al pulsar, una ficha completa con acceso directo a sus cabeceras en el disector. Pulsar un paquete en movimiento congela la vista.
-- **Pestañas laterales**: Simulación (reproducción, aislamiento, funciones, carga global), Tráfico (escenarios, demanda por acceso y tipo, detalle 5G, cortar enlaces) y Editor de red.
-- **Observatorio**: Slices (tabla con cuotas editables, latencia en el tiempo, SLA por acceso), Nube y contenedores, Agentes zero-touch, Control y usuario (bytes de cada plano, diagrama de secuencia y registro), Paquete IPv6 (cabeceras por salto: L2, túnel N3, IPv6, Hop-by-Hop con el ID de slice, SRH, transporte y aplicación) y Transporte.
+- **Pestañas laterales**: Simulación (reproducción, aislamiento, funciones, carga global), Tráfico (escenarios, demanda por acceso y tipo, detalle 5G, cortar enlaces), Slices (editor del plan y configuración por router), SCTP, Contenedores (formulario, YAML y reglas), Agentes (reglas y parámetros) y Editor de red. Cada nivel muestra solo las suyas.
+- **Observatorio**: Slices (tabla con cuotas editables, latencia en el tiempo, SLA por acceso), Nube y contenedores (con la tabla de Deployments), Agentes zero-touch, SCTP paso a paso, Control y usuario (bytes de cada plano, diagrama de secuencia y registro), Paquete IPv6 (cabeceras por salto: L2, túnel N3, IPv6, Hop-by-Hop con el ID de slice, SRH, transporte y aplicación) y Transporte.
 - **Transporte** (`transport/`): modelo por rondas (RTT) independiente del fluido, con tres flujos (señalización, voz y vídeo) y dos caminos calculados sobre la red. Compara SCTP, TCP, QUIC y UDP: el bloqueo de cabeza de línea de TCP frente a los streams independientes de SCTP y QUIC, la pérdida sin recuperación de UDP, la ventana de congestión, los RTT antes de enviar datos, el *failover* de SCTP tras 3 retransmisiones (vuelve al principal cuando responde el HEARTBEAT), la migración de QUIC tras 2 PTO con PATH_CHALLENGE/PATH_RESPONSE y ventana reiniciada (se queda en el camino nuevo) y los 4 RTT que tarda el IGP en reconverger para TCP y UDP. El comportamiento de cada protocolo se declara en `transportProtocols.js` (`isReliable`, `hasIndependentStreams`, `pathRecovery`). Los cortes de enlace se comparten con la simulación principal.
 - **Editor**: el mismo `TopologyEditor` con `IPV6_EDITOR_PROFILE`. Valida una única nube sin enlaces de datos, loopbacks y localizadores SRv6 únicos, prefijos sin solapes, cada acceso conectado a un router, recursos de los routers, suma de PRB (aviso) y conectividad del plano de datos.
 
@@ -447,6 +475,20 @@ Solo se aplica si el simulador se abre con `/simulate?calibracion=1`. El paráme
 ```
 Los campos que faltan se completan al normalizar (`ipv6TopologyProfile.js`). La nube no tiene enlaces de datos: los canales de control se dibujan como elementos extra.
 
+Los ajustes de un nivel (`page/levelSettings.js`) añaden a los de siempre:
+```js
+{ capabilities: { controlPlane, cluster, orchestrationRules, agents },
+  slicePlan: { slices: [{ id, label, name, sst, sliceDifferentiator, fiveQi, dscpName, dscp, color,
+                          latencyTargetMs, lossTargetPercent, defaultSharePercent, isLowLatency }],
+               sliceIdByTrafficType: { video, voice, iot, messaging } },
+  declaredDeployments: [{ name, imageId, nodeId, replicas, cpuMillicores, memoryMiB, parameters }],
+  orchestrationRules: [{ id, isEnabled, cooldownSeconds,
+                         condition: { metric, trafficTypeId, nodeId, linkId, sliceId, comparator, threshold, durationSeconds },
+                         action: { type: 'deploy' | 'scale' | 'remove', imageId, nodeId, replicas } }],
+  agentConfiguration: { enabledRuleIds: [...], parameters: { complianceThresholdPercent, ... } } }
+```
+Los manifiestos YAML son `apps/v1 Deployment` con `spec.replicas`, `spec.template.spec.nodeName` y un contenedor (`image`, `resources.requests.cpu` como `1500m` o `1.5`, `memory` como `512Mi` o `4Gi`, y `env`). Varios documentos se separan con `---`.
+
 ### 7.7 Perfil de calibración IPv6 (localStorage `tarce.ipv6CalibrationProfile`)
 ```js
 { createdAt, sourceDescription,
@@ -521,6 +563,9 @@ Con la simulación en pausa, cada cambio devuelve enseguida un `tick` con una in
 - **Microservicio**: `microserviceCatalog.js` y, si cambia el tráfico, su efecto en `trafficModel.js`.
 - **Regla de agente**: un método más en `zeroTouchAgents.js`, en el orden deseado de `evaluate`, que devuelva una tarjeta con lo observado, lo razonado y la acción.
 - **Protocolo de control**: `protocolCatalog.js` y los envíos en `controlPlane.js`.
+- **Nivel**: una entrada en `LAB_LEVELS` (red, capacidades, ajustes, pestañas, opciones, `features` y lección) y su red en `data/ipv6Topologies/`. Un elemento nuevo de la página que dependa del nivel lleva `data-lab-feature` con un valor de `LEVEL_FEATURES`.
+- **Parámetro de agente**: `AGENT_PARAMETERS` en `agentConfiguration.js` y su uso en `zeroTouchAgents.js` (`this.configuration.parameters`). El panel lo muestra solo.
+- **Métrica de regla**: `RULE_METRICS` y su caso en `measure` (`orchestrationRuleEngine.js`).
 
 ### Añadir una métrica
 1. Contadores en `metricsCollector.js` (`createWindow` y `recordTransmission`).
@@ -570,7 +615,7 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
   console.log(engine.buildSnapshot().slices);
   ```
   Con el ejemplo "Cuello de botella", URLLC pierde ≈8 % sin slicing y ≈0,03 % con slicing.
-- Comprobaciones manuales mínimas antes de subir: `/`, `/simulate` (iniciar, editor, aplicar), `/slicing` (iniciar, cambiar aislamiento, escenario, cortar enlace, editor, cada pestaña del observatorio), `/data` (con y sin token, y los dos botones de calibrar) y la consola sin errores. El 404 de `favicon.ico` es conocido.
+- Comprobaciones manuales mínimas antes de subir: `/`, `/simulate` (iniciar, editor, aplicar), `/slicing` (los seis niveles: seguir un paquete en el 1, aplicar un plan en el 2, abrir la asociación y cortar el camino en el 3, ver los pods en el 4, aplicar un YAML y una regla en el 5, cambiar un parámetro de agente en el 6; además escenario, cortar enlace y editor), `/data` (con y sin token, y los dos botones de calibrar) y la consola sin errores. El 404 de `favicon.ico` es conocido.
 
 ---
 
@@ -583,7 +628,8 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
 - Las respuestas reales de Radar se han probado contra una API simulada. Si alguna sección muestra "Sin datos", revisar el nombre de la dimensión o la combinación de filtros en `radarOverview.js`.
 - Cargar un ejemplo o importar en el editor sustituye la red sin pedir confirmación.
 - Laboratorio IPv6: es un modelo fluido con colas M/M/1 corregidas, no un simulador de paquetes; las latencias de las CDN, los tiempos de arranque de los contenedores y los tamaños de los mensajes son valores típicos, no medidos. Los agentes zero-touch son reglas, no un LLM.
-- La comparación de transporte usa un modelo por rondas con una pérdida inyectada a mano; no reproduce todos los temporizadores reales (RTO, Path.Max.Retrans configurables, SACK).
+- La comparación de transporte usa un modelo por rondas con una pérdida inyectada a mano; no reproduce todos los temporizadores reales (RTO, Path.Max.Retrans configurables, SACK). El nivel 3 sí los modela, pero con ticks (no milisegundos) y sin control de congestión.
+- El editor YAML entiende un subconjunto: mapas y listas por sangría, escalares y comentarios; no anclas, listas entre corchetes ni textos multilínea.
 - La caché de Radar es en memoria: se pierde al reiniciar el servidor (Render reinicia los servicios gratuitos tras un rato de inactividad).
 
 ---

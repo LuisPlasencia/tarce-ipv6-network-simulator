@@ -1,0 +1,160 @@
+{
+  "name": "Nivel 1 · IPv6 y Hop-by-Hop",
+  "description": "Dos accesos y cuatro routers IPv6 sin controlador: rutas, Hop Limit, Flow Label y la cabecera Hop-by-Hop salto a salto.",
+  "nodes": [
+    {
+      "id": "RA1",
+      "type": "access",
+      "label": "Casa · FTTH",
+      "accessTechnology": "ftth",
+      "prefix": "2001:db8:a1::/48",
+      "position": {
+        "x": 80,
+        "y": 110
+      },
+      "demandMbpsByType": {
+        "video": 40,
+        "voice": 2,
+        "iot": 1,
+        "messaging": 8
+      }
+    },
+    {
+      "id": "RA2",
+      "type": "access",
+      "label": "Oficina · xDSL",
+      "accessTechnology": "xdsl",
+      "prefix": "2001:db8:a2::/48",
+      "position": {
+        "x": 80,
+        "y": 330
+      },
+      "demandMbpsByType": {
+        "video": 15,
+        "voice": 3,
+        "iot": 1,
+        "messaging": 10
+      }
+    },
+    {
+      "id": "R1",
+      "type": "router",
+      "label": "R1",
+      "loopback": "2001:db8::1",
+      "srv6Locator": "fc00:0:1::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 270,
+        "y": 110
+      }
+    },
+    {
+      "id": "R3",
+      "type": "router",
+      "label": "R3",
+      "loopback": "2001:db8::3",
+      "srv6Locator": "fc00:0:3::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 270,
+        "y": 330
+      }
+    },
+    {
+      "id": "R2",
+      "type": "router",
+      "label": "R2",
+      "loopback": "2001:db8::2",
+      "srv6Locator": "fc00:0:2::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 470,
+        "y": 110
+      }
+    },
+    {
+      "id": "R4",
+      "type": "router",
+      "label": "R4",
+      "loopback": "2001:db8::4",
+      "srv6Locator": "fc00:0:4::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 470,
+        "y": 330
+      }
+    },
+    {
+      "id": "DN1",
+      "type": "server",
+      "label": "Servidor web",
+      "prefix": "2001:db8:d1::/48",
+      "position": {
+        "x": 680,
+        "y": 220
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "RA1-R1",
+      "source": "RA1",
+      "target": "R1",
+      "latencyMs": 1,
+      "bandwidthMbps": 10000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "RA2-R3",
+      "source": "RA2",
+      "target": "R3",
+      "latencyMs": 8,
+      "bandwidthMbps": 100,
+      "lossRate": 0.0005
+    },
+    {
+      "id": "R1-R2",
+      "source": "R1",
+      "target": "R2",
+      "latencyMs": 2,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R1-R3",
+      "source": "R1",
+      "target": "R3",
+      "latencyMs": 3,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R2-R4",
+      "source": "R2",
+      "target": "R4",
+      "latencyMs": 3,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R3-R4",
+      "source": "R3",
+      "target": "R4",
+      "latencyMs": 2,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R2-DN1",
+      "source": "R2",
+      "target": "DN1",
+      "latencyMs": 1,
+      "bandwidthMbps": 10000,
+      "lossRate": 0
+    }
+  ]
+}

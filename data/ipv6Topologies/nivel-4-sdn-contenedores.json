@@ -1,0 +1,194 @@
+{
+  "name": "Nivel 4 · SDN, slicing y contenedores",
+  "description": "Un controlador SDN en la nube programa las slices en los routers y un orquestador despliega los microservicios que declara el operador.",
+  "nodes": [
+    {
+      "id": "nube",
+      "type": "cloud",
+      "label": "Nube",
+      "controlChannelLatencyMs": 8,
+      "position": {
+        "x": 420,
+        "y": 30
+      }
+    },
+    {
+      "id": "RA1",
+      "type": "access",
+      "label": "Acceso 5G",
+      "accessTechnology": "5g",
+      "prefix": "2001:db8:a1::/48",
+      "position": {
+        "x": 80,
+        "y": 160
+      },
+      "demandMbpsByType": {
+        "video": 180,
+        "voice": 25,
+        "iot": 6,
+        "messaging": 12
+      },
+      "fiveG": {
+        "prbSharePercentBySlice": {
+          "urllc": 20,
+          "embb": 55,
+          "mmtc": 10,
+          "default": 15
+        },
+        "transportLatencyMs": 2,
+        "centralUpfLatencyMs": 12,
+        "upfPlacementBySlice": {
+          "urllc": "edge",
+          "embb": "central",
+          "mmtc": "central",
+          "default": "central"
+        }
+      }
+    },
+    {
+      "id": "RA2",
+      "type": "access",
+      "label": "Acceso FTTH",
+      "accessTechnology": "ftth",
+      "prefix": "2001:db8:a2::/48",
+      "position": {
+        "x": 80,
+        "y": 400
+      },
+      "demandMbpsByType": {
+        "video": 320,
+        "voice": 15,
+        "iot": 2,
+        "messaging": 15
+      }
+    },
+    {
+      "id": "R1",
+      "type": "router",
+      "label": "R1",
+      "loopback": "2001:db8::1",
+      "srv6Locator": "fc00:0:1::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 270,
+        "y": 160
+      }
+    },
+    {
+      "id": "R2",
+      "type": "router",
+      "label": "R2 (Docker)",
+      "loopback": "2001:db8::2",
+      "srv6Locator": "fc00:0:2::/48",
+      "cpuMillicores": 8000,
+      "memoryMiB": 16384,
+      "position": {
+        "x": 270,
+        "y": 400
+      }
+    },
+    {
+      "id": "R3",
+      "type": "router",
+      "label": "R3",
+      "loopback": "2001:db8::3",
+      "srv6Locator": "fc00:0:3::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 520,
+        "y": 160
+      }
+    },
+    {
+      "id": "R4",
+      "type": "router",
+      "label": "R4",
+      "loopback": "2001:db8::4",
+      "srv6Locator": "fc00:0:4::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 520,
+        "y": 400
+      }
+    },
+    {
+      "id": "DN1",
+      "type": "server",
+      "label": "Internet (CDN)",
+      "prefix": "2001:db8:d1::/48",
+      "position": {
+        "x": 740,
+        "y": 280
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "RA1-R1",
+      "source": "RA1",
+      "target": "R1",
+      "latencyMs": 1,
+      "bandwidthMbps": 10000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "RA2-R2",
+      "source": "RA2",
+      "target": "R2",
+      "latencyMs": 1,
+      "bandwidthMbps": 10000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R1-R2",
+      "source": "R1",
+      "target": "R2",
+      "latencyMs": 2,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R1-R3",
+      "source": "R1",
+      "target": "R3",
+      "latencyMs": 3,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R2-R4",
+      "source": "R2",
+      "target": "R4",
+      "latencyMs": 2,
+      "bandwidthMbps": 600,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R3-R4",
+      "source": "R3",
+      "target": "R4",
+      "latencyMs": 2,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "R3-DN1",
+      "source": "R3",
+      "target": "DN1",
+      "latencyMs": 2,
+      "bandwidthMbps": 10000,
+      "lossRate": 0
+    },
+    {
+      "id": "R4-DN1",
+      "source": "R4",
+      "target": "DN1",
+      "latencyMs": 2,
+      "bandwidthMbps": 10000,
+      "lossRate": 0
+    }
+  ]
+}

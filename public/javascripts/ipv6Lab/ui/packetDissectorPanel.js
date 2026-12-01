@@ -1,6 +1,8 @@
 import { TRAFFIC_TYPE_BY_ID } from '../catalog/trafficTypes.js';
-import { SLICE_BY_ID } from '../catalog/sliceCatalog.js';
-import { buildFlowHops, buildHeaderStack } from '../inspection/headerStackBuilder.js';
+import { getSlicePlanView } from '../catalog/slicePlan.js';
+import { buildFlowHops, buildHeaderStack, buildHeaderChain } from '../inspection/headerStackBuilder.js';
+import { describeHopProcessing } from '../inspection/hopProcessing.js';
+import { renderHeaderLayers, renderHeaderChain } from './headerLayerView.js';
 
 function formatNumber(value) {
   return value === null ? '—' : value.toFixed(1).replace('.', ',');
@@ -8,11 +10,18 @@ function formatNumber(value) {
 
 // Follows one flow hop by hop and shows its header stack, like a protocol analyser
 export class PacketDissectorPanel {
-  constructor({ flowSelect, hopList, routeSummary, layersContainer }) {
+  constructor({ flowSelect, hopList, routeSummary, layersContainer, chainContainer, processingContainer, followButton, onFollowRequested }) {
     this.flowSelect = flowSelect;
     this.hopList = hopList;
     this.routeSummary = routeSummary;
     this.layersContainer = layersContainer;
+    this.chainContainer = chainContainer;
+    this.processingContainer = processingContainer;
+    followButton.addEventListener('click', () => {
+      if (this.flowSelect.value) {
+        onFollowRequested(this.flowSelect.value);
+      }
+    });
     this.selectedHopId = null;
     this.latestSnapshot = null;
     this.nodesById = new Map();
@@ -61,9 +70,11 @@ export class PacketDissectorPanel {
       this.routeSummary.textContent = flow ? 'Este flujo no tiene ruta: algún enlace necesario está caído.' : '';
       this.hopList.replaceChildren();
       this.layersContainer.replaceChildren();
+      this.chainContainer.replaceChildren();
+      this.processingContainer.replaceChildren();
       return;
     }
-    const slice = SLICE_BY_ID[flow.sliceId];
+    const slice = getSlicePlanView(this.latestSnapshot.settings.slicePlan).getSlice(flow.sliceId);
     this.routeSummary.textContent =
       `Slice ${slice.label} · ${flow.algorithmLabel} · latencia ${formatNumber(flow.latencyMs)} ms · ` +
       `pérdidas ${flow.lossPercent.toFixed(2).replace('.', ',')} %${flow.appRouterId ? ` · pasa por una aplicación de red en ${flow.appRouterId}` : ''}`;
@@ -93,32 +104,34 @@ export class PacketDissectorPanel {
       settings: this.latestSnapshot.settings,
       accessSnapshot: this.latestSnapshot.accesses[flow.accessId]
     });
-    this.layersContainer.replaceChildren(
-      ...layers.map((layer) => {
-        const details = document.createElement('details');
-        details.className = 'header-layer';
-        details.open = true;
-        const summary = document.createElement('summary');
-        summary.textContent = layer.title;
-        const table = document.createElement('table');
-        table.className = 'data-table compact-table';
-        for (const headerField of layer.fields) {
-          const row = document.createElement('tr');
-          const nameCell = document.createElement('th');
-          nameCell.scope = 'row';
-          nameCell.textContent = headerField.name;
-          const valueCell = document.createElement('td');
-          valueCell.className = 'header-value';
-          valueCell.textContent = headerField.value;
-          const noteCell = document.createElement('td');
-          noteCell.className = 'header-note';
-          noteCell.textContent = headerField.note;
-          row.append(nameCell, valueCell, noteCell);
-          table.appendChild(row);
-        }
-        details.append(summary, table);
-        return details;
+    this.layersContainer.replaceChildren(...renderHeaderLayers(layers));
+    this.chainContainer.replaceChildren(renderHeaderChain(buildHeaderChain({ flow, settings: this.latestSnapshot.settings })));
+    this.renderProcessing(flow, hop);
+  }
+
+  renderProcessing(flow, hop) {
+    const processing = describeHopProcessing({
+      flow,
+      hop,
+      nodesById: this.nodesById,
+      settings: this.latestSnapshot.settings,
+      linkSnapshot: hop.kind === 'link' ? this.latestSnapshot.links[flow.linkIds[hop.linkIndex]] : null
+    });
+    const title = document.createElement('h3');
+    title.className = 'processing-title';
+    title.textContent = processing.title;
+    const linkText = document.createElement('p');
+    linkText.className = 'panel-hint';
+    linkText.textContent = processing.linkText;
+    const steps = document.createElement('ol');
+    steps.className = 'processing-steps';
+    steps.append(
+      ...processing.steps.map((step) => {
+        const item = document.createElement('li');
+        item.textContent = step;
+        return item;
       })
     );
+    this.processingContainer.replaceChildren(title, linkText, steps);
   }
 }

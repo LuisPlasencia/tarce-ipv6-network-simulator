@@ -1,9 +1,10 @@
-import { SLICES, toTrafficClass, hasServiceLevelAgreement } from '../catalog/sliceCatalog.js';
+import { toTrafficClass, hasServiceLevelAgreement } from '../catalog/sliceCatalog.js';
+import { getSlicePlanView } from '../catalog/slicePlan.js';
 
 const ChartLibrary = globalThis.Chart;
 const VISIBLE_SNAPSHOT_COUNT = 60;
-const MINIMUM_SHARE_PERCENT = 5;
-const MAXIMUM_SHARE_PERCENT = 70;
+const MINIMUM_SHARE_PERCENT = 0;
+const MAXIMUM_SHARE_PERCENT = 100;
 
 function formatNumber(value, decimals = 1) {
   return value === null || value === undefined ? '—' : value.toFixed(decimals).replace('.', ',');
@@ -27,23 +28,11 @@ export class SliceDashboard {
     this.rowElementsBySlice = {};
     this.shareInputsBySlice = {};
     this.history = [];
-    this.buildTable();
+    this.planView = getSlicePlanView(null);
+    this.planSignature = '';
     this.chart = new ChartLibrary(chartCanvas, {
       type: 'line',
-      data: {
-        labels: [],
-        datasets: [
-          ...SLICES.map((slice) => ({ label: slice.label, data: [], borderColor: slice.color, backgroundColor: slice.color, pointRadius: 0, borderWidth: 2, tension: 0.2 })),
-          ...SLICES.filter(hasServiceLevelAgreement).map((slice) => ({
-            label: `Objetivo ${slice.label}`,
-            data: [],
-            borderColor: slice.color,
-            borderDash: [5, 5],
-            borderWidth: 1,
-            pointRadius: 0
-          }))
-        ]
-      },
+      data: { labels: [], datasets: [] },
       options: {
         animation: false,
         responsive: true,
@@ -61,8 +50,35 @@ export class SliceDashboard {
     });
   }
 
+  // Rebuilds rows and chart series only when the slices themselves change, not on every snapshot
+  setSlicePlan(slicePlan) {
+    const signature = JSON.stringify(slicePlan);
+    if (signature === this.planSignature) {
+      return;
+    }
+    this.planSignature = signature;
+    this.planView = getSlicePlanView(slicePlan);
+    this.rowElementsBySlice = {};
+    this.shareInputsBySlice = {};
+    this.tableBody.replaceChildren();
+    this.buildTable();
+    this.chart.data.datasets = [
+      ...this.planView.slices.map((slice) => ({ label: slice.label, data: [], borderColor: slice.color, backgroundColor: slice.color, pointRadius: 0, borderWidth: 2, tension: 0.2 })),
+      ...this.planView.slicesWithAgreement.map((slice) => ({
+        label: `Objetivo ${slice.label}`,
+        data: [],
+        borderColor: slice.color,
+        borderDash: [5, 5],
+        borderWidth: 1,
+        pointRadius: 0
+      }))
+    ];
+    this.history = [];
+    this.renderChart();
+  }
+
   buildTable() {
-    for (const slice of SLICES) {
+    for (const slice of this.planView.slices) {
       const row = document.createElement('tr');
       const nameCell = document.createElement('td');
       nameCell.innerHTML = '<span class="legend-swatch"></span><strong></strong><small></small>';
@@ -85,7 +101,7 @@ export class SliceDashboard {
         nameCell,
         createCell(`${slice.sst} / ${slice.sliceDifferentiator}`),
         createCell(String(slice.fiveQi)),
-        createCell(`${slice.dscpName} (${slice.dscp}) · TC 0x${toTrafficClass(slice.dscp).toString(16)}`),
+        createCell(`${slice.dscpName} (${slice.dscp}) · TC 0x${toTrafficClass(slice.dscp).toString(16).padStart(2, '0')}`),
         shareCell,
         createCell(hasServiceLevelAgreement(slice) ? `≤ ${slice.latencyTargetMs} ms · ≤ ${slice.lossTargetPercent} %` : 'Sin SLA')
       );
@@ -105,15 +121,17 @@ export class SliceDashboard {
   }
 
   showSettings(settings) {
+    this.setSlicePlan(settings.slicePlan);
     for (const [sliceId, { input, output }] of Object.entries(this.shareInputsBySlice)) {
-      input.value = String(settings.sliceSharePercent[sliceId]);
+      input.value = String(settings.sliceSharePercent[sliceId] ?? 0);
       output.textContent = `${input.value} %`;
       input.disabled = settings.slicingMode !== 'slicing';
     }
   }
 
   update(snapshot, nodesById) {
-    for (const slice of SLICES) {
+    this.setSlicePlan(snapshot.settings.slicePlan);
+    for (const slice of this.planView.slices) {
       const summary = snapshot.slices[slice.id];
       const cells = this.rowElementsBySlice[slice.id];
       if (!summary) {
@@ -128,7 +146,7 @@ export class SliceDashboard {
       cells.compliance.className = `numeric-cell ${compliance === null ? '' : compliance >= 95 ? 'sla-ok' : compliance >= 60 ? 'sla-warning' : 'sla-error'}`;
     }
     this.renderAccessMatrix(snapshot, nodesById);
-    const entry = { time: snapshot.time, latencyBySlice: Object.fromEntries(SLICES.map((slice) => [slice.id, snapshot.slices[slice.id] ? snapshot.slices[slice.id].latencyMs : null])) };
+    const entry = { time: snapshot.time, latencyBySlice: Object.fromEntries(this.planView.slices.map((slice) => [slice.id, snapshot.slices[slice.id] ? snapshot.slices[slice.id].latencyMs : null])) };
     // Changes made while paused refresh the last point instead of adding points at the same time
     const lastEntry = this.history[this.history.length - 1];
     if (lastEntry && lastEntry.time === entry.time) {
@@ -146,14 +164,14 @@ export class SliceDashboard {
     const table = document.createElement('table');
     table.className = 'data-table compact-table';
     const header = document.createElement('tr');
-    header.append(createCell('Acceso'), ...SLICES.filter(hasServiceLevelAgreement).map((slice) => createCell(slice.label)));
+    header.append(createCell('Acceso'), ...this.planView.slicesWithAgreement.map((slice) => createCell(slice.label)));
     const headerSection = document.createElement('thead');
     headerSection.appendChild(header);
     const body = document.createElement('tbody');
     for (const accessId of accessIds) {
       const row = document.createElement('tr');
       row.appendChild(createCell(nodesById.get(accessId) ? nodesById.get(accessId).label : accessId));
-      for (const slice of SLICES.filter(hasServiceLevelAgreement)) {
+      for (const slice of this.planView.slicesWithAgreement) {
         const flow = snapshot.flows.find((candidate) => candidate.accessId === accessId && candidate.sliceId === slice.id);
         if (!flow) {
           row.appendChild(createCell('—'));
@@ -170,11 +188,11 @@ export class SliceDashboard {
 
   renderChart() {
     this.chart.data.labels = this.history.map((entry) => entry.time.toFixed(0));
-    SLICES.forEach((slice, sliceIndex) => {
+    this.planView.slices.forEach((slice, sliceIndex) => {
       this.chart.data.datasets[sliceIndex].data = this.history.map((entry) => entry.latencyBySlice[slice.id]);
     });
-    SLICES.filter(hasServiceLevelAgreement).forEach((slice, targetIndex) => {
-      this.chart.data.datasets[SLICES.length + targetIndex].data = this.history.map(() => slice.latencyTargetMs);
+    this.planView.slicesWithAgreement.forEach((slice, targetIndex) => {
+      this.chart.data.datasets[this.planView.slices.length + targetIndex].data = this.history.map(() => slice.latencyTargetMs);
     });
     this.chart.update('none');
   }

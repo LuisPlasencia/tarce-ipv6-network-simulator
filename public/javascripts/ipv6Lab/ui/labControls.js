@@ -1,7 +1,7 @@
 import { SLICING_MODES } from '../catalog/labSettings.js';
 
 const SETTING_CHECKBOXES = [
-  { key: 'flexAlgoEnabled', label: 'SRv6 Flex-Algo para URLLC', hint: 'La voz sigue la ruta de mínima latencia con una lista de segmentos.' },
+  { key: 'flexAlgoEnabled', label: 'SRv6 Flex-Algo para baja latencia', hint: 'Las slices de baja latencia siguen la ruta de mínimo retardo con una lista de segmentos.' },
   { key: 'hopByHopSliceOption', label: 'ID de slice en Hop-by-Hop', hint: 'Cada router lee el slice en la cabecera de extensión IPv6.' },
   { key: 'zeroTouchEnabled', label: 'Agentes zero-touch', hint: 'Los agentes GenIA observan, deciden y reconfiguran solos.' },
   { key: 'agentErrorsEnabled', label: 'Agentes que se equivocan', hint: 'A veces eligen mal; los guardrails lo detectan y revierten.' },
@@ -20,6 +20,7 @@ export class LabControls {
     this.elements = elements;
     this.modeInputsByValue = {};
     this.checkboxesByKey = {};
+    this.optionLabelsByKey = {};
 
     elements.playPauseButton.addEventListener('click', onPlayToggle);
     elements.resetButton.addEventListener('click', onReset);
@@ -55,6 +56,7 @@ export class LabControls {
       label.append(input, text);
       elements.optionsContainer.appendChild(label);
       this.checkboxesByKey[checkboxDefinition.key] = input;
+      this.optionLabelsByKey[checkboxDefinition.key] = label;
     }
 
     elements.loadInput.addEventListener('input', () => {
@@ -76,6 +78,17 @@ export class LabControls {
     restoreButton.textContent = 'Tráfico inicial';
     restoreButton.addEventListener('click', onRestoreTraffic);
     elements.scenarioContainer.appendChild(restoreButton);
+  }
+
+  // Each level only offers the switches it explains; with none, the whole group disappears
+  setAvailableOptions(optionKeys) {
+    for (const [key, label] of Object.entries(this.optionLabelsByKey)) {
+      label.hidden = !optionKeys.includes(key);
+    }
+    const group = this.elements.optionsContainer.closest('fieldset');
+    if (group) {
+      group.hidden = optionKeys.length === 0;
+    }
   }
 
   formatLoad(value) {

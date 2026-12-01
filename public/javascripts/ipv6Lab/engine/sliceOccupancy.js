@@ -1,9 +1,7 @@
-import { SLICES } from '../catalog/sliceCatalog.js';
-
 // What each slice reserves and actually uses on a resource; borrowed is what it carries above its reservation
-export function computeSliceOccupancy(bySlice, guaranteedMbpsBySlice) {
+export function computeSliceOccupancy(bySlice, guaranteedMbpsBySlice, slices) {
   return Object.fromEntries(
-    SLICES.map((slice) => {
+    slices.map((slice) => {
       const result = bySlice[slice.id];
       const demandMbps = result ? result.demandMbps : 0;
       const carriedMbps = result ? result.demandMbps * (1 - result.lossRatio) : 0;

@@ -1,5 +1,4 @@
-import { SLICES } from '../catalog/sliceCatalog.js';
-import { TRAFFIC_TYPES } from '../catalog/trafficTypes.js';
+import { getSlicePlanView } from '../catalog/slicePlan.js';
 import { DISCIPLINE_DESCRIPTIONS } from '../inspection/resourceOccupancyView.js';
 import { DISCIPLINE_BY_SLICING_MODE } from '../engine/trafficModel.js';
 import { formatMbps, formatMs, formatPercent } from './labFormat.js';
@@ -15,10 +14,9 @@ function createSpan(className, text) {
   return span;
 }
 
-function describeTrafficTypes(sliceId) {
-  return TRAFFIC_TYPES.filter((trafficType) => trafficType.sliceId === sliceId)
-    .map((trafficType) => trafficType.label.toLowerCase())
-    .join(', ');
+function describeTrafficTypes(planView, sliceId) {
+  const labels = planView.getTrafficTypes(sliceId).map((trafficType) => trafficType.label.toLowerCase());
+  return labels.length ? labels.join(', ') : 'sin tráfico asignado';
 }
 
 // Meter scaled to the larger of reservation and demand: dashed box = reserved, fill = carried, red = lost
@@ -72,8 +70,9 @@ export class SliceStrip {
     modeTitle.textContent = `Núcleo: ${discipline.label}. `;
     this.modeElement.append(modeTitle, discipline.explanation);
 
+    const planView = getSlicePlanView(settings.slicePlan);
     this.cardsContainer.replaceChildren(
-      ...SLICES.map((slice) => {
+      ...planView.slices.map((slice) => {
         const sliceSummary = snapshot.slices[slice.id];
         const occupancy = focusView ? focusView.occupancyBySlice[slice.id] : null;
         const card = document.createElement('button');
@@ -90,12 +89,12 @@ export class SliceStrip {
         });
 
         const title = createSpan('slice-card-title');
-        title.append(createSpan('legend-swatch'), createSpan('slice-card-name', slice.label), createSpan('slice-card-use', describeTrafficTypes(slice.id)));
+        title.append(createSpan('legend-swatch'), createSpan('slice-card-name', slice.label), createSpan('slice-card-use', describeTrafficTypes(planView, slice.id)));
         title.querySelector('.legend-swatch').style.backgroundColor = slice.color;
         const identifiers = createSpan('slice-card-ids', `SST ${slice.sst} · 5QI ${slice.fiveQi} · DSCP ${slice.dscpName} (${slice.dscp})`);
         identifiers.title = `S-NSSAI: SST ${slice.sst}, SD ${slice.sliceDifferentiator}`;
         const sla = slice.latencyTargetMs ? `SLA ≤ ${slice.latencyTargetMs} ms, ≤ ${String(slice.lossTargetPercent).replace('.', ',')} %` : 'sin SLA';
-        const configuration = createSpan('slice-card-config', `Cuota ${settings.sliceSharePercent[slice.id]} % · ${sla}`);
+        const configuration = createSpan('slice-card-config', `Cuota ${settings.sliceSharePercent[slice.id] ?? 0} % · ${sla}`);
         card.append(title, identifiers, configuration);
         if (occupancy) {
           card.append(buildMeter(occupancy, slice), createSpan('slice-card-usage', describeUsage(occupancy, focusView.shortTitle)));

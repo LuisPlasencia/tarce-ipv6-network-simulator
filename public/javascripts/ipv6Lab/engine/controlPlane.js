@@ -1,5 +1,5 @@
 import { CONTROL_PROTOCOLS } from '../catalog/protocolCatalog.js';
-import { SLICES } from '../catalog/sliceCatalog.js';
+import { getSlicePlanView } from '../catalog/slicePlan.js';
 
 const RECENT_MESSAGE_LIMIT = 40;
 const BYTE_HISTORY_SECONDS = 10;
@@ -26,10 +26,19 @@ export class ControlPlane {
     this.bytesBySecond = new Map();
     this.pendingTransmissions = [];
     this.nextMessageId = 1;
+    this.isEnabled = true;
+  }
+
+  // Levels without SDN have no control channel: their routers are configured by hand and nothing is sent
+  setEnabled(isEnabled) {
+    this.isEnabled = isEnabled;
   }
 
   // nodeId is the router or 5G access at the far end of the cloud channel; direction 'down' goes from the cloud to it
   send({ protocolId, fromRole, toRole, nodeId, direction, message, detail, payloadBytes }) {
+    if (!this.isEnabled) {
+      return null;
+    }
     const node = nodeId ? this.networkModel.getNode(nodeId) : null;
     const record = {
       id: this.nextMessageId++,
@@ -93,6 +102,7 @@ export class ControlPlane {
   }
 
   bootstrap(settings) {
+    const slices = getSlicePlanView(settings.slicePlan).slices;
     let delaySeconds = 0.2;
     for (const router of this.networkModel.routers) {
       const base = { protocolId: 'openflow', nodeId: router.id, payloadBytes: 8 };
@@ -115,9 +125,9 @@ export class ControlPlane {
       this.sendLater(delaySeconds + 0.05, { protocolId: 'sctp', nodeId: access.id, fromRole: 'core5g', toRole: 'gnb', direction: 'down', message: 'INIT-ACK', detail: 'Con cookie de estado', payloadBytes: 60 });
       this.sendLater(delaySeconds + 0.1, { protocolId: 'sctp', nodeId: access.id, fromRole: 'gnb', toRole: 'core5g', direction: 'up', message: 'COOKIE-ECHO', detail: '', payloadBytes: 40 });
       this.sendLater(delaySeconds + 0.15, { protocolId: 'sctp', nodeId: access.id, fromRole: 'core5g', toRole: 'gnb', direction: 'down', message: 'COOKIE-ACK', detail: 'Asociación establecida', payloadBytes: 4 });
-      this.sendLater(delaySeconds + 0.25, { ...base, fromRole: 'gnb', toRole: 'core5g', direction: 'up', message: 'NG SETUP REQUEST', detail: 'S-NSSAI soportados: ' + SLICES.map((slice) => `${slice.sst}/${slice.sliceDifferentiator}`).join(', ') });
+      this.sendLater(delaySeconds + 0.25, { ...base, fromRole: 'gnb', toRole: 'core5g', direction: 'up', message: 'NG SETUP REQUEST', detail: 'S-NSSAI soportados: ' + slices.map((slice) => `${slice.sst}/${slice.sliceDifferentiator}`).join(', ') });
       this.sendLater(delaySeconds + 0.3, { ...base, fromRole: 'core5g', toRole: 'gnb', direction: 'down', message: 'NG SETUP RESPONSE', detail: 'AMF acepta el gNB' });
-      SLICES.forEach((slice, sliceIndex) => {
+      slices.forEach((slice, sliceIndex) => {
         this.sendLater(delaySeconds + 0.4 + sliceIndex * 0.1, {
           ...base,
           fromRole: 'core5g',
@@ -133,8 +143,9 @@ export class ControlPlane {
   }
 
   pushSlicingPolicy(settings, reason) {
+    const slices = getSlicePlanView(settings.slicePlan).slices;
     for (const router of this.networkModel.routers) {
-      for (const slice of SLICES) {
+      for (const slice of slices) {
         const action =
           settings.slicingMode === 'none'
             ? 'output:normal (cola única)'
@@ -160,14 +171,18 @@ export class ControlPlane {
           nodeId: router.id,
           direction: 'down',
           message: 'METER_MOD',
-          detail: SLICES.map((slice) => `${slice.label} ${settings.sliceSharePercent[slice.id]} %`).join(' · '),
+          detail: slices.map((slice) => `${slice.label} ${settings.sliceSharePercent[slice.id]} %`).join(' · '),
           payloadBytes: 64
         });
       }
     }
   }
 
-  pushSegmentRoutingPolicy(isEnabled) {
+  pushSegmentRoutingPolicy(isEnabled, settings) {
+    const lowLatencyDscpValues = getSlicePlanView(settings.slicePlan)
+      .slices.filter((slice) => slice.isLowLatency)
+      .map((slice) => slice.dscp)
+      .join(',');
     for (const router of this.networkModel.routers) {
       this.send({
         protocolId: 'openflow',
@@ -177,8 +192,8 @@ export class ControlPlane {
         direction: 'down',
         message: 'FLOW_MOD',
         detail: isEnabled
-          ? 'match ip_dscp=46 → push SRH (Flex-Algo 128, mínima latencia)'
-          : 'match ip_dscp=46 → retirar SRH (ruta IGP)',
+          ? `match ip_dscp=${lowLatencyDscpValues || '—'} → push SRH (Flex-Algo 128, mínima latencia)`
+          : `match ip_dscp=${lowLatencyDscpValues || '—'} → retirar SRH (ruta IGP)`,
         payloadBytes: 120
       });
     }

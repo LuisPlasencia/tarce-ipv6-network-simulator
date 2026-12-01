@@ -1,4 +1,5 @@
-import { SLICE_BY_ID, toTrafficClass } from '../catalog/sliceCatalog.js';
+import { toTrafficClass } from '../catalog/sliceCatalog.js';
+import { getSlicePlanView, describeLinkLayerMarking } from '../catalog/slicePlan.js';
 import { TRAFFIC_TYPE_BY_ID } from '../catalog/trafficTypes.js';
 import { ACCESS_TECHNOLOGIES } from '../catalog/accessTechnologies.js';
 import { buildAddressInPrefix, computeFlowLabel, formatFlowLabel } from '../addressing/ipv6Addressing.js';
@@ -60,13 +61,13 @@ function buildLinkLayer(hop, accessNode, slice) {
   if (hop.kind === 'radio' || hop.kind === 'access') {
     return {
       title: `Enlace · ${technology.linkLayer}`,
-      fields: [field('Marcado del slice', technology.sliceMarkingByLinkLayer[slice.id], technology.isolationNote)]
+      fields: [field('Marcado del slice', describeLinkLayerMarking(technology, slice), technology.isolationNote)]
     };
   }
   return {
     title: 'Enlace · Ethernet 802.1Q',
     fields: [
-      field('PCP (802.1p)', PRIORITY_CODE_POINT_BY_SLICE[slice.id], 'Prioridad de capa 2 derivada del DSCP'),
+      field('PCP (802.1p)', PRIORITY_CODE_POINT_BY_SLICE[slice.id] ?? slice.dscp >> 3, 'Prioridad de capa 2 derivada del DSCP'),
       field('EtherType', '0x86DD (IPv6)')
     ]
   };
@@ -92,7 +93,7 @@ function buildIpv6Header({ title, source, destination, slice, flowLabel, payload
 export function buildHeaderStack({ flow, hop, nodesById, settings, accessSnapshot }) {
   const accessNode = nodesById.get(flow.accessId);
   const destinationNode = nodesById.get(flow.nodeIds[flow.nodeIds.length - 1]);
-  const slice = SLICE_BY_ID[flow.sliceId];
+  const slice = getSlicePlanView(settings.slicePlan).getSlice(flow.sliceId);
   const trafficType = TRAFFIC_TYPE_BY_ID[flow.trafficTypeId];
   const hostAddress = buildAddressInPrefix(accessNode.prefix, HOST_INTERFACE_IDENTIFIER);
   const serverAddress = buildAddressInPrefix(destinationNode.prefix, SERVER_INTERFACE_IDENTIFIER);
@@ -184,4 +185,21 @@ export function buildHeaderStack({ flow, hop, nodesById, settings, accessSnapsho
   });
   layers.push({ title: `Aplicación · ${trafficType.application}`, fields: [field('Contenido', trafficType.samplePayload)] });
   return layers;
+}
+
+// Chain of headers linked by Next Header, from the fixed IPv6 header to the application
+export function buildHeaderChain({ flow, settings }) {
+  const trafficType = TRAFFIC_TYPE_BY_ID[flow.trafficTypeId];
+  const transportNextHeader = NEXT_HEADER_NUMBERS[trafficType.transport.layer4];
+  const usesSegmentRouting = flow.algorithmId === 'flexAlgoLatency';
+  const chain = [{ label: 'IPv6 (40 B)' }];
+  if (settings.hopByHopSliceOption) {
+    chain.push({ label: 'Hop-by-Hop', nextHeader: NEXT_HEADER_NUMBERS.hopByHop });
+  }
+  if (usesSegmentRouting) {
+    chain.push({ label: 'Routing (SRH)', nextHeader: NEXT_HEADER_NUMBERS.routing });
+  }
+  chain.push({ label: trafficType.transport.layer4, nextHeader: transportNextHeader });
+  chain.push({ label: trafficType.transport.name });
+  return chain;
 }

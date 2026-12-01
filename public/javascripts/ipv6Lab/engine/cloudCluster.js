@@ -1,12 +1,30 @@
-import { MICROSERVICES, CLOUD_PODS, POD_STATES, IMAGE_PULL_BANDWIDTH_MBPS } from '../catalog/microserviceCatalog.js';
+import {
+  MICROSERVICES,
+  CLOUD_PODS,
+  POD_STATES,
+  IMAGE_PULL_BANDWIDTH_MBPS,
+  DEPLOYMENT_ORIGINS,
+  createDefaultImageParameters
+} from '../catalog/microserviceCatalog.js';
 
 const TERMINATION_SECONDS = 1;
 const CRASH_RESTART_SECONDS = 4;
 const CRASH_PROBABILITY_PER_CHECK = 0.03;
 const RECENT_EVENT_LIMIT = 16;
 const ACTIVE_STATES = new Set([POD_STATES.PENDING, POD_STATES.PULLING, POD_STATES.STARTING, POD_STATES.RUNNING, POD_STATES.CRASHED]);
+const RESOURCE_STATES = new Set([POD_STATES.PULLING, POD_STATES.STARTING, POD_STATES.RUNNING, POD_STATES.CRASHED]);
+
+function describeSpecChange(previous, next) {
+  return (
+    previous.cpuMillicores !== next.cpuMillicores ||
+    previous.memoryMiB !== next.memoryMiB ||
+    JSON.stringify(previous.parameters) !== JSON.stringify(next.parameters)
+  );
+}
 
 // Minimal Kubernetes model: routers are worker nodes with CPU and memory; pods go Pending → Pulling → Starting → Running
+// Deployments declare how many replicas of an image should run on a node; the cluster creates or removes pods until
+// reality matches (reconciliation). A pod that does not fit stays Pending until resources free up.
 export class CloudCluster {
   constructor({ networkModel, scheduler, controlPlane, random, getNow }) {
     this.networkModel = networkModel;
@@ -15,13 +33,28 @@ export class CloudCluster {
     this.random = random;
     this.getNow = getNow;
     this.podsById = new Map();
+    this.deploymentsByName = new Map();
     this.recentEvents = [];
     this.nextPodNumber = 1;
+    this.isEnabled = false;
+    this.enabledCloudFeatures = new Set();
   }
 
-  bootstrap() {
+  // cloudFeatures lists optional management pods to show in the cloud ('agents', 'rules')
+  bootstrap(cloudFeatures = []) {
+    this.isEnabled = true;
+    this.enabledCloudFeatures = new Set(cloudFeatures);
     this.networkModel.routers.forEach((router, routerIndex) => {
-      this.scheduler.after(1 + routerIndex * 0.2, () => this.deploy('telemetry', router.id, 'DaemonSet de telemetría'));
+      this.scheduler.after(1 + routerIndex * 0.2, () =>
+        this.applyDeployment({
+          name: `telemetry-${router.id.toLowerCase()}`,
+          imageId: 'telemetry',
+          nodeId: router.id,
+          replicas: 1,
+          origin: DEPLOYMENT_ORIGINS.SYSTEM,
+          reason: 'DaemonSet de telemetría'
+        })
+      );
     });
   }
 
@@ -41,18 +74,30 @@ export class CloudCluster {
   }
 
   isRunning(imageId, nodeId) {
-    const pod = this.findActivePod(imageId, nodeId);
-    return Boolean(pod) && pod.state === POD_STATES.RUNNING;
+    return Boolean(this.getRunningService(imageId, nodeId));
   }
 
+  // What the data plane gets from an image on a node: running replicas, their total capacity and their parameters
+  getRunningService(imageId, nodeId) {
+    const runningPods = this.getActivePods(nodeId).filter((pod) => pod.imageId === imageId && pod.state === POD_STATES.RUNNING);
+    if (runningPods.length === 0) {
+      return null;
+    }
+    return {
+      runningReplicas: runningPods.length,
+      capacityMbps: runningPods.length * MICROSERVICES[imageId].capacityMbpsPerReplica,
+      parameters: { ...createDefaultImageParameters(imageId), ...runningPods[0].parameters }
+    };
+  }
+
+  // Only pods that already hold their node's resources count; pending pods are still waiting for room
   getUsage(nodeId) {
-    return this.getActivePods(nodeId).reduce(
-      (usage, pod) => ({
-        cpuMillicores: usage.cpuMillicores + MICROSERVICES[pod.imageId].cpuMillicores,
-        memoryMiB: usage.memoryMiB + MICROSERVICES[pod.imageId].memoryMiB
-      }),
-      { cpuMillicores: 0, memoryMiB: 0 }
-    );
+    return this.getActivePods(nodeId)
+      .filter((pod) => RESOURCE_STATES.has(pod.state))
+      .reduce(
+        (usage, pod) => ({ cpuMillicores: usage.cpuMillicores + pod.cpuMillicores, memoryMiB: usage.memoryMiB + pod.memoryMiB }),
+        { cpuMillicores: 0, memoryMiB: 0 }
+      );
   }
 
   setState(pod, state, durationSeconds = 0) {
@@ -61,40 +106,148 @@ export class CloudCluster {
     pod.stateDurationSeconds = durationSeconds;
   }
 
-  sendKubernetes(pod, fromRole, toRole, direction, message, detail, payloadBytes) {
-    this.controlPlane.send({ protocolId: 'kubernetes', fromRole, toRole, nodeId: pod.nodeId, direction, message, detail, payloadBytes });
+  sendKubernetes(nodeId, fromRole, toRole, direction, message, detail, payloadBytes) {
+    this.controlPlane.send({ protocolId: 'kubernetes', fromRole, toRole, nodeId, direction, message, detail, payloadBytes });
   }
 
-  // Returns the existing pod when the image already runs on the node; null when the node cannot host it
-  deploy(imageId, nodeId, reason) {
-    const existingPod = this.findActivePod(imageId, nodeId);
-    if (existingPod) {
-      return existingPod;
+  normalizeSpec(spec) {
+    const image = MICROSERVICES[spec.imageId];
+    return {
+      name: spec.name,
+      imageId: spec.imageId,
+      nodeId: spec.nodeId,
+      replicas: Math.max(0, Math.round(spec.replicas ?? 1)),
+      cpuMillicores: spec.cpuMillicores ?? image.cpuMillicores,
+      memoryMiB: spec.memoryMiB ?? image.memoryMiB,
+      parameters: { ...createDefaultImageParameters(spec.imageId), ...(spec.parameters || {}) },
+      origin: spec.origin || DEPLOYMENT_ORIGINS.DECLARED,
+      reason: spec.reason || ''
+    };
+  }
+
+  // Creates or updates a deployment; changed resources or parameters replace its pods (as a rollout would)
+  applyDeployment(spec) {
+    const deployment = this.normalizeSpec(spec);
+    const node = this.networkModel.getNode(deployment.nodeId);
+    if (!node || !MICROSERVICES[deployment.imageId]) {
+      this.addEvent(`No se puede desplegar ${deployment.name}: el nodo o la imagen no existen.`, 'error');
+      return null;
     }
-    const router = this.networkModel.getNode(nodeId);
-    const image = MICROSERVICES[imageId];
-    const usage = this.getUsage(nodeId);
-    const pod = {
-      id: `${imageId}-${this.nextPodNumber++}`,
+    const previous = this.deploymentsByName.get(deployment.name);
+    this.deploymentsByName.set(deployment.name, deployment);
+    const image = MICROSERVICES[deployment.imageId];
+    if (!previous) {
+      this.sendKubernetes(deployment.nodeId, 'orchestrator', 'router', 'down', 'POST Deployment', `${deployment.name}: ${deployment.replicas} × ${image.label} en ${node.label}`, 900);
+    } else if (previous.nodeId !== deployment.nodeId || previous.imageId !== deployment.imageId || describeSpecChange(previous, deployment)) {
+      this.sendKubernetes(deployment.nodeId, 'orchestrator', 'router', 'down', 'PATCH Deployment', `${deployment.name}: nueva configuración, se sustituyen las réplicas`, 700);
+      for (const pod of this.getDeploymentPods(deployment.name)) {
+        this.terminatePod(pod, 'nueva configuración');
+      }
+    } else if (previous.replicas !== deployment.replicas) {
+      this.sendKubernetes(deployment.nodeId, 'orchestrator', 'router', 'down', 'PATCH Deployment', `${deployment.name}: ${previous.replicas} → ${deployment.replicas} réplicas`, 300);
+    }
+    this.reconcile(deployment);
+    return deployment;
+  }
+
+  deleteDeployment(name, reason) {
+    const deployment = this.deploymentsByName.get(name);
+    if (!deployment) {
+      return;
+    }
+    this.deploymentsByName.delete(name);
+    this.sendKubernetes(deployment.nodeId, 'orchestrator', 'router', 'down', 'DELETE Deployment', `${name} · ${reason}`, 300);
+    for (const pod of this.getDeploymentPods(name)) {
+      this.terminatePod(pod, reason);
+    }
+  }
+
+  // Declarative update: the deployments of one origin become exactly the given list
+  replaceDeploymentsByOrigin(origin, specs) {
+    const wantedNames = new Set(specs.map((spec) => spec.name));
+    for (const deployment of [...this.deploymentsByName.values()]) {
+      if (deployment.origin === origin && !wantedNames.has(deployment.name)) {
+        this.deleteDeployment(deployment.name, 'ya no está declarado');
+      }
+    }
+    for (const spec of specs) {
+      this.applyDeployment({ ...spec, origin });
+    }
+  }
+
+  // Kept for the agents: one replica of an image on a node
+  deploy(imageId, nodeId, reason) {
+    return this.applyDeployment({
+      name: `${imageId}-${nodeId.toLowerCase()}`,
       imageId,
       nodeId,
-      reason,
+      replicas: 1,
+      origin: DEPLOYMENT_ORIGINS.AGENT,
+      reason
+    });
+  }
+
+  getDeploymentPods(name) {
+    return [...this.podsById.values()].filter((pod) => pod.deploymentName === name && ACTIVE_STATES.has(pod.state));
+  }
+
+  reconcile(deployment) {
+    const pods = this.getDeploymentPods(deployment.name);
+    for (let missing = deployment.replicas - pods.length; missing > 0; missing--) {
+      this.createPod(deployment);
+    }
+    // Scale-in removes the newest replicas first
+    for (const pod of pods.slice(deployment.replicas).reverse()) {
+      this.terminatePod(pod, 'menos réplicas');
+    }
+  }
+
+  createPod(deployment) {
+    const pod = {
+      id: `${deployment.name}-${this.nextPodNumber++}`,
+      deploymentName: deployment.name,
+      imageId: deployment.imageId,
+      nodeId: deployment.nodeId,
+      cpuMillicores: deployment.cpuMillicores,
+      memoryMiB: deployment.memoryMiB,
+      parameters: { ...deployment.parameters },
+      reason: deployment.reason,
+      origin: deployment.origin,
       state: POD_STATES.PENDING,
       stateSince: this.getNow(),
-      stateDurationSeconds: 0
+      stateDurationSeconds: 0,
+      hasReportedPending: false
     };
     this.podsById.set(pod.id, pod);
-    this.sendKubernetes(pod, 'orchestrator', 'router', 'down', 'POST Pod', `${image.label} en ${router.label} · ${reason}`, 900);
+    this.trySchedule(pod);
+    return pod;
+  }
 
-    if (usage.cpuMillicores + image.cpuMillicores > router.cpuMillicores || usage.memoryMiB + image.memoryMiB > router.memoryMiB) {
-      this.addEvent(`${image.label} no cabe en ${router.label}: CPU o memoria insuficientes (queda Pendiente).`, 'warning');
-      return pod;
+  // A pending pod starts pulling its image as soon as its node has room for its CPU and memory requests
+  trySchedule(pod) {
+    const router = this.networkModel.getNode(pod.nodeId);
+    const image = MICROSERVICES[pod.imageId];
+    const usage = this.getUsage(pod.nodeId);
+    if (usage.cpuMillicores + pod.cpuMillicores > router.cpuMillicores || usage.memoryMiB + pod.memoryMiB > router.memoryMiB) {
+      if (!pod.hasReportedPending) {
+        pod.hasReportedPending = true;
+        this.addEvent(`${image.label} (${pod.id}) no cabe en ${router.label}: CPU o memoria insuficientes (queda Pendiente).`, 'warning');
+      }
+      return false;
     }
     const pullSeconds = (image.imageSizeMB * 8) / IMAGE_PULL_BANDWIDTH_MBPS;
     this.setState(pod, POD_STATES.PULLING, pullSeconds);
-    this.addEvent(`${router.label} descarga la imagen ${image.label} (${image.imageSizeMB} MB).`);
+    this.addEvent(`${router.label} descarga la imagen ${image.image} (${image.imageSizeMB} MB) para ${pod.id}.`);
     this.scheduler.after(pullSeconds, () => this.startContainer(pod));
-    return pod;
+    return true;
+  }
+
+  schedulePendingPods() {
+    for (const pod of this.podsById.values()) {
+      if (pod.state === POD_STATES.PENDING) {
+        this.trySchedule(pod);
+      }
+    }
   }
 
   startContainer(pod) {
@@ -109,26 +262,28 @@ export class CloudCluster {
       }
       this.setState(pod, POD_STATES.RUNNING);
       const router = this.networkModel.getNode(pod.nodeId);
-      this.addEvent(`${image.label} en ejecución en ${router.label}.`, 'success');
-      this.sendKubernetes(pod, 'router', 'orchestrator', 'up', 'Pod status: Running', `${image.label} listo en ${router.label}`, 400);
+      this.addEvent(`${image.label} en ejecución en ${router.label} (${pod.id}).`, 'success');
+      this.sendKubernetes(pod.nodeId, 'router', 'orchestrator', 'up', 'Pod status: Running', `${pod.id} listo en ${router.label}`, 400);
     });
   }
 
-  remove(podId, reason) {
-    const pod = this.podsById.get(podId);
-    if (!pod || !ACTIVE_STATES.has(pod.state)) {
+  terminatePod(pod, reason) {
+    if (!ACTIVE_STATES.has(pod.state)) {
       return;
     }
     const image = MICROSERVICES[pod.imageId];
     const router = this.networkModel.getNode(pod.nodeId);
     this.setState(pod, POD_STATES.TERMINATING, TERMINATION_SECONDS);
-    this.sendKubernetes(pod, 'orchestrator', 'router', 'down', 'DELETE Pod', `${image.label} en ${router.label} · ${reason}`, 300);
-    this.addEvent(`Se retira ${image.label} de ${router.label}: ${reason}.`);
-    this.scheduler.after(TERMINATION_SECONDS, () => this.podsById.delete(pod.id));
+    this.addEvent(`Se retira ${image.label} (${pod.id}) de ${router.label}: ${reason}.`);
+    this.scheduler.after(TERMINATION_SECONDS, () => {
+      this.podsById.delete(pod.id);
+      this.schedulePendingPods();
+    });
   }
 
   // Random failures only when the user enables them; Kubernetes restarts crashed containers by itself
   checkFailures(isFailureInjectionEnabled, onCrash) {
+    this.schedulePendingPods();
     if (!isFailureInjectionEnabled) {
       return;
     }
@@ -139,7 +294,7 @@ export class CloudCluster {
       const image = MICROSERVICES[pod.imageId];
       const router = this.networkModel.getNode(pod.nodeId);
       this.setState(pod, POD_STATES.CRASHED, CRASH_RESTART_SECONDS);
-      this.addEvent(`${image.label} se ha caído en ${router.label}; Kubernetes lo reinicia.`, 'error');
+      this.addEvent(`${image.label} (${pod.id}) se ha caído en ${router.label}; Kubernetes lo reinicia.`, 'error');
       onCrash(pod);
       this.scheduler.after(CRASH_RESTART_SECONDS, () => {
         if (pod.state === POD_STATES.CRASHED) {
@@ -153,16 +308,22 @@ export class CloudCluster {
     return [...this.podsById.values()];
   }
 
+  getDeployments() {
+    return [...this.deploymentsByName.values()];
+  }
+
   getSnapshot() {
     const now = this.getNow();
     const describePod = (pod) => ({
       id: pod.id,
+      deploymentName: pod.deploymentName,
       imageId: pod.imageId,
       state: pod.state,
       reason: pod.reason,
       progress: pod.stateDurationSeconds > 0 ? Math.min(1, (now - pod.stateSince) / pod.stateDurationSeconds) : 1
     });
     return {
+      isEnabled: this.isEnabled,
       nodes: this.networkModel.routers.map((router) => {
         const usage = this.getUsage(router.id);
         return {
@@ -175,7 +336,17 @@ export class CloudCluster {
           pods: [...this.podsById.values()].filter((pod) => pod.nodeId === router.id).map(describePod)
         };
       }),
-      cloudPods: CLOUD_PODS.map((pod) => ({ ...pod, state: POD_STATES.RUNNING })),
+      deployments: this.getDeployments().map((deployment) => {
+        const pods = this.getDeploymentPods(deployment.name);
+        return {
+          ...structuredClone(deployment),
+          readyReplicas: pods.filter((pod) => pod.state === POD_STATES.RUNNING).length,
+          pendingReplicas: pods.filter((pod) => pod.state === POD_STATES.PENDING).length
+        };
+      }),
+      cloudPods: this.isEnabled
+        ? CLOUD_PODS.filter((pod) => !pod.requires || this.enabledCloudFeatures.has(pod.requires)).map((pod) => ({ ...pod, state: POD_STATES.RUNNING }))
+        : [],
       recentEvents: [...this.recentEvents]
     };
   }

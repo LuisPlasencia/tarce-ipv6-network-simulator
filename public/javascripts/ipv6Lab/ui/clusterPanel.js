@@ -1,4 +1,4 @@
-import { MICROSERVICES, POD_STATE_LABELS } from '../catalog/microserviceCatalog.js';
+import { MICROSERVICES, POD_STATE_LABELS, DEPLOYMENT_ORIGIN_LABELS } from '../catalog/microserviceCatalog.js';
 
 function createUsageBar(label, used, capacity, unit) {
   const wrapper = document.createElement('div');
@@ -23,10 +23,11 @@ function createPodChip(color, text, title, state) {
 
 // Kubernetes view: worker routers with their containers, management pods in the cloud, image catalogue and events
 export class ClusterPanel {
-  constructor({ nodesContainer, cloudContainer, catalogContainer, eventsList }) {
+  constructor({ nodesContainer, cloudContainer, catalogContainer, eventsList, deploymentsBody }) {
     this.nodesContainer = nodesContainer;
     this.cloudContainer = cloudContainer;
     this.eventsList = eventsList;
+    this.deploymentsBody = deploymentsBody;
     this.renderCatalog(catalogContainer);
   }
 
@@ -71,12 +72,37 @@ export class ClusterPanel {
     this.cloudContainer.replaceChildren(
       ...clusterSnapshot.cloudPods.map((pod) => createPodChip(pod.color, pod.shortLabel, pod.label, pod.state))
     );
+    if (this.deploymentsBody) {
+      this.renderDeployments(clusterSnapshot.deployments);
+    }
     this.eventsList.replaceChildren(
       ...[...clusterSnapshot.recentEvents].reverse().map((event) => {
         const item = document.createElement('li');
         item.className = `event-${event.kind}`;
         item.textContent = `${event.time.toFixed(1)} s · ${event.text}`;
         return item;
+      })
+    );
+  }
+
+  renderDeployments(deployments) {
+    this.deploymentsBody.replaceChildren(
+      ...deployments.map((deployment) => {
+        const row = document.createElement('tr');
+        const image = MICROSERVICES[deployment.imageId];
+        const cells = [
+          deployment.name,
+          DEPLOYMENT_ORIGIN_LABELS[deployment.origin],
+          `${image.label} · ${deployment.nodeId}`,
+          `${deployment.readyReplicas}/${deployment.replicas}${deployment.pendingReplicas > 0 ? ` (${deployment.pendingReplicas} pendiente)` : ''}`
+        ];
+        for (const text of cells) {
+          const cell = document.createElement('td');
+          cell.textContent = text;
+          row.appendChild(cell);
+        }
+        row.className = `deployment-origin-${deployment.origin}`;
+        return row;
       })
     );
   }

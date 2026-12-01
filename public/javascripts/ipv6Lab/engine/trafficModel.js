@@ -1,4 +1,5 @@
-import { SLICES, SLICE_BY_ID, hasServiceLevelAgreement } from '../catalog/sliceCatalog.js';
+import { hasServiceLevelAgreement } from '../catalog/sliceCatalog.js';
+import { getSlicePlanView } from '../catalog/slicePlan.js';
 import { TRAFFIC_TYPES } from '../catalog/trafficTypes.js';
 import { MICROSERVICES } from '../catalog/microserviceCatalog.js';
 import { QUEUE_DISCIPLINES, evaluateSharedResource } from './queueModel.js';
@@ -11,10 +12,23 @@ export const DISCIPLINE_BY_SLICING_MODE = {
   diffserv: QUEUE_DISCIPLINES.PRIORITY,
   slicing: QUEUE_DISCIPLINES.RESERVATION
 };
-// Network apps that change how much traffic continues past the router that runs them
+// Network apps that change how much traffic continues past the router that runs them; each replica can only
+// handle part of the traffic, so a busy app lets the rest pass untouched
 const DEMAND_REDUCING_APPS = {
-  video: { imageId: 'video-cache', remainingFraction: 1 - MICROSERVICES['video-cache'].cacheHitRatio },
-  iot: { imageId: 'iot-gateway', remainingFraction: MICROSERVICES['iot-gateway'].aggregationRatio }
+  video: {
+    imageId: 'video-cache',
+    computeRemainingFraction: (demandMbps, service) => {
+      const servedMbps = Math.min(service.parameters.cacheHitRatio * demandMbps, service.capacityMbps);
+      return demandMbps > 0 ? 1 - servedMbps / demandMbps : 1;
+    }
+  },
+  iot: {
+    imageId: 'iot-gateway',
+    computeRemainingFraction: (demandMbps, service) => {
+      const processedMbps = Math.min(demandMbps, service.capacityMbps);
+      return demandMbps > 0 ? (processedMbps * service.parameters.aggregationRatio + (demandMbps - processedMbps)) / demandMbps : 1;
+    }
+  }
 };
 
 function addDemand(demandBySliceByResource, resourceId, sliceId, demandMbps) {
@@ -25,24 +39,41 @@ function addDemand(demandBySliceByResource, resourceId, sliceId, demandMbps) {
   demandBySlice[sliceId] = (demandBySlice[sliceId] || 0) + demandMbps;
 }
 
-// Demand factor of every link of the path: after a caching or aggregating app, less traffic goes on
-function computeLinkDemandFactors(flow, cluster) {
-  const reducingApp = DEMAND_REDUCING_APPS[flow.trafficTypeId];
-  const factors = flow.path.links.map(() => 1);
-  if (!reducingApp) {
-    return { factors, appRouterId: null };
+// First router of each flow's path that runs the app for its traffic type, and the demand every such app receives
+function locateDemandReducingApps(flows, cluster) {
+  const appDemandByKey = new Map();
+  for (const flow of flows) {
+    const reducingApp = DEMAND_REDUCING_APPS[flow.trafficTypeId];
+    flow.appRouterIndex = -1;
+    if (!reducingApp || !flow.path) {
+      continue;
+    }
+    flow.appRouterIndex = flow.path.nodeIds.findIndex((nodeId) => cluster.getRunningService(reducingApp.imageId, nodeId));
+    if (flow.appRouterIndex >= 0) {
+      const key = `${reducingApp.imageId}@${flow.path.nodeIds[flow.appRouterIndex]}`;
+      appDemandByKey.set(key, (appDemandByKey.get(key) || 0) + flow.demandMbps);
+    }
   }
-  const routerIndex = flow.path.nodeIds.findIndex((nodeId) => cluster.isRunning(reducingApp.imageId, nodeId));
-  if (routerIndex < 0) {
-    return { factors, appRouterId: null };
-  }
-  for (let linkIndex = routerIndex; linkIndex < factors.length; linkIndex++) {
-    factors[linkIndex] = reducingApp.remainingFraction;
-  }
-  return { factors, appRouterId: flow.path.nodeIds[routerIndex] };
+  return appDemandByKey;
 }
 
-function buildFlows({ networkModel, pathPlanner, settings }) {
+// Demand factor of every link of the path: after a caching or aggregating app, less traffic goes on
+function computeLinkDemandFactors(flow, cluster, appDemandByKey) {
+  const factors = flow.path.links.map(() => 1);
+  if (flow.appRouterIndex < 0) {
+    return { factors, appRouterId: null };
+  }
+  const reducingApp = DEMAND_REDUCING_APPS[flow.trafficTypeId];
+  const appRouterId = flow.path.nodeIds[flow.appRouterIndex];
+  const service = cluster.getRunningService(reducingApp.imageId, appRouterId);
+  const remainingFraction = reducingApp.computeRemainingFraction(appDemandByKey.get(`${reducingApp.imageId}@${appRouterId}`), service);
+  for (let linkIndex = flow.appRouterIndex; linkIndex < factors.length; linkIndex++) {
+    factors[linkIndex] = remainingFraction;
+  }
+  return { factors, appRouterId };
+}
+
+function buildFlows({ networkModel, pathPlanner, settings, slicePlanView }) {
   const flows = [];
   for (const accessNode of networkModel.accessNetworks) {
     for (const trafficType of TRAFFIC_TYPES) {
@@ -50,12 +81,13 @@ function buildFlows({ networkModel, pathPlanner, settings }) {
       if (demandMbps <= 0) {
         continue;
       }
-      const algorithmId = pathPlanner.selectAlgorithm(trafficType.sliceId, settings);
+      const sliceId = slicePlanView.getTrafficSliceId(trafficType.id);
+      const algorithmId = pathPlanner.selectAlgorithm(slicePlanView.getSlice(sliceId), settings);
       flows.push({
         id: `${accessNode.id}|${trafficType.id}`,
         accessId: accessNode.id,
         trafficTypeId: trafficType.id,
-        sliceId: trafficType.sliceId,
+        sliceId,
         algorithmId,
         demandMbps,
         path: pathPlanner.findNearestDataNetworkPath(accessNode.id, algorithmId)
@@ -65,9 +97,9 @@ function buildFlows({ networkModel, pathPlanner, settings }) {
   return flows;
 }
 
-function summarizeSlices(flows) {
+function summarizeSlices(flows, slicePlanView) {
   return Object.fromEntries(
-    SLICES.map((slice) => {
+    slicePlanView.slices.map((slice) => {
       const sliceFlows = flows.filter((flow) => flow.sliceId === slice.id);
       const demandMbps = sliceFlows.reduce((total, flow) => total + flow.demandMbps, 0);
       const throughputMbps = sliceFlows.reduce((total, flow) => total + flow.throughputMbps, 0);
@@ -92,15 +124,17 @@ function summarizeSlices(flows) {
 // Fluid model: every flow loads each resource of its path; each resource is evaluated with the queue discipline
 // of the current slicing mode, and flow latency and loss are the sum and combination along the path
 export function computeTrafficState({ networkModel, pathPlanner, settings, cluster }) {
-  const flows = buildFlows({ networkModel, pathPlanner, settings });
+  const slicePlanView = getSlicePlanView(settings.slicePlan);
+  const flows = buildFlows({ networkModel, pathPlanner, settings, slicePlanView });
   const demandBySliceByResource = new Map();
+  const appDemandByKey = locateDemandReducingApps(flows, cluster);
 
   for (const flow of flows) {
     if (!flow.path) {
       continue;
     }
     addDemand(demandBySliceByResource, `access:${flow.accessId}`, flow.sliceId, flow.demandMbps);
-    const { factors, appRouterId } = computeLinkDemandFactors(flow, cluster);
+    const { factors, appRouterId } = computeLinkDemandFactors(flow, cluster, appDemandByKey);
     flow.linkDemandFactors = factors;
     flow.appRouterId = appRouterId;
     flow.path.links.forEach((link, linkIndex) => addDemand(demandBySliceByResource, link.id, flow.sliceId, flow.demandMbps * factors[linkIndex]));
@@ -113,7 +147,8 @@ export function computeTrafficState({ networkModel, pathPlanner, settings, clust
       accessNode,
       demandBySlice: demandBySliceByResource.get(`access:${accessNode.id}`) || {},
       settings,
-      isEdgeUpfRunning: Boolean(edgeRouterId) && cluster.isRunning('upf-edge', edgeRouterId)
+      slicePlanView,
+      isEdgeUpfRunning: Boolean(edgeRouterId) && Boolean(cluster.getRunningService('upf-edge', edgeRouterId))
     });
   }
 
@@ -125,7 +160,8 @@ export function computeTrafficState({ networkModel, pathPlanner, settings, clust
       demandBySlice: isUp ? demandBySliceByResource.get(link.id) || {} : {},
       discipline: DISCIPLINE_BY_SLICING_MODE[settings.slicingMode],
       sharePercentBySlice: settings.sliceSharePercent,
-      bufferMs: CORE_BUFFER_MS
+      bufferMs: CORE_BUFFER_MS,
+      slicePlanView
     });
     linkResults[link.id] = { ...result, isUp };
   }
@@ -150,7 +186,7 @@ export function computeTrafficState({ networkModel, pathPlanner, settings, clust
     if (flow.appRouterId) {
       latencyMs += NETWORK_APP_PROCESSING_MS;
     }
-    const slice = SLICE_BY_ID[flow.sliceId];
+    const slice = slicePlanView.getSlice(flow.sliceId);
     const lossRatio = 1 - deliveredFraction;
     Object.assign(flow, {
       latencyMs,
@@ -161,5 +197,5 @@ export function computeTrafficState({ networkModel, pathPlanner, settings, clust
     });
   }
 
-  return { flows, accessResults, linkResults, slices: summarizeSlices(flows) };
+  return { flows, accessResults, linkResults, slices: summarizeSlices(flows, slicePlanView) };
 }

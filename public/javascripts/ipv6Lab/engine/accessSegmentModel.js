@@ -16,39 +16,49 @@ export function selectAccessDiscipline(technology, slicingMode) {
 }
 
 // Latency added inside the access network before the edge router, per slice
-function computeAccessLatencyMs(accessNode, technology, sliceId, slicingMode, isEdgeUpfRunning) {
-  const usesMiniSlots = accessNode.accessTechnology === '5g' && sliceId === 'urllc' && slicingMode === 'slicing';
+function computeAccessLatencyMs(accessNode, technology, slice, slicingMode, isEdgeUpfRunning) {
+  const usesMiniSlots = accessNode.accessTechnology === '5g' && Boolean(slice && slice.isLowLatency) && slicingMode === 'slicing';
   let latencyMs = usesMiniSlots ? technology.urllcRadioLatencyMs : technology.baseLatencyMs;
   if (accessNode.fiveG) {
-    const wantsEdgeUpf = accessNode.fiveG.upfPlacementBySlice[sliceId] === 'edge';
+    const wantsEdgeUpf = Boolean(slice) && accessNode.fiveG.upfPlacementBySlice[slice.id] === 'edge';
     latencyMs += accessNode.fiveG.transportLatencyMs;
     latencyMs += wantsEdgeUpf && isEdgeUpfRunning ? EDGE_UPF_PROCESSING_MS : accessNode.fiveG.centralUpfLatencyMs;
   }
   return latencyMs;
 }
 
-export function evaluateAccessSegment({ accessNode, demandBySlice, settings, isEdgeUpfRunning }) {
+// In 5G the radio shares come from the PRB split of the RAN; slices the RAN does not list use their core share
+function selectAccessShares(accessNode, settings, slicePlanView) {
+  if (!accessNode.fiveG) {
+    return settings.sliceSharePercent;
+  }
+  return Object.fromEntries(
+    slicePlanView.slices.map((slice) => [slice.id, accessNode.fiveG.prbSharePercentBySlice[slice.id] ?? settings.sliceSharePercent[slice.id] ?? 0])
+  );
+}
+
+export function evaluateAccessSegment({ accessNode, demandBySlice, settings, slicePlanView, isEdgeUpfRunning }) {
   const technology = ACCESS_TECHNOLOGIES[accessNode.accessTechnology];
   const discipline = selectAccessDiscipline(technology, settings.slicingMode);
-  const sharePercentBySlice = accessNode.fiveG ? accessNode.fiveG.prbSharePercentBySlice : settings.sliceSharePercent;
   const resource = evaluateSharedResource({
     capacityMbps: accessNode.capacityMbps * (technology.contentionEfficiency || 1),
     demandBySlice,
     discipline,
-    sharePercentBySlice,
-    bufferMs: ACCESS_BUFFER_MS
+    sharePercentBySlice: selectAccessShares(accessNode, settings, slicePlanView),
+    bufferMs: ACCESS_BUFFER_MS,
+    slicePlanView
   });
   const accessLatencyMsBySlice = Object.fromEntries(
     Object.keys(demandBySlice).map((sliceId) => [
       sliceId,
-      computeAccessLatencyMs(accessNode, technology, sliceId, settings.slicingMode, isEdgeUpfRunning)
+      computeAccessLatencyMs(accessNode, technology, slicePlanView.getSlice(sliceId), settings.slicingMode, isEdgeUpfRunning)
     ])
   );
   const effectiveUpfPlacementBySlice = accessNode.fiveG
     ? Object.fromEntries(
-        Object.entries(accessNode.fiveG.upfPlacementBySlice).map(([sliceId, placement]) => [
-          sliceId,
-          placement === 'edge' && isEdgeUpfRunning ? 'edge' : 'central'
+        slicePlanView.slices.map((slice) => [
+          slice.id,
+          accessNode.fiveG.upfPlacementBySlice[slice.id] === 'edge' && isEdgeUpfRunning ? 'edge' : 'central'
         ])
       )
     : null;

@@ -1,0 +1,135 @@
+{
+  "name": "Nivel 2 · Slicing configurado a mano",
+  "description": "FTTH, WiFi y xDSL comparten un enlace de 500 Mbps. Sin controlador: las slices se configuran a mano igual en todos los routers.",
+  "nodes": [
+    {
+      "id": "RA1",
+      "type": "access",
+      "label": "Acceso FTTH",
+      "accessTechnology": "ftth",
+      "prefix": "2001:db8:a1::/48",
+      "position": {
+        "x": 70,
+        "y": 100
+      },
+      "demandMbpsByType": {
+        "video": 300,
+        "voice": 15,
+        "iot": 2,
+        "messaging": 15
+      }
+    },
+    {
+      "id": "RA2",
+      "type": "access",
+      "label": "Acceso WiFi",
+      "accessTechnology": "wifi",
+      "prefix": "2001:db8:a2::/48",
+      "position": {
+        "x": 60,
+        "y": 270
+      },
+      "demandMbpsByType": {
+        "video": 150,
+        "voice": 15,
+        "iot": 6,
+        "messaging": 10
+      }
+    },
+    {
+      "id": "RA3",
+      "type": "access",
+      "label": "Acceso xDSL",
+      "accessTechnology": "xdsl",
+      "prefix": "2001:db8:a3::/48",
+      "position": {
+        "x": 80,
+        "y": 430
+      },
+      "demandMbpsByType": {
+        "video": 55,
+        "voice": 6,
+        "iot": 1,
+        "messaging": 5
+      }
+    },
+    {
+      "id": "R1",
+      "type": "router",
+      "label": "R1",
+      "loopback": "2001:db8::1",
+      "srv6Locator": "fc00:0:1::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 280,
+        "y": 260
+      }
+    },
+    {
+      "id": "R2",
+      "type": "router",
+      "label": "R2",
+      "loopback": "2001:db8::2",
+      "srv6Locator": "fc00:0:2::/48",
+      "cpuMillicores": 4000,
+      "memoryMiB": 8192,
+      "position": {
+        "x": 520,
+        "y": 260
+      }
+    },
+    {
+      "id": "DN1",
+      "type": "server",
+      "label": "Internet (CDN)",
+      "prefix": "2001:db8:d1::/48",
+      "position": {
+        "x": 740,
+        "y": 260
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "RA1-R1",
+      "source": "RA1",
+      "target": "R1",
+      "latencyMs": 1,
+      "bandwidthMbps": 10000,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "RA2-R1",
+      "source": "RA2",
+      "target": "R1",
+      "latencyMs": 2,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0005
+    },
+    {
+      "id": "RA3-R1",
+      "source": "RA3",
+      "target": "R1",
+      "latencyMs": 3,
+      "bandwidthMbps": 1000,
+      "lossRate": 0.0005
+    },
+    {
+      "id": "R1-R2",
+      "source": "R1",
+      "target": "R2",
+      "latencyMs": 2,
+      "bandwidthMbps": 500,
+      "lossRate": 0.0001
+    },
+    {
+      "id": "DN1-R2",
+      "source": "DN1",
+      "target": "R2",
+      "latencyMs": 2,
+      "bandwidthMbps": 10000,
+      "lossRate": 0
+    }
+  ]
+}

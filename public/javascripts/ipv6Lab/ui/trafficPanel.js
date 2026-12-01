@@ -1,5 +1,5 @@
 import { TRAFFIC_TYPES } from '../catalog/trafficTypes.js';
-import { SLICE_BY_ID } from '../catalog/sliceCatalog.js';
+import { getSlicePlanView } from '../catalog/slicePlan.js';
 import { AccessDetailPanel } from './accessDetailPanel.js';
 
 const SLIDER_RANGE_FACTOR = 1.5;
@@ -14,6 +14,8 @@ export class TrafficPanel {
     this.failedLinkIds = new Set();
     this.accessDetailPanel = new AccessDetailPanel(elements.accessDetailContainer);
     this.latestAccessSnapshots = {};
+    this.slicePlan = null;
+    this.planSignature = '';
 
     elements.accessSelect.addEventListener('change', () => this.renderDemandSliders());
     elements.linkToggleButton.addEventListener('click', () => {
@@ -57,6 +59,17 @@ export class TrafficPanel {
     this.renderLinkControls();
   }
 
+  // Slice names and colours next to each traffic type follow the current slice plan
+  setSlicePlan(slicePlan) {
+    const signature = JSON.stringify(slicePlan);
+    if (signature === this.planSignature) {
+      return;
+    }
+    this.planSignature = signature;
+    this.slicePlan = slicePlan;
+    this.renderDemandSliders();
+  }
+
   getSelectedAccess() {
     return this.definition ? this.definition.nodes.find((node) => node.id === this.elements.accessSelect.value) || null : null;
   }
@@ -67,15 +80,17 @@ export class TrafficPanel {
     if (!accessNode) {
       return;
     }
+    const planView = getSlicePlanView(this.slicePlan);
     for (const trafficType of TRAFFIC_TYPES) {
+      const slice = planView.getSlice(planView.getTrafficSliceId(trafficType.id));
       const row = document.createElement('label');
       row.className = 'population-control';
       const swatch = document.createElement('span');
       swatch.className = 'legend-swatch';
-      swatch.style.backgroundColor = SLICE_BY_ID[trafficType.sliceId].color;
+      swatch.style.backgroundColor = slice.color;
       const name = document.createElement('span');
       name.className = 'population-name';
-      name.textContent = `${trafficType.label} (${SLICE_BY_ID[trafficType.sliceId].label})`;
+      name.textContent = `${trafficType.label} (${slice.label})`;
       const output = document.createElement('output');
       const input = document.createElement('input');
       input.type = 'range';
@@ -91,12 +106,12 @@ export class TrafficPanel {
       row.append(swatch, name, output, input);
       this.elements.demandContainer.appendChild(row);
     }
-    this.accessDetailPanel.render(accessNode, this.latestAccessSnapshots[accessNode.id]);
+    this.accessDetailPanel.render(accessNode, this.latestAccessSnapshots[accessNode.id], this.slicePlan);
   }
 
   showAccessSnapshots(accessSnapshots) {
     this.latestAccessSnapshots = accessSnapshots;
-    this.accessDetailPanel.render(this.getSelectedAccess(), accessSnapshots[this.elements.accessSelect.value]);
+    this.accessDetailPanel.render(this.getSelectedAccess(), accessSnapshots[this.elements.accessSelect.value], this.slicePlan);
   }
 
   renderLinkControls() {

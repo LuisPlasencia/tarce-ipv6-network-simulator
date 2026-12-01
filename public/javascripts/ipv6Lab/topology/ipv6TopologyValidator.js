@@ -7,9 +7,9 @@ import { SLICES } from '../catalog/sliceCatalog.js';
 
 const SHARE_TOTAL_PERCENT = 100;
 
-function validateRoles(definition, report) {
+function validateRoles(definition, report, requiresCloud) {
   const cloudNodes = definition.nodes.filter((node) => node.type === 'cloud');
-  if (cloudNodes.length === 0) {
+  if (cloudNodes.length === 0 && requiresCloud) {
     report.addError('Falta la nube: sin ella no hay controlador SDN, orquestador ni agentes.');
   } else if (cloudNodes.length > 1) {
     report.addError('Solo puede haber una nube.', cloudNodes[1].id);
@@ -122,9 +122,10 @@ function validateDataPlaneConnectivity(definition, report) {
   }
 }
 
-export function validateIpv6Topology(definition) {
+// Levels without SDN or containers can do without the cloud
+export function validateIpv6Topology(definition, { requiresCloud = true } = {}) {
   const report = new ValidationReport();
-  validateRoles(definition, report);
+  validateRoles(definition, report, requiresCloud);
   validateRouters(definition, report);
   validatePrefixes(definition, report);
   validateAccessNetworks(definition, report);

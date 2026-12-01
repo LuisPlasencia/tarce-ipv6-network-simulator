@@ -5,7 +5,9 @@
     <%- include('partials/nav') %>
     <main class="page simulate-page lab-page">
       <h1 class="page-title">Red IPv6 y network slicing</h1>
-      <p class="page-lead">Una red de operador IPv6 con accesos 5G, FTTH, xDSL y WiFi. Cambia el tráfico en tiempo real y observa cómo los slices, el controlador SDN, los contenedores de la nube y los agentes zero-touch reaccionan, y qué protocolos viajan por el plano de control y por el de usuario.</p>
+      <p class="page-lead">Una red de operador IPv6 con accesos 5G, FTTH, xDSL y WiFi, explicada en seis niveles: de IPv6 con Hop-by-Hop a la red completa con slicing, SDN, contenedores y agentes zero-touch. Cada nivel solo muestra lo que explica.</p>
+      <nav id="level-stepper" class="level-stepper" aria-label="Niveles del laboratorio"></nav>
+      <section id="level-lesson" class="level-lesson" aria-live="polite"></section>
       <p class="simulation-disclaimer">Modelo fluido de colas por slice con paquetes trazadores. Los mensajes de control se representan, no se ejecuta software real. El paso de 5QI a DSCP es configuración de cada operador (aquí, RFC 4594).</p>
 
       <div id="lab-workspace" class="lab-workspace">
@@ -30,7 +32,7 @@
               <div id="packet-card" class="packet-card" role="dialog" aria-label="Detalles del paquete" hidden></div>
             </div>
           </div>
-          <section class="slice-insight" aria-labelledby="slice-insight-title">
+          <section class="slice-insight" aria-labelledby="slice-insight-title" data-lab-feature="slice-insight">
             <h2 id="slice-insight-title" class="panel-heading">Slices: configuración y ocupación</h2>
             <p id="slice-mode" class="slice-mode"></p>
             <p class="panel-hint slice-insight-hint">Pulsa una slice para resaltar sus paquetes y carriles. Pulsa un enlace o una red de acceso del grafo para ver cómo se reparte su capacidad; por defecto se muestra el enlace más cargado.</p>
@@ -43,9 +45,13 @@
         </section>
 
         <aside class="side-panel">
-          <div class="mode-tabs mode-tabs-3" role="tablist" aria-label="Modo de trabajo">
+          <div class="mode-tabs mode-tabs-flexible" role="tablist" aria-label="Modo de trabajo">
+            <button type="button" role="tab" id="sctp-side-tab" class="mode-tab" aria-controls="sctp-side-panel" aria-selected="false">SCTP</button>
             <button type="button" role="tab" id="simulation-tab" class="mode-tab" aria-controls="simulation-panel" aria-selected="true">Simulación</button>
+            <button type="button" role="tab" id="containers-tab" class="mode-tab" aria-controls="containers-panel" aria-selected="false">Contenedores</button>
+            <button type="button" role="tab" id="agent-settings-tab" class="mode-tab" aria-controls="agent-settings-panel" aria-selected="false">Agentes</button>
             <button type="button" role="tab" id="traffic-tab" class="mode-tab" aria-controls="traffic-panel" aria-selected="false">Tráfico</button>
+            <button type="button" role="tab" id="slice-plan-tab" class="mode-tab" aria-controls="slice-plan-panel" aria-selected="false">Slices</button>
             <button type="button" role="tab" id="editor-tab" class="mode-tab" aria-controls="editor-panel" aria-selected="false">Editor de red</button>
           </div>
 
@@ -66,22 +72,22 @@
                 <option value="5">x5</option>
               </select>
             </label>
-            <fieldset class="population-fieldset">
+            <fieldset class="population-fieldset" data-lab-feature="isolation-modes">
               <legend>Aislamiento del tráfico</legend>
               <div id="slicing-mode-options" class="choice-list"></div>
             </fieldset>
-            <fieldset class="population-fieldset">
+            <fieldset id="lab-options-fieldset" class="population-fieldset">
               <legend>Funciones de red</legend>
               <div id="lab-options" class="choice-list"></div>
             </fieldset>
-            <label class="control-field">
+            <label class="control-field" data-lab-feature="load">
               <span>Carga global <output id="load-output">x1,0</output></span>
               <input type="range" id="load-input" min="0.2" max="3" step="0.1" value="1">
             </label>
           </div>
 
           <div id="traffic-panel" role="tabpanel" aria-labelledby="traffic-tab" class="control-panel" hidden>
-            <section class="editor-section">
+            <section class="editor-section" data-lab-feature="scenarios">
               <h2 class="panel-heading">Escenarios</h2>
               <div id="scenario-buttons" class="scenario-grid"></div>
             </section>
@@ -94,7 +100,7 @@
               <div id="demand-controls"></div>
               <div id="access-detail" class="access-detail"></div>
             </section>
-            <section class="editor-section">
+            <section class="editor-section" data-lab-feature="link-failures">
               <h2 class="panel-heading">Fallos de enlace</h2>
               <label class="control-field">
                 <span>Enlace</span>
@@ -102,6 +108,101 @@
               </label>
               <button type="button" id="link-toggle-button" class="tool-button tool-button-danger">Cortar enlace</button>
               <p id="failed-links-text" class="panel-hint"></p>
+            </section>
+          </div>
+
+          <div id="slice-plan-panel" role="tabpanel" aria-labelledby="slice-plan-tab" class="control-panel" hidden>
+            <section class="editor-section">
+              <h2 class="panel-heading">Plan de slices</h2>
+              <p class="panel-hint">El orden de la lista es la prioridad. Cambia identificadores, marcado, cuota y SLA, y elige qué slice lleva cada tipo de tráfico. Nada llega a la red hasta que aplicas un plan válido.</p>
+              <div id="slice-plan-editor" class="slice-plan-editor"></div>
+              <ul id="slice-plan-validation" class="validation-list" aria-live="polite"></ul>
+              <p id="slice-plan-status" class="panel-hint" aria-live="polite"></p>
+              <div class="control-row control-row-wrap">
+                <button type="button" id="slice-plan-apply" class="button button-primary">Aplicar plan</button>
+                <button type="button" id="slice-plan-discard" class="tool-button">Descartar cambios</button>
+                <button type="button" id="slice-plan-reset" class="tool-button">Plan por defecto</button>
+              </div>
+            </section>
+            <section class="editor-section">
+              <h2 class="panel-heading">Configuración en los routers</h2>
+              <label class="control-field">
+                <span>Router</span>
+                <select id="router-config-select"></select>
+              </label>
+              <p id="router-config-note" class="panel-hint"></p>
+              <pre id="router-config-output" class="router-config"></pre>
+            </section>
+          </div>
+
+          <div id="sctp-side-panel" role="tabpanel" aria-labelledby="sctp-side-tab" class="control-panel" hidden>
+            <section class="editor-section">
+              <h2 class="panel-heading">Asociación SCTP gNB ↔ AMF</h2>
+              <p class="sctp-state-line"><span id="sctp-state-badge" class="sctp-state-badge">Cerrada</span> <span id="sctp-tick" class="panel-hint"></span></p>
+              <p class="panel-hint">Pulsa Iniciar para que avance el reloj de SCTP (un tick por paso). Con «Congelar» puedes pulsar cada paquete.</p>
+              <button type="button" id="sctp-open-button" class="button button-primary">Abrir asociación</button>
+            </section>
+            <section class="editor-section">
+              <h2 class="panel-heading">Mensajes NGAP</h2>
+              <label class="control-field">
+                <span>Stream</span>
+                <select id="sctp-stream-select"></select>
+              </label>
+              <div class="control-row control-row-wrap">
+                <button type="button" id="sctp-send-button" class="tool-button">Enviar mensaje</button>
+                <label class="plan-checkbox"><input type="checkbox" id="sctp-auto-traffic"> Tráfico automático</label>
+              </div>
+            </section>
+            <section class="editor-section">
+              <h2 class="panel-heading">Provocar fallos</h2>
+              <div class="control-row control-row-wrap">
+                <button type="button" id="sctp-lose-button" class="tool-button">Perder el siguiente paquete</button>
+                <button type="button" id="sctp-cut-button" class="tool-button tool-button-danger">Cortar el camino principal</button>
+              </div>
+            </section>
+          </div>
+
+          <div id="containers-panel" role="tabpanel" aria-labelledby="containers-tab" class="control-panel" hidden>
+            <details class="editor-section side-details" open>
+              <summary class="panel-heading">Desplegar a mano</summary>
+              <div id="deployment-form" class="deployment-form"></div>
+              <div id="deployment-list" class="deployment-list"></div>
+            </details>
+            <details class="editor-section side-details">
+              <summary class="panel-heading">Manifiestos YAML</summary>
+              <p class="panel-hint">Los mismos despliegues como Deployments de Kubernetes. Aplicar equivale a «kubectl apply»: lo que ya no aparece se borra.</p>
+              <textarea id="manifest-text" class="manifest-editor" spellcheck="false" wrap="off" rows="18" aria-label="Manifiestos YAML"></textarea>
+              <ul id="manifest-errors" class="validation-list" aria-live="polite"></ul>
+              <p id="manifest-status" class="panel-hint" aria-live="polite"></p>
+              <div class="control-row control-row-wrap">
+                <button type="button" id="manifest-apply" class="button button-primary">Aplicar manifiestos</button>
+                <button type="button" id="manifest-reload" class="tool-button">Recargar el estado declarado</button>
+              </div>
+            </details>
+            <details class="editor-section side-details" open>
+              <summary class="panel-heading">Reglas del orquestador</summary>
+              <p class="panel-hint">Las reglas se evalúan cada 2 s simulados. Una regla se dispara cuando su condición se mantiene el tiempo indicado.</p>
+              <div id="rule-list" class="rule-list"></div>
+              <button type="button" id="rule-add-button" class="tool-button">Añadir regla</button>
+              <h3 class="panel-subtitle">Lo que han hecho las reglas</h3>
+              <ul id="rule-events" class="event-list"></ul>
+            </details>
+          </div>
+
+          <div id="agent-settings-panel" role="tabpanel" aria-labelledby="agent-settings-tab" class="control-panel" hidden>
+            <section class="editor-section">
+              <h2 class="panel-heading">Configuración de los agentes</h2>
+              <p class="panel-hint">Así deciden los agentes. Los cambios se aplican al momento; los valores distintos del de fábrica se marcan.</p>
+              <p id="agent-settings-guardrails" class="panel-hint"></p>
+              <button type="button" id="agent-settings-reset" class="tool-button">Restaurar valores por defecto</button>
+            </section>
+            <section class="editor-section">
+              <h2 class="panel-heading">Reglas que pueden usar</h2>
+              <div id="agent-rule-toggles"></div>
+            </section>
+            <section class="editor-section">
+              <h2 class="panel-heading">Parámetros</h2>
+              <div id="agent-parameters"></div>
             </section>
           </div>
 
@@ -149,7 +250,8 @@
 
       <button type="button" id="observatory-toggle" class="button observatory-toggle" aria-expanded="false" hidden>Mostrar observatorio</button>
       <section class="observatory" aria-label="Observatorio">
-        <div class="mode-tabs mode-tabs-6" role="tablist" aria-label="Vista del observatorio">
+        <div class="mode-tabs mode-tabs-flexible" role="tablist" aria-label="Vista del observatorio">
+          <button type="button" role="tab" id="sctp-tab" class="mode-tab" aria-controls="sctp-panel" aria-selected="false">SCTP paso a paso</button>
           <button type="button" role="tab" id="slices-tab" class="mode-tab" aria-controls="slices-panel" aria-selected="true">Slices</button>
           <button type="button" role="tab" id="cloud-tab" class="mode-tab" aria-controls="cloud-panel" aria-selected="false">Nube y contenedores</button>
           <button type="button" role="tab" id="agents-tab" class="mode-tab" aria-controls="agents-panel" aria-selected="false">Agentes zero-touch</button>
@@ -202,6 +304,13 @@
               <div id="cluster-nodes" class="cluster-nodes"></div>
               <h2 class="panel-heading">Pods de la nube</h2>
               <div id="cloud-pods"></div>
+              <h2 class="panel-heading">Deployments</h2>
+              <div class="table-scroll">
+                <table class="data-table compact-table">
+                  <thead><tr><th scope="col">Nombre</th><th scope="col">Origen</th><th scope="col">Imagen y router</th><th scope="col">Listas</th></tr></thead>
+                  <tbody id="deployment-table-body"></tbody>
+                </table>
+              </div>
             </div>
             <div>
               <h2 class="panel-heading">Catálogo de microservicios</h2>
@@ -244,14 +353,21 @@
         </div>
 
         <div id="packet-panel" role="tabpanel" aria-labelledby="packet-tab" class="observatory-panel" hidden>
-          <p class="panel-hint">Elige un flujo y un salto para ver las cabeceras del paquete en ese tramo: la encapsulación cambia en el acceso, en el túnel GTP-U y en la red SRv6.</p>
-          <label class="control-field control-field-inline">
-            <span>Flujo</span>
-            <select id="dissector-flow-select"></select>
-          </label>
+          <p class="panel-hint">Elige un flujo y un salto para ver las cabeceras del paquete en ese tramo y qué hace con él el router que lo recibe. Con «Seguir un paquete» uno viaja despacio por el grafo y el analizador avanza con él.</p>
+          <div class="transport-toolbar">
+            <label class="control-field control-field-inline">
+              <span>Flujo</span>
+              <select id="dissector-flow-select"></select>
+            </label>
+            <button type="button" id="follow-packet-button" class="button button-primary">Seguir un paquete</button>
+          </div>
           <p id="dissector-summary" class="panel-hint"></p>
           <div id="dissector-hops" class="hop-list"></div>
-          <div id="dissector-layers" class="header-stack"></div>
+          <div id="dissector-chain" class="header-chain-container"></div>
+          <div class="observatory-grid">
+            <div id="dissector-layers" class="header-stack"></div>
+            <div id="dissector-processing" class="hop-processing"></div>
+          </div>
         </div>
 
         <div id="transport-panel" role="tabpanel" aria-labelledby="transport-tab" class="observatory-panel" hidden>
@@ -300,6 +416,36 @@
               <ul id="transport-properties" class="panel-list"></ul>
             </div>
           </div>
+        </div>
+
+        <div id="sctp-panel" role="tabpanel" aria-labelledby="sctp-tab" class="observatory-panel" hidden>
+          <p class="panel-hint">La estación base (gNB) y el núcleo (AMF) hablan NGAP sobre SCTP, puerto 38412. Cada uno tiene dos direcciones IPv6 (multihoming): una por cada camino del grafo.</p>
+          <div class="observatory-grid">
+            <div>
+              <h2 class="panel-heading">Estado de la asociación</h2>
+              <div id="sctp-states"></div>
+              <h2 class="panel-heading">Caminos</h2>
+              <div id="sctp-paths" class="sctp-paths"></div>
+              <h2 class="panel-heading">Datos sin confirmar</h2>
+              <p id="sctp-outstanding" class="panel-hint"></p>
+            </div>
+            <div>
+              <h2 class="panel-heading">Entrega en el AMF por stream</h2>
+              <div id="sctp-streams" class="sctp-streams"></div>
+            </div>
+          </div>
+          <div class="observatory-grid">
+            <div>
+              <h2 class="panel-heading">Registro de paquetes</h2>
+              <ul id="sctp-log" class="sctp-log"></ul>
+            </div>
+            <div>
+              <h2 class="panel-heading">Paquete seleccionado</h2>
+              <div id="sctp-packet-detail" class="header-stack"></div>
+            </div>
+          </div>
+          <h2 class="panel-heading">Eventos</h2>
+          <ul id="sctp-events" class="event-list"></ul>
         </div>
       </section>
       </div>

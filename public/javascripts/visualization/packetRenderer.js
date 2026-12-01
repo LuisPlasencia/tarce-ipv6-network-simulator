@@ -65,6 +65,12 @@ export class PacketRenderer {
     this.selectedTransmission = transmission;
   }
 
+  // Hop a given transmission is crossing, or null once its animation has finished
+  getTransmissionHopIndex(transmission) {
+    const packet = this.animatedPackets.find((candidate) => candidate.transmission === transmission);
+    return packet ? packet.lastHopIndex ?? 0 : null;
+  }
+
   // Returns the drawn packet closest to the point (canvas CSS pixels), with the hop it is crossing
   findPacketAt(point, maximumDistancePx = 8) {
     let closestPacket = null;
@@ -95,7 +101,8 @@ export class PacketRenderer {
       }
       const hopDurationsMs = transmission.hopDelaysMs.map(
         (hopDelayMs) =>
-          Math.min(MAXIMUM_HOP_ANIMATION_MS, BASE_HOP_ANIMATION_MS + hopDelayMs * ANIMATION_MS_PER_LATENCY_MS) * this.animationSlowdown
+          Math.min(MAXIMUM_HOP_ANIMATION_MS, BASE_HOP_ANIMATION_MS + hopDelayMs * ANIMATION_MS_PER_LATENCY_MS) *
+          (transmission.animationSlowdown || this.animationSlowdown)
       );
       this.animatedPackets.push({
         transmission,

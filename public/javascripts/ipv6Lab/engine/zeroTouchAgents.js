@@ -1,31 +1,15 @@
-import { SLICES, SLICE_BY_ID, hasServiceLevelAgreement } from '../catalog/sliceCatalog.js';
-import { MICROSERVICES } from '../catalog/microserviceCatalog.js';
+import { hasServiceLevelAgreement } from '../catalog/sliceCatalog.js';
+import { getSlicePlanView } from '../catalog/slicePlan.js';
+import { MICROSERVICES, createDefaultImageParameters } from '../catalog/microserviceCatalog.js';
+import { createDefaultAgentConfiguration, describeGuardrails } from '../catalog/agentConfiguration.js';
 
-const COMPLIANCE_THRESHOLD_PERCENT = 95;
-const RULE_COOLDOWN_SECONDS = 8;
-const VERIFICATION_DELAY_SECONDS = 6;
-const VERIFICATION_TIMEOUT_SECONDS = 25;
-const SHARE_STEP_PERCENT = 10;
-const MINIMUM_SHARE_PERCENT = 5;
-const MAXIMUM_SHARE_PERCENT = 70;
-const HIGH_UTILIZATION = 0.85;
-const VIDEO_DOMINANCE_RATIO = 0.5;
-const IOT_GATEWAY_THRESHOLD_MBPS = 5;
-const VIDEO_CACHE_MINIMUM_DEMAND_MBPS = 50;
-const SCALE_IN_IDLE_SECONDS = 30;
-const PROPAGATION_SHARE_FOR_FLEX_ALGO = 0.4;
-const AGENT_MISTAKE_PROBABILITY = 0.35;
 const CARD_LIMIT = 25;
-const MINIMUM_IMPROVEMENT_POINTS = 5;
 
 export const AGENTS = {
   orchestration: { label: 'Agente de orquestación', podId: 'orchestration-agent' },
   qos: { label: 'Agente de slicing y QoS', podId: 'qos-agent' },
   trafficEngineering: { label: 'Agente de encaminamiento', podId: 'traffic-engineering-agent' }
 };
-
-export const GUARDRAILS_DESCRIPTION =
-  'Catálogo cerrado de acciones · cuotas entre 5 % y 70 % · una acción cada 2 s y espera de 8 s por regla · verificación y reversión automática';
 
 function formatMs(value) {
   return value === null ? '—' : `${value.toFixed(1)} ms`;
@@ -35,11 +19,23 @@ function getCompliance(trafficState, sliceId) {
   return trafficState.slices[sliceId].compliancePercent;
 }
 
-function findViolatingSlices(trafficState) {
-  return SLICES.filter((slice) => {
-    const compliance = getCompliance(trafficState, slice.id);
-    return hasServiceLevelAgreement(slice) && compliance !== null && compliance < COMPLIANCE_THRESHOLD_PERCENT;
-  }).sort((first, second) => getCompliance(trafficState, first.id) - getCompliance(trafficState, second.id));
+function findViolatingSlices(trafficState, slicePlanView, complianceThresholdPercent) {
+  return slicePlanView.slices
+    .filter((slice) => {
+      const compliance = getCompliance(trafficState, slice.id);
+      return hasServiceLevelAgreement(slice) && compliance !== null && compliance < complianceThresholdPercent;
+    })
+    .sort((first, second) => getCompliance(trafficState, first.id) - getCompliance(trafficState, second.id));
+}
+
+// Video demand that crosses a link, after any cache earlier on the path
+function computeVideoDemandOnLink(trafficState, linkId) {
+  return trafficState.flows
+    .filter((flow) => flow.trafficTypeId === 'video' && flow.path)
+    .reduce((total, flow) => {
+      const linkIndex = flow.path.links.findIndex((link) => link.id === linkId);
+      return linkIndex < 0 ? total : total + flow.demandMbps * (flow.linkDemandFactors ? flow.linkDemandFactors[linkIndex] : 1);
+    }, 0);
 }
 
 function describeSliceState(trafficState, slice) {
@@ -62,15 +58,20 @@ export class ZeroTouchAgents {
     this.lastActionTimeByRule = new Map();
     this.pendingVerifications = [];
     this.lastNeededTimeByPodId = new Map();
-    this.rules = [
-      (context) => this.proposeEdgeUpf(context),
-      (context) => this.proposeSlicingActivation(context),
-      (context) => this.proposeFlexAlgo(context),
-      (context) => this.proposeShareRebalance(context),
-      (context) => this.proposeVideoCache(context),
-      (context) => this.proposeIotGateway(context),
-      (context) => this.proposeScaleIn(context)
-    ];
+    this.configuration = createDefaultAgentConfiguration();
+    this.rulesById = {
+      'edge-upf': (context) => this.proposeEdgeUpf(context),
+      'activate-slicing': (context) => this.proposeSlicingActivation(context),
+      'flex-algo': (context) => this.proposeFlexAlgo(context),
+      rebalance: (context) => this.proposeShareRebalance(context),
+      'video-cache': (context) => this.proposeVideoCache(context),
+      'iot-gateway': (context) => this.proposeIotGateway(context),
+      'scale-in': (context) => this.proposeScaleIn(context)
+    };
+  }
+
+  get parameters() {
+    return this.configuration.parameters;
   }
 
   addCard({ agent, ruleId, observation, reasoning, action, status }) {
@@ -93,13 +94,18 @@ export class ZeroTouchAgents {
   }
 
   evaluate(trafficState, settings) {
-    const context = { trafficState, settings };
+    this.configuration = settings.agentConfiguration || createDefaultAgentConfiguration();
+    const context = { trafficState, settings, slicePlanView: getSlicePlanView(settings.slicePlan) };
     this.processVerifications(context);
     this.trackNeededPods(trafficState);
     if (!settings.zeroTouchEnabled) {
       return;
     }
-    for (const rule of this.rules) {
+    // Rules are tried in a fixed order and at most one acts per cycle
+    for (const [ruleId, rule] of Object.entries(this.rulesById)) {
+      if (!this.configuration.enabledRuleIds.includes(ruleId)) {
+        continue;
+      }
       const proposal = rule(context);
       if (!proposal || this.isCoolingDown(proposal.cooldownKey || proposal.ruleId)) {
         continue;
@@ -108,7 +114,12 @@ export class ZeroTouchAgents {
       const card = this.addCard({ ...proposal, status: 'applied' });
       proposal.apply();
       if (proposal.verify) {
-        this.pendingVerifications.push({ card, proposal, checkAfter: this.getNow() + VERIFICATION_DELAY_SECONDS, deadline: this.getNow() + VERIFICATION_TIMEOUT_SECONDS });
+        this.pendingVerifications.push({
+          card,
+          proposal,
+          checkAfter: this.getNow() + this.parameters.verificationDelaySeconds,
+          deadline: this.getNow() + this.parameters.verificationTimeoutSeconds
+        });
       } else {
         card.status = 'verified';
       }
@@ -118,7 +129,7 @@ export class ZeroTouchAgents {
 
   isCoolingDown(ruleKey) {
     const lastActionTime = this.lastActionTimeByRule.get(ruleKey);
-    return lastActionTime !== undefined && this.getNow() - lastActionTime < RULE_COOLDOWN_SECONDS;
+    return lastActionTime !== undefined && this.getNow() - lastActionTime < this.parameters.ruleCooldownSeconds;
   }
 
   processVerifications(context) {
@@ -158,10 +169,10 @@ export class ZeroTouchAgents {
   }
 
   // 5G sessions that ask for an edge UPF need the container on the edge router of their access network
-  proposeEdgeUpf({ trafficState }) {
+  proposeEdgeUpf({ trafficState, slicePlanView }) {
     for (const access of this.networkModel.accessNetworks.filter((node) => node.fiveG)) {
       const routerId = this.networkModel.getEdgeRouterId(access.id);
-      const edgeSlices = SLICES.filter(
+      const edgeSlices = slicePlanView.slices.filter(
         (slice) =>
           access.fiveG.upfPlacementBySlice[slice.id] === 'edge' &&
           trafficState.flows.some((flow) => flow.accessId === access.id && flow.sliceId === slice.id)
@@ -200,8 +211,9 @@ export class ZeroTouchAgents {
     return null;
   }
 
-  proposeSlicingActivation({ trafficState, settings }) {
-    const violatingSlices = findViolatingSlices(trafficState);
+  proposeSlicingActivation({ trafficState, settings, slicePlanView }) {
+    const { complianceThresholdPercent, minimumImprovementPoints } = this.parameters;
+    const violatingSlices = findViolatingSlices(trafficState, slicePlanView, complianceThresholdPercent);
     if (settings.slicingMode === 'slicing' || violatingSlices.length === 0) {
       return null;
     }
@@ -219,7 +231,7 @@ export class ZeroTouchAgents {
       verify: ({ trafficState: currentState }) => {
         const complianceAfter = getCompliance(currentState, worstSlice.id) ?? 100;
         return {
-          passed: complianceAfter >= Math.min(COMPLIANCE_THRESHOLD_PERCENT, complianceBefore + MINIMUM_IMPROVEMENT_POINTS),
+          passed: complianceAfter >= Math.min(complianceThresholdPercent, complianceBefore + minimumImprovementPoints),
           text: `${worstSlice.label}: cumplimiento del SLA del ${complianceBefore.toFixed(0)} % al ${complianceAfter.toFixed(0)} %.`
         };
       },
@@ -227,33 +239,34 @@ export class ZeroTouchAgents {
     };
   }
 
-  proposeFlexAlgo({ trafficState, settings }) {
+  proposeFlexAlgo({ trafficState, settings, slicePlanView }) {
     if (settings.flexAlgoEnabled) {
       return null;
     }
-    const urllc = SLICE_BY_ID.urllc;
-    const compliance = getCompliance(trafficState, 'urllc');
-    if (compliance === null || compliance >= COMPLIANCE_THRESHOLD_PERCENT) {
+    const { complianceThresholdPercent, minimumImprovementPoints, propagationShareForFlexAlgoPercent } = this.parameters;
+    const lowLatencySlice = findViolatingSlices(trafficState, slicePlanView, complianceThresholdPercent).find((slice) => slice.isLowLatency);
+    if (!lowLatencySlice) {
       return null;
     }
-    const urllcFlows = trafficState.flows.filter((flow) => flow.sliceId === 'urllc' && flow.path);
-    const propagationMs = Math.max(0, ...urllcFlows.map((flow) => flow.path.links.reduce((total, link) => total + link.latencyMs, 0)));
+    const compliance = getCompliance(trafficState, lowLatencySlice.id);
+    const sliceFlows = trafficState.flows.filter((flow) => flow.sliceId === lowLatencySlice.id && flow.path);
+    const propagationMs = Math.max(0, ...sliceFlows.map((flow) => flow.path.links.reduce((total, link) => total + link.latencyMs, 0)));
     const hasLinkDown = this.networkModel.getLinks().some((link) => !this.networkModel.isLinkUp(link.id));
-    if (propagationMs < PROPAGATION_SHARE_FOR_FLEX_ALGO * urllc.latencyTargetMs && !hasLinkDown) {
+    if (propagationMs < (propagationShareForFlexAlgoPercent / 100) * lowLatencySlice.latencyTargetMs && !hasLinkDown) {
       return null;
     }
     return {
       agent: AGENTS.trafficEngineering,
       ruleId: 'flex-algo',
-      observation: `${describeSliceState(trafficState, urllc)}; solo la propagación por la ruta IGP ya suma hasta ${propagationMs.toFixed(1)} ms.`,
-      reasoning: 'La ruta IGP minimiza el coste por ancho de banda, no la latencia. Flex-Algo 128 calcula para URLLC la ruta de menor retardo y SRv6 la impone con una lista de segmentos.',
-      action: 'Activar Flex-Algo 128 para DSCP EF: FLOW_MOD con push de cabecera SRH en los routers.',
+      observation: `${describeSliceState(trafficState, lowLatencySlice)}; solo la propagación por la ruta IGP ya suma hasta ${propagationMs.toFixed(1)} ms.`,
+      reasoning: `La ruta IGP minimiza el coste por ancho de banda, no la latencia. Flex-Algo 128 calcula para ${lowLatencySlice.label} la ruta de menor retardo y SRv6 la impone con una lista de segmentos.`,
+      action: `Activar Flex-Algo 128 para DSCP ${lowLatencySlice.dscp}: FLOW_MOD con push de cabecera SRH en los routers.`,
       apply: () => this.applySettingsChanges({ flexAlgoEnabled: true }),
       verify: ({ trafficState: currentState }) => {
-        const complianceAfter = getCompliance(currentState, 'urllc') ?? 100;
+        const complianceAfter = getCompliance(currentState, lowLatencySlice.id) ?? 100;
         return {
-          passed: complianceAfter >= compliance + MINIMUM_IMPROVEMENT_POINTS || complianceAfter >= COMPLIANCE_THRESHOLD_PERCENT,
-          text: `URLLC: cumplimiento del ${compliance.toFixed(0)} % al ${complianceAfter.toFixed(0)} % con la ruta de mínima latencia.`
+          passed: complianceAfter >= compliance + minimumImprovementPoints || complianceAfter >= complianceThresholdPercent,
+          text: `${lowLatencySlice.label}: cumplimiento del ${compliance.toFixed(0)} % al ${complianceAfter.toFixed(0)} % con la ruta de mínima latencia.`
         };
       },
       rollback: () => this.applySettingsChanges({ flexAlgoEnabled: false })
@@ -261,11 +274,14 @@ export class ZeroTouchAgents {
   }
 
   // Moves reserved capacity from a slice with slack to a slice that loses traffic at its bottleneck link
-  proposeShareRebalance({ trafficState, settings }) {
+  proposeShareRebalance({ trafficState, settings, slicePlanView }) {
     if (settings.slicingMode !== 'slicing') {
       return null;
     }
-    const violatingSlice = findViolatingSlices(trafficState)[0];
+    const { complianceThresholdPercent, minimumImprovementPoints, shareStepPercent, minimumSharePercent, maximumSharePercent, mistakeProbabilityPercent } =
+      this.parameters;
+    const slices = slicePlanView.slices;
+    const violatingSlice = findViolatingSlices(trafficState, slicePlanView, complianceThresholdPercent)[0];
     if (!violatingSlice) {
       return null;
     }
@@ -278,32 +294,35 @@ export class ZeroTouchAgents {
     const [linkId, linkResult] = bottleneck;
     const shares = settings.sliceSharePercent;
     const slackBySlice = Object.fromEntries(
-      SLICES.map((slice) => {
+      slices.map((slice) => {
         const neededPercent = ((linkResult.bySlice[slice.id] ? linkResult.bySlice[slice.id].demandMbps : 0) / linkResult.capacityMbps) * 100;
         return [slice.id, shares[slice.id] - neededPercent];
       })
     );
-    let donorSlice = SLICES.filter(
-      (slice) => slice.id !== violatingSlice.id && shares[slice.id] - SHARE_STEP_PERCENT >= MINIMUM_SHARE_PERCENT && slackBySlice[slice.id] >= SHARE_STEP_PERCENT
-    ).sort((first, second) => slackBySlice[second.id] - slackBySlice[first.id])[0];
-    if (!donorSlice || shares[violatingSlice.id] + SHARE_STEP_PERCENT > MAXIMUM_SHARE_PERCENT) {
+    let donorSlice = slices
+      .filter(
+        (slice) => slice.id !== violatingSlice.id && shares[slice.id] - shareStepPercent >= minimumSharePercent && slackBySlice[slice.id] >= shareStepPercent
+      )
+      .sort((first, second) => slackBySlice[second.id] - slackBySlice[first.id])[0];
+    if (!donorSlice || shares[violatingSlice.id] + shareStepPercent > maximumSharePercent) {
       return null;
     }
     // With mistakes enabled the agent sometimes picks the wrong donor, so the guardrails have something to catch
-    const isMistake = settings.agentErrorsEnabled && this.random.chance(AGENT_MISTAKE_PROBABILITY);
+    const isMistake = settings.agentErrorsEnabled && this.random.chance(mistakeProbabilityPercent / 100);
     if (isMistake) {
-      donorSlice = violatingSlice.id === 'urllc' ? SLICE_BY_ID.embb : SLICE_BY_ID.urllc;
-      if (shares[donorSlice.id] - SHARE_STEP_PERCENT < MINIMUM_SHARE_PERCENT) {
+      const correctDonorId = donorSlice.id;
+      donorSlice = slices.find((slice) => slice.id !== violatingSlice.id && slice.id !== correctDonorId && hasServiceLevelAgreement(slice));
+      if (!donorSlice || shares[donorSlice.id] - shareStepPercent < minimumSharePercent) {
         return null;
       }
     }
     const previousShares = { ...shares };
     const newShares = {
       ...shares,
-      [violatingSlice.id]: shares[violatingSlice.id] + SHARE_STEP_PERCENT,
-      [donorSlice.id]: shares[donorSlice.id] - SHARE_STEP_PERCENT
+      [violatingSlice.id]: shares[violatingSlice.id] + shareStepPercent,
+      [donorSlice.id]: shares[donorSlice.id] - shareStepPercent
     };
-    const complianceBeforeBySlice = Object.fromEntries(SLICES.map((slice) => [slice.id, getCompliance(trafficState, slice.id)]));
+    const complianceBeforeBySlice = Object.fromEntries(slices.map((slice) => [slice.id, getCompliance(trafficState, slice.id)]));
     return {
       agent: AGENTS.qos,
       ruleId: 'rebalance',
@@ -314,13 +333,14 @@ export class ZeroTouchAgents {
       action: `METER_MOD: ${violatingSlice.label} ${shares[violatingSlice.id]} → ${newShares[violatingSlice.id]} %, ${donorSlice.label} ${shares[donorSlice.id]} → ${newShares[donorSlice.id]} %.`,
       apply: () => this.applySettingsChanges({ sliceSharePercent: newShares }),
       verify: ({ trafficState: currentState }) => {
-        const newlyDegraded = SLICES.filter((slice) => {
+        const newlyDegraded = slices.filter((slice) => {
           const before = complianceBeforeBySlice[slice.id];
           const after = getCompliance(currentState, slice.id);
-          return before !== null && after !== null && after < before - MINIMUM_IMPROVEMENT_POINTS;
+          return before !== null && after !== null && after < before - minimumImprovementPoints;
         });
         const complianceAfter = getCompliance(currentState, violatingSlice.id) ?? 100;
-        const improved = complianceAfter >= complianceBeforeBySlice[violatingSlice.id] + MINIMUM_IMPROVEMENT_POINTS || complianceAfter >= COMPLIANCE_THRESHOLD_PERCENT;
+        const improved =
+          complianceAfter >= complianceBeforeBySlice[violatingSlice.id] + minimumImprovementPoints || complianceAfter >= complianceThresholdPercent;
         if (newlyDegraded.length > 0) {
           return { passed: false, text: `Guardrail: ${newlyDegraded.map((slice) => slice.label).join(', ')} empeora; se restauran las cuotas anteriores.` };
         }
@@ -336,10 +356,11 @@ export class ZeroTouchAgents {
   }
 
   proposeVideoCache({ trafficState }) {
+    const { highUtilizationPercent, videoDominancePercent } = this.parameters;
     const congestedLink = Object.entries(trafficState.linkResults)
-      .filter(([, result]) => {
-        const videoDemand = result.bySlice.embb ? result.bySlice.embb.demandMbps : 0;
-        return result.isUp && result.utilization >= HIGH_UTILIZATION && videoDemand >= VIDEO_DOMINANCE_RATIO * result.totalDemandMbps;
+      .filter(([linkId, result]) => {
+        const videoDemand = computeVideoDemandOnLink(trafficState, linkId);
+        return result.isUp && result.utilization >= highUtilizationPercent / 100 && videoDemand >= (videoDominancePercent / 100) * result.totalDemandMbps;
       })
       .sort(([, first], [, second]) => second.utilization - first.utilization)[0];
     if (!congestedLink) {
@@ -359,7 +380,7 @@ export class ZeroTouchAgents {
       agent: AGENTS.orchestration,
       ruleId: 'video-cache',
       cooldownKey: `video-cache:${routerId}`,
-      observation: `${linkId} está al ${(utilizationBefore * 100).toFixed(0)} % y más de la mitad es vídeo eMBB.`,
+      observation: `${linkId} está al ${(utilizationBefore * 100).toFixed(0)} % y al menos el ${videoDominancePercent} % es vídeo.`,
       reasoning: `Muchos segmentos se repiten entre usuarios: una caché en ${router.label}, el router de borde que más vídeo envía por ese enlace, evitaría cargar el núcleo.`,
       action: `Kubernetes: desplegar video-cache en ${router.label} (1,5 CPU, 4 GiB).`,
       apply: () => this.cluster.deploy('video-cache', routerId, `alivia ${linkId}`),
@@ -377,13 +398,14 @@ export class ZeroTouchAgents {
   }
 
   proposeIotGateway({ trafficState }) {
+    const { iotGatewayThresholdMbps } = this.parameters;
     const iotDemandByRouter = new Map();
     for (const flow of trafficState.flows.filter((candidate) => candidate.trafficTypeId === 'iot' && candidate.path)) {
       const routerId = flow.path.nodeIds[1];
       iotDemandByRouter.set(routerId, (iotDemandByRouter.get(routerId) || 0) + flow.demandMbps);
     }
     for (const [routerId, iotDemandMbps] of iotDemandByRouter) {
-      if (iotDemandMbps < IOT_GATEWAY_THRESHOLD_MBPS || !this.networkModel.isRouter(routerId) || this.cluster.findActivePod('iot-gateway', routerId)) {
+      if (iotDemandMbps < iotGatewayThresholdMbps || !this.networkModel.isRouter(routerId) || this.cluster.findActivePod('iot-gateway', routerId)) {
         continue;
       }
       const router = this.networkModel.getNode(routerId);
@@ -397,7 +419,10 @@ export class ZeroTouchAgents {
         apply: () => this.cluster.deploy('iot-gateway', routerId, 'agregación de telemetría'),
         verify: () =>
           this.cluster.isRunning('iot-gateway', routerId)
-            ? { passed: true, text: `Pasarela IoT en ${router.label}: un ${(100 * (1 - MICROSERVICES['iot-gateway'].aggregationRatio)).toFixed(0)} % menos de bytes IoT hacia el núcleo.` }
+            ? {
+                passed: true,
+                text: `Pasarela IoT en ${router.label}: un ${(100 * (1 - createDefaultImageParameters('iot-gateway').aggregationRatio)).toFixed(0)} % menos de bytes IoT hacia el núcleo.`
+              }
             : { isPending: true, passed: false, text: 'La pasarela no llegó a arrancar.' }
       };
     }
@@ -412,7 +437,7 @@ export class ZeroTouchAgents {
         continue;
       }
       const trafficTypeId = pod.imageId === 'video-cache' ? 'video' : 'iot';
-      const threshold = pod.imageId === 'video-cache' ? VIDEO_CACHE_MINIMUM_DEMAND_MBPS : IOT_GATEWAY_THRESHOLD_MBPS / 2;
+      const threshold = pod.imageId === 'video-cache' ? this.parameters.videoCacheMinimumDemandMbps : this.parameters.iotGatewayThresholdMbps / 2;
       const demandMbps = trafficState.flows
         .filter((flow) => flow.trafficTypeId === trafficTypeId && flow.path && flow.path.nodeIds[1] === pod.nodeId)
         .reduce((total, flow) => total + flow.demandMbps, 0);
@@ -422,11 +447,19 @@ export class ZeroTouchAgents {
     }
   }
 
+  // Only removes what the agents deployed themselves: declared deployments and rule deployments belong to people
   proposeScaleIn() {
     const now = this.getNow();
+    const { scaleInIdleSeconds } = this.parameters;
     const idlePod = this.cluster
       .getPods()
-      .find((pod) => pod.state === 'running' && this.lastNeededTimeByPodId.has(pod.id) && now - this.lastNeededTimeByPodId.get(pod.id) >= SCALE_IN_IDLE_SECONDS);
+      .find(
+        (pod) =>
+          pod.state === 'running' &&
+          pod.origin === 'agent' &&
+          this.lastNeededTimeByPodId.has(pod.id) &&
+          now - this.lastNeededTimeByPodId.get(pod.id) >= scaleInIdleSeconds
+      );
     if (!idlePod) {
       return null;
     }
@@ -436,17 +469,17 @@ export class ZeroTouchAgents {
       agent: AGENTS.orchestration,
       ruleId: 'scale-in',
       cooldownKey: `scale-in:${idlePod.id}`,
-      observation: `${image.label} en ${router.label} lleva ${SCALE_IN_IDLE_SECONDS} s sin tráfico suficiente.`,
+      observation: `${image.label} en ${router.label} lleva ${scaleInIdleSeconds} s sin tráfico suficiente.`,
       reasoning: 'Mantener contenedores ociosos consume CPU y memoria del router que otras funciones podrían necesitar.',
-      action: `Kubernetes: retirar ${idlePod.id} de ${router.label}.`,
+      action: `Kubernetes: retirar el despliegue ${idlePod.deploymentName} de ${router.label}.`,
       apply: () => {
         this.lastNeededTimeByPodId.delete(idlePod.id);
-        this.cluster.remove(idlePod.id, 'sin demanda');
+        this.cluster.deleteDeployment(idlePod.deploymentName, 'sin demanda');
       }
     };
   }
 
   getSnapshot() {
-    return { cards: this.cards.map((card) => ({ ...card })), guardrails: GUARDRAILS_DESCRIPTION };
+    return { cards: this.cards.map((card) => ({ ...card })), guardrails: describeGuardrails(this.configuration) };
   }
 }

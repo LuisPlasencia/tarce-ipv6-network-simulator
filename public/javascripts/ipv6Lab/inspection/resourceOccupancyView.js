@@ -1,5 +1,6 @@
 import { ACCESS_TECHNOLOGIES } from '../catalog/accessTechnologies.js';
 import { QUEUE_DISCIPLINES } from '../engine/queueModel.js';
+import { getSlicePlanView } from '../catalog/slicePlan.js';
 
 export const RESOURCE_KINDS = { LINK: 'link', ACCESS: 'access' };
 
@@ -86,7 +87,7 @@ export function buildResourceView({ resource, snapshot, nodesById, linksById }) 
   if (!resource || !snapshot) {
     return null;
   }
-  return resource.kind === RESOURCE_KINDS.ACCESS
-    ? buildAccessView(resource.id, snapshot, nodesById)
-    : buildLinkView(resource.id, snapshot, nodesById, linksById);
+  const view =
+    resource.kind === RESOURCE_KINDS.ACCESS ? buildAccessView(resource.id, snapshot, nodesById) : buildLinkView(resource.id, snapshot, nodesById, linksById);
+  return view ? { ...view, slices: getSlicePlanView(snapshot.settings.slicePlan).slices } : null;
 }

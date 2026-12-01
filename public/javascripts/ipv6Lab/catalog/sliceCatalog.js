@@ -14,7 +14,8 @@ export const SLICES = [
     latencyTargetMs: 10,
     lossTargetPercent: 0.1,
     defaultSharePercent: 20,
-    priorityRank: 1
+    priorityRank: 1,
+    isLowLatency: true
   },
   {
     id: 'embb',
@@ -29,7 +30,8 @@ export const SLICES = [
     latencyTargetMs: 50,
     lossTargetPercent: 1,
     defaultSharePercent: 50,
-    priorityRank: 2
+    priorityRank: 2,
+    isLowLatency: false
   },
   {
     id: 'mmtc',
@@ -44,7 +46,8 @@ export const SLICES = [
     latencyTargetMs: 100,
     lossTargetPercent: 1,
     defaultSharePercent: 10,
-    priorityRank: 3
+    priorityRank: 3,
+    isLowLatency: false
   },
   {
     id: 'default',
@@ -59,7 +62,8 @@ export const SLICES = [
     latencyTargetMs: null,
     lossTargetPercent: null,
     defaultSharePercent: 20,
-    priorityRank: 4
+    priorityRank: 4,
+    isLowLatency: false
   }
 ];
 
@@ -76,6 +80,6 @@ export function hasServiceLevelAgreement(slice) {
   return slice.latencyTargetMs !== null;
 }
 
-export function createDefaultSliceShares() {
-  return Object.fromEntries(SLICES.map((slice) => [slice.id, slice.defaultSharePercent]));
+export function createDefaultSliceShares(slices = SLICES) {
+  return Object.fromEntries(slices.map((slice) => [slice.id, slice.defaultSharePercent]));
 }

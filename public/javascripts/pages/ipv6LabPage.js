@@ -1,52 +1,50 @@
-import { IPV6_EDITOR_PROFILE, fetchIpv6Topology } from '../ipv6Lab/topology/ipv6EditorProfile.js';
+import { IPV6_EDITOR_PROFILE, fetchIpv6Topology, requiresCloud } from '../ipv6Lab/topology/ipv6EditorProfile.js';
 import { IPV6_TOPOLOGY_PROFILE } from '../ipv6Lab/topology/ipv6TopologyProfile.js';
-import { IPV6_PRESENTATION } from '../ipv6Lab/topology/ipv6Presentation.js';
 import { validateIpv6Topology } from '../ipv6Lab/topology/ipv6TopologyValidator.js';
-import { TopologyDocument, CHANGE_TYPES } from '../topology/topologyDocument.js';
-import { TopologyView } from '../topology/topologyView.js';
-import { PacketRenderer } from '../visualization/packetRenderer.js';
-import { ContainerOverlay } from '../ipv6Lab/visualization/containerOverlay.js';
-import { computeLinkAppearance } from '../ipv6Lab/visualization/linkAppearance.js';
-import { renderLabLegend } from '../ipv6Lab/visualization/labLegend.js';
-import { SliceLaneOverlay } from '../ipv6Lab/visualization/sliceLaneOverlay.js';
-import { LabClient } from '../ipv6Lab/engine/labClient.js';
-import { createDefaultLabSettings } from '../ipv6Lab/catalog/labSettings.js';
-import { SLICE_BY_ID } from '../ipv6Lab/catalog/sliceCatalog.js';
-import { CONTROL_PROTOCOLS } from '../ipv6Lab/catalog/protocolCatalog.js';
+import { TopologyDocument } from '../topology/topologyDocument.js';
+import { LEVEL_BY_ID, FULL_LEVEL_ID, SIDE_TABS, OBSERVATORY_TABS } from '../ipv6Lab/levels/labLevels.js';
+import { LabSession } from '../ipv6Lab/page/labSession.js';
+import { LabStage } from '../ipv6Lab/page/labStage.js';
+import { LevelNavigator } from '../ipv6Lab/page/levelNavigator.js';
+import { applyLevelVisibility } from '../ipv6Lab/page/levelVisibility.js';
+import { createLevelSettings, mergeImportedSettings } from '../ipv6Lab/page/levelSettings.js';
+import { readLevelFromUrl, writeLevelToUrl } from '../ipv6Lab/page/levelUrl.js';
+import { PacketFollower } from '../ipv6Lab/page/packetFollower.js';
+import { SliceInsightController } from '../ipv6Lab/page/sliceInsightController.js';
+import { SlicesTab } from '../ipv6Lab/page/slicesTab.js';
+import { ContainersTab } from '../ipv6Lab/page/containersTab.js';
 import { LabControls } from '../ipv6Lab/ui/labControls.js';
 import { TrafficPanel } from '../ipv6Lab/ui/trafficPanel.js';
 import { SliceDashboard } from '../ipv6Lab/ui/sliceDashboard.js';
 import { ClusterPanel } from '../ipv6Lab/ui/clusterPanel.js';
 import { AgentTimeline } from '../ipv6Lab/ui/agentTimeline.js';
+import { AgentConfigurationPanel } from '../ipv6Lab/ui/agentConfigurationPanel.js';
 import { ControlPlanePanel } from '../ipv6Lab/ui/controlPlanePanel.js';
 import { PacketDissectorPanel } from '../ipv6Lab/ui/packetDissectorPanel.js';
 import { TransportLabPanel } from '../ipv6Lab/transport/transportLabPanel.js';
-import { SliceStrip } from '../ipv6Lab/ui/sliceStrip.js';
-import { ResourceOccupancyPanel } from '../ipv6Lab/ui/resourceOccupancyPanel.js';
-import { PacketInspector } from '../ipv6Lab/ui/packetInspector.js';
-import { ImmersiveView, FloatingStage, FreezeControl } from '../ipv6Lab/ui/stageViewModes.js';
-import { RESOURCE_KINDS, buildResourceView, findBusiestLinkId } from '../ipv6Lab/inspection/resourceOccupancyView.js';
-import { describeTransmission } from '../ipv6Lab/inspection/packetDescription.js';
+import { SctpLabController } from '../ipv6Lab/sctp/sctpLabController.js';
+import { SctpControlsPanel } from '../ipv6Lab/sctp/sctpControlsPanel.js';
+import { SctpDetailsPanel } from '../ipv6Lab/sctp/sctpDetailsPanel.js';
 import { applyIpv6Calibration } from '../ipv6Lab/calibration/ipv6CalibrationProfile.js';
 import { takeRequestedIpv6CalibrationProfile } from '../ipv6Lab/calibration/ipv6CalibrationStore.js';
 import { ModeTabs } from '../ui/modeTabs.js';
 import { StatusMessage } from '../ui/statusMessage.js';
 import { TopologyEditor } from '../editor/topologyEditor.js';
 
-const DEFAULT_TOPOLOGY_ID = 'operador-multiacceso';
-const SIDE_MODES = { SIMULATION: 'simulation', TRAFFIC: 'traffic', EDITOR: 'editor' };
-const OBSERVATORY_MODES = ['slices', 'cloud', 'agents', 'control', 'packet', 'transport'];
 const INVALID_TOPOLOGY_MESSAGE = 'La red tiene errores. Revísalos en el editor de red antes de simular.';
-const LANES_BACKGROUND_LINK_COLOR = '#D5DDE6';
-const MAXIMUM_PACKET_SLOWDOWN = 3;
-const PACKET_HIT_DISTANCE_PX = 9;
+const FOLLOW_BUTTON_TEXT = 'Seguir un paquete';
+const SIDE_TAB_ELEMENT_IDS = {
+  [SIDE_TABS.SIMULATION]: 'simulation',
+  [SIDE_TABS.TRAFFIC]: 'traffic',
+  [SIDE_TABS.SLICES]: 'slice-plan',
+  [SIDE_TABS.SCTP]: 'sctp-side',
+  [SIDE_TABS.CONTAINERS]: 'containers',
+  [SIDE_TABS.AGENTS]: 'agent-settings',
+  [SIDE_TABS.EDITOR]: 'editor'
+};
+const OBSERVATORY_MODES = Object.values(OBSERVATORY_TABS);
 
 const byId = (elementId) => document.getElementById(elementId);
-
-// Slower simulations also slow the packets down, so that each one can be followed by eye
-function computePacketSlowdown(simulatedSecondsPerRealSecond) {
-  return simulatedSecondsPerRealSecond < 1 ? Math.min(MAXIMUM_PACKET_SLOWDOWN, 1 / Math.sqrt(simulatedSecondsPerRealSecond)) : 1;
-}
 
 function captureDemands(definition) {
   return Object.fromEntries(
@@ -55,213 +53,99 @@ function captureDemands(definition) {
 }
 
 async function initializeIpv6LabPage() {
-  const topologyContainer = byId('topology-view');
+  const calibrationProfile = takeRequestedIpv6CalibrationProfile();
+  // Real traffic calibrates the full network, so it always opens the last level
+  let currentLevel = calibrationProfile ? LEVEL_BY_ID[FULL_LEVEL_ID] : readLevelFromUrl();
   let initialTopologyDefinition;
   try {
-    initialTopologyDefinition = await fetchIpv6Topology(DEFAULT_TOPOLOGY_ID);
+    initialTopologyDefinition = await fetchIpv6Topology(currentLevel.topologyId);
   } catch (error) {
-    topologyContainer.textContent = 'No se ha podido cargar la red de ejemplo.';
+    byId('topology-view').textContent = 'No se ha podido cargar la red de ejemplo.';
     console.error(error);
     return;
   }
 
   const topologyDocument = new TopologyDocument(initialTopologyDefinition, IPV6_TOPOLOGY_PROFILE);
-  const topologyView = new TopologyView(topologyContainer, topologyDocument.definition, IPV6_PRESENTATION);
-  // Registered before the editor so the graph is already updated when the editor reacts to the same change
-  topologyDocument.onChange((changeType) => {
-    if (changeType !== CHANGE_TYPES.POSITION) {
-      topologyView.renderDefinition(topologyDocument.definition);
-    }
-  });
-  const getNodesById = () => new Map(topologyDocument.definition.nodes.map((node) => [node.id, node]));
-  const getLinksById = () => new Map(topologyDocument.definition.links.map((link) => [link.id, link]));
-  const getCloudNodeId = () => (topologyDocument.definition.nodes.find((node) => node.type === 'cloud') || {}).id || null;
-
-  const packetRenderer = new PacketRenderer(byId('packet-layer'), topologyView, {
-    resolveColor: (transmission) =>
-      transmission.kind === 'control' ? CONTROL_PROTOCOLS[transmission.protocolId].color : SLICE_BY_ID[transmission.sliceId].color,
-    resolveShape: (transmission) => (transmission.kind === 'control' ? 'diamond' : 'circle')
-  });
-  const containerOverlay = new ContainerOverlay(byId('container-layer'), topologyView);
-  const laneOverlay = new SliceLaneOverlay(byId('lane-layer'), topologyView);
-  laneOverlay.setLinks(topologyDocument.definition.links);
+  const session = new LabSession();
+  session.replaceSettings(createLevelSettings(currentLevel));
   const labStatus = new StatusMessage(byId('lab-status'));
-  const visiblePlanes = { user: true, control: true, lanes: false };
-
-  let settings = createDefaultLabSettings();
-  let isRunning = false;
-  let currentSideMode = SIDE_MODES.SIMULATION;
-  let lastSettingsVersion = -1;
+  let currentSideMode = SIDE_TABS.SIMULATION;
   let initialDemandsByAccess = captureDemands(topologyDocument.definition);
-  let latestSnapshot = null;
-  let focusedResource = null;
   let wasRunningBeforeFreeze = false;
-  let lastPointerPoint = null;
+  let legendPlanSignature = null;
 
-  const applyLinkAppearance = () => {
-    if (!latestSnapshot) {
-      return;
-    }
-    const appearanceByLinkId = computeLinkAppearance(latestSnapshot.links);
-    // With lanes on, the links fade into the background so that the coloured lanes stand out
-    if (visiblePlanes.lanes) {
-      for (const appearance of Object.values(appearanceByLinkId)) {
-        appearance.color = LANES_BACKGROUND_LINK_COLOR;
-      }
-    }
-    topologyView.setLinkAppearance(appearanceByLinkId);
-  };
+  const getNodesById = () => new Map(topologyDocument.definition.nodes.map((node) => [node.id, node]));
 
-  renderLabLegend(byId('lab-legend'), {
-    onVisibilityChange: (layer, isVisible) => {
-      visiblePlanes[layer] = isVisible;
-      if (layer === 'lanes') {
-        laneOverlay.setVisible(isVisible);
-        applyLinkAppearance();
+  const stage = new LabStage({
+    elements: {
+      topologyContainer: byId('topology-view'),
+      packetCanvas: byId('packet-layer'),
+      containerCanvas: byId('container-layer'),
+      laneCanvas: byId('lane-layer'),
+      freezeButton: byId('freeze-button'),
+      freezeBanner: byId('freeze-banner'),
+      packetTooltip: byId('packet-tooltip'),
+      packetCard: byId('packet-card'),
+      stage: byId('lab-stage'),
+      workspace: byId('lab-workspace'),
+      fullscreenButton: byId('fullscreen-button'),
+      observatoryToggle: byId('observatory-toggle'),
+      stageSlot: byId('stage-slot'),
+      floatingReturnButton: byId('floating-return-button'),
+      floatingCloseButton: byId('floating-close-button'),
+      legend: byId('lab-legend'),
+      stagePlayButton: byId('stage-play-button'),
+      time: byId('lab-time')
+    },
+    topologyDocument,
+    getSnapshot: () => session.latestSnapshot,
+    getSettings: () => session.settings,
+    onFreezeChange: (isFrozen) => {
+      if (isFrozen) {
+        wasRunningBeforeFreeze = session.isRunning;
+        session.setRunning(false);
+      } else if (wasRunningBeforeFreeze) {
+        session.setRunning(true);
       }
-    }
+    },
+    onShowPacketDetails: (description) => showPacketDetails(description),
+    isFloatingAllowed: () => currentSideMode !== SIDE_TABS.EDITOR
   });
 
-  const sliceStrip = new SliceStrip({
+  const sliceInsight = new SliceInsightController({
     cardsContainer: byId('slice-cards'),
     modeElement: byId('slice-mode'),
-    onHighlightChange: (sliceId) => {
-      packetRenderer.setEmphasis(sliceId ? (transmission) => transmission.kind !== 'control' && transmission.sliceId === sliceId : null);
-      laneOverlay.setEmphasizedSlice(sliceId);
-    }
+    occupancyContainer: byId('resource-occupancy'),
+    stage,
+    getDefinition: () => topologyDocument.definition,
+    canFocus: () => currentSideMode !== SIDE_TABS.EDITOR && currentLevel.features.includes('slice-insight')
   });
-  const resourceOccupancyPanel = new ResourceOccupancyPanel(byId('resource-occupancy'));
-
-  const renderSliceInsight = () => {
-    if (!latestSnapshot) {
-      return;
-    }
-    const resource = focusedResource || { kind: RESOURCE_KINDS.LINK, id: findBusiestLinkId(latestSnapshot) };
-    const focusView = buildResourceView({ resource, snapshot: latestSnapshot, nodesById: getNodesById(), linksById: getLinksById() });
-    sliceStrip.update({ snapshot: latestSnapshot, focusView });
-    resourceOccupancyPanel.render(focusView);
-    topologyView.highlightElement(focusView ? focusView.id : null);
-  };
-
-  const focusResource = (resource) => {
-    if (currentSideMode === SIDE_MODES.EDITOR || isPointerOnPacket()) {
-      return;
-    }
-    focusedResource = resource;
-    renderSliceInsight();
-  };
-  topologyView.onLinkTap((linkId) => focusResource({ kind: RESOURCE_KINDS.LINK, id: linkId }));
-  topologyView.onNodeTap((nodeId) => {
-    const node = topologyDocument.getNode(nodeId);
-    if (node && node.type === 'access') {
-      focusResource({ kind: RESOURCE_KINDS.ACCESS, id: nodeId });
-    }
-  });
-
-  const labClient = new LabClient({
-    onReady: () => {},
-    onTick: (tick) => {
-      // Ticks already in flight when the editor opens refer to the old network and are ignored
-      if (currentSideMode === SIDE_MODES.EDITOR) {
-        return;
-      }
-      if (!freezeControl.isFrozen) {
-        packetRenderer.addTransmissions(tick.transmissions.filter((transmission) => visiblePlanes[transmission.kind === 'control' ? 'control' : 'user']));
-      }
-      byId('lab-time').textContent = `${tick.currentTime.toFixed(1)} s`;
-      if (tick.snapshot) {
-        applySnapshot(tick.snapshot);
-      }
-    }
-  });
-
-  const showSettingsEverywhere = () => {
-    labControls.showSettings(settings);
-    sliceDashboard.showSettings(settings);
-  };
-
-  const applySnapshot = (snapshot) => {
-    const nodesById = getNodesById();
-    latestSnapshot = snapshot;
-    applyLinkAppearance();
-    laneOverlay.update(snapshot.links);
-    topologyView.setNodeAnnotations(
-      Object.fromEntries(Object.entries(snapshot.accesses).map(([accessId, access]) => [accessId, `uso ${Math.round(access.utilization * 100)} %`]))
-    );
-    containerOverlay.update(snapshot.cluster, getCloudNodeId());
-    if (snapshot.settingsVersion !== lastSettingsVersion) {
-      lastSettingsVersion = snapshot.settingsVersion;
-      settings = snapshot.settings;
-      showSettingsEverywhere();
-    }
-    sliceDashboard.update(snapshot, nodesById);
-    trafficPanel.showAccessSnapshots(snapshot.accesses);
-    clusterPanel.update(snapshot.cluster);
-    agentTimeline.update(snapshot.agents, settings.zeroTouchEnabled);
-    controlPlanePanel.update(snapshot.control);
-    packetDissector.update(snapshot, nodesById);
-    transportPanel.updateNetwork(snapshot.links);
-    renderSliceInsight();
-  };
-
-  const setRunning = (shouldRun) => {
-    isRunning = shouldRun;
-    if (shouldRun) {
-      labClient.start();
-    } else {
-      labClient.pause();
-    }
-    labControls.setRunning(shouldRun);
-    byId('stage-play-button').textContent = shouldRun ? 'Pausar' : 'Iniciar';
-    containerOverlay.setPlayback({ isRunning: shouldRun, simulatedSecondsPerRealSecond: labControls.getSpeed() });
-  };
-
-  const setLinkState = (linkId, isUp) => {
-    trafficPanel.markLinkState(linkId, isUp);
-    labClient.setLinkState(linkId, isUp);
-    transportPanel.setFailedLinks(trafficPanel.failedLinkIds);
-  };
-
-  // Returns false when the network cannot be simulated
-  const restartLab = () => {
-    freezeControl.setFrozen(false);
-    packetRenderer.clear();
-    containerOverlay.clear();
-    laneOverlay.clear();
-    laneOverlay.setLinks(topologyDocument.definition.links);
-    latestSnapshot = null;
-    focusedResource = null;
-    topologyView.resetLinkLoads();
-    sliceDashboard.clear();
-    trafficPanel.resetLinkFailures();
-    trafficPanel.setDefinition(topologyDocument.definition);
-    transportPanel.setFailedLinks([]);
-    transportPanel.setDefinition(topologyDocument.definition);
-    lastSettingsVersion = -1;
-    byId('lab-time').textContent = '0 s';
-    if (!validateIpv6Topology(topologyDocument.definition).isValid()) {
-      setRunning(false);
-      labStatus.show(INVALID_TOPOLOGY_MESSAGE);
-      return false;
-    }
-    if (labStatus.isShowingError()) {
-      labStatus.hide();
-    }
-    labClient.configure(topologyDocument.toDefinition(), settings);
-    return true;
-  };
-
-  const updateSettings = (changes) => {
-    settings = { ...settings, ...changes };
-    labClient.updateSettings(changes);
-    showSettingsEverywhere();
-  };
 
   const setDemand = (accessId, trafficTypeId, demandMbps) => {
     const accessNode = topologyDocument.getNode(accessId);
     topologyDocument.updateNode(accessId, { demandMbpsByType: { ...accessNode.demandMbpsByType, [trafficTypeId]: demandMbps } });
-    labClient.setDemand(accessId, trafficTypeId, demandMbps);
+    session.setDemand(accessId, trafficTypeId, demandMbps);
   };
+
+  const setLinkState = (linkId, isUp) => {
+    trafficPanel.markLinkState(linkId, isUp);
+    session.setLinkState(linkId, isUp);
+    transportPanel.setFailedLinks(trafficPanel.failedLinkIds);
+    sctpController.setFailedLinks(trafficPanel.failedLinkIds);
+  };
+
+  const togglePlay = () => {
+    if (stage.isFrozen) {
+      wasRunningBeforeFreeze = true;
+      stage.setFrozen(false);
+      return;
+    }
+    if (!session.isRunning && labStatus.isShowingError()) {
+      return;
+    }
+    session.setRunning(!session.isRunning);
+  };
+  byId('stage-play-button').addEventListener('click', togglePlay);
 
   const labControls = new LabControls({
     elements: {
@@ -274,14 +158,14 @@ async function initializeIpv6LabPage() {
       loadOutput: byId('load-output'),
       scenarioContainer: byId('scenario-buttons')
     },
-    onPlayToggle: () => togglePlay(),
-    onReset: restartLab,
+    onPlayToggle: togglePlay,
+    onReset: () => restartLab(),
     onSpeedChange: (speed) => {
-      labClient.setSpeed(speed);
-      packetRenderer.setAnimationSlowdown(computePacketSlowdown(speed));
-      containerOverlay.setPlayback({ isRunning, simulatedSecondsPerRealSecond: speed });
+      session.setSpeed(speed);
+      stage.setPlayback({ isRunning: session.isRunning, speed });
+      sctpController.setPlayback({ isRunning: session.isRunning, speed });
     },
-    onSettingsChange: updateSettings,
+    onSettingsChange: (changes) => session.updateSettings(changes),
     onScenario: (scenario) => {
       for (const accessNode of topologyDocument.definition.nodes.filter((node) => node.type === 'access')) {
         for (const [trafficTypeId, multiplier] of Object.entries(scenario.multiplierByType)) {
@@ -319,15 +203,53 @@ async function initializeIpv6LabPage() {
     tableBody: byId('slice-table-body'),
     accessMatrixContainer: byId('access-sla-matrix'),
     chartCanvas: byId('slice-latency-chart'),
-    onSharesChange: (sliceSharePercent) => updateSettings({ sliceSharePercent })
+    onSharesChange: (sliceSharePercent) => session.updateSettings({ sliceSharePercent })
+  });
+  const slicesTab = new SlicesTab({
+    elements: {
+      planContainer: byId('slice-plan-editor'),
+      validationList: byId('slice-plan-validation'),
+      applyButton: byId('slice-plan-apply'),
+      discardButton: byId('slice-plan-discard'),
+      resetButton: byId('slice-plan-reset'),
+      statusElement: byId('slice-plan-status'),
+      routerSelect: byId('router-config-select'),
+      routerOutput: byId('router-config-output'),
+      routerNote: byId('router-config-note')
+    },
+    onApply: (slicePlan, sliceSharePercent) => session.updateSettings({ slicePlan, sliceSharePercent })
+  });
+  const containersTab = new ContainersTab({
+    elements: {
+      deploymentForm: byId('deployment-form'),
+      deploymentList: byId('deployment-list'),
+      manifestText: byId('manifest-text'),
+      manifestApplyButton: byId('manifest-apply'),
+      manifestReloadButton: byId('manifest-reload'),
+      manifestErrors: byId('manifest-errors'),
+      manifestStatus: byId('manifest-status'),
+      ruleList: byId('rule-list'),
+      ruleAddButton: byId('rule-add-button'),
+      ruleEvents: byId('rule-events')
+    },
+    onDeclaredDeploymentsChange: (declaredDeployments) => session.updateSettings({ declaredDeployments }),
+    onRulesChange: (orchestrationRules) => session.updateSettings({ orchestrationRules })
   });
   const clusterPanel = new ClusterPanel({
     nodesContainer: byId('cluster-nodes'),
     cloudContainer: byId('cloud-pods'),
     catalogContainer: byId('microservice-catalog'),
-    eventsList: byId('cluster-events')
+    eventsList: byId('cluster-events'),
+    deploymentsBody: byId('deployment-table-body')
   });
   const agentTimeline = new AgentTimeline({ listElement: byId('agent-cards'), guardrailsElement: byId('agent-guardrails') });
+  const agentConfigurationPanel = new AgentConfigurationPanel({
+    rulesContainer: byId('agent-rule-toggles'),
+    parametersContainer: byId('agent-parameters'),
+    guardrailsElement: byId('agent-settings-guardrails'),
+    resetButton: byId('agent-settings-reset'),
+    onChange: (agentConfiguration) => session.updateSettings({ agentConfiguration })
+  });
   const controlPlanePanel = new ControlPlanePanel({
     summaryElement: byId('plane-summary'),
     controlTableBody: byId('control-protocol-table'),
@@ -335,11 +257,36 @@ async function initializeIpv6LabPage() {
     ladderContainer: byId('signaling-ladder'),
     logList: byId('signaling-log')
   });
+
+  const followButton = byId('follow-packet-button');
+  const packetFollower = new PacketFollower({
+    packetRenderer: stage.packetRenderer,
+    getSnapshot: () => session.latestSnapshot,
+    onHopChange: (flowId, fromNodeId, toNodeId) => packetDissector.selectFlowHop(flowId, fromNodeId, toNodeId),
+    onFinished: () => {
+      followButton.disabled = false;
+      followButton.textContent = 'Seguir otro paquete';
+    }
+  });
   const packetDissector = new PacketDissectorPanel({
     flowSelect: byId('dissector-flow-select'),
     hopList: byId('dissector-hops'),
     routeSummary: byId('dissector-summary'),
-    layersContainer: byId('dissector-layers')
+    layersContainer: byId('dissector-layers'),
+    chainContainer: byId('dissector-chain'),
+    processingContainer: byId('dissector-processing'),
+    followButton,
+    onFollowRequested: (flowId) => {
+      // A frozen view would stop the followed packet too
+      if (stage.isFrozen) {
+        stage.setFrozen(false);
+      }
+      if (packetFollower.follow(flowId)) {
+        followButton.disabled = true;
+        followButton.textContent = 'Siguiendo el paquete…';
+        byId('lab-stage').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
   });
   const transportPanel = new TransportLabPanel({
     elements: {
@@ -363,13 +310,129 @@ async function initializeIpv6LabPage() {
     onLinkStateChange: setLinkState
   });
 
+  const sctpDetails = new SctpDetailsPanel({
+    statesContainer: byId('sctp-states'),
+    pathsContainer: byId('sctp-paths'),
+    streamsContainer: byId('sctp-streams'),
+    outstandingContainer: byId('sctp-outstanding'),
+    logList: byId('sctp-log'),
+    packetDetailContainer: byId('sctp-packet-detail'),
+    eventsList: byId('sctp-events')
+  });
+  const sctpController = new SctpLabController({
+    controlsPanel: new SctpControlsPanel({
+      stateBadge: byId('sctp-state-badge'),
+      tickText: byId('sctp-tick'),
+      openButton: byId('sctp-open-button'),
+      streamSelect: byId('sctp-stream-select'),
+      sendButton: byId('sctp-send-button'),
+      autoTrafficInput: byId('sctp-auto-traffic'),
+      loseButton: byId('sctp-lose-button'),
+      cutButton: byId('sctp-cut-button')
+    }),
+    detailsPanel: sctpDetails,
+    onTransmissions: (transmissions) => stage.addTransmissions(transmissions),
+    onLinkStateChange: setLinkState
+  });
+
+  const observatoryTabs = new ModeTabs({
+    tabButtonsByMode: Object.fromEntries(OBSERVATORY_MODES.map((mode) => [mode, byId(`${mode}-tab`)])),
+    panelsByMode: Object.fromEntries(OBSERVATORY_MODES.map((mode) => [mode, byId(`${mode}-panel`)])),
+    onModeRequested: (mode) => showObservatory(mode)
+  });
+  function showObservatory(mode) {
+    observatoryTabs.show(mode);
+    transportPanel.setActive(mode === OBSERVATORY_TABS.TRANSPORT);
+  }
+
+  function showPacketDetails(description) {
+    const targetMode = description.sctpPacketId ? OBSERVATORY_TABS.SCTP : OBSERVATORY_TABS.PACKET;
+    if (description.sctpPacketId) {
+      sctpDetails.selectPacket(description.sctpPacketId);
+    } else {
+      packetDissector.selectFlowHop(description.flowId, description.hop.fromNodeId, description.hop.toNodeId);
+    }
+    showObservatory(targetMode);
+    stage.immersiveView.setObservatoryOpen(true);
+    byId(`${targetMode}-panel`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  const showSettingsEverywhere = (settings) => {
+    labControls.showSettings(settings);
+    sliceDashboard.showSettings(settings);
+    trafficPanel.setSlicePlan(settings.slicePlan);
+    controlPlanePanel.setSlicePlan(settings.slicePlan);
+    slicesTab.showSettings(settings);
+    containersTab.showSettings(settings);
+    agentConfigurationPanel.showConfiguration(settings.agentConfiguration);
+    const planSignature = JSON.stringify(settings.slicePlan);
+    if (planSignature !== legendPlanSignature) {
+      legendPlanSignature = planSignature;
+      stage.renderLegend();
+    }
+  };
+
+  session.on('settings', showSettingsEverywhere);
+  session.on('running', (isRunning) => {
+    labControls.setRunning(isRunning);
+    stage.setPlayback({ isRunning, speed: session.speed });
+    sctpController.setPlayback({ isRunning, speed: session.speed });
+  });
+  session.on('tick', (tick) => {
+    stage.addTransmissions(tick.transmissions);
+    stage.setTime(`${tick.currentTime.toFixed(1)} s`);
+  });
+  session.on('snapshot', (snapshot) => {
+    const nodesById = getNodesById();
+    stage.applySnapshot(snapshot);
+    sliceInsight.update(snapshot);
+    sliceDashboard.update(snapshot, nodesById);
+    trafficPanel.showAccessSnapshots(snapshot.accesses);
+    clusterPanel.update(snapshot.cluster);
+    containersTab.updateSnapshot(snapshot);
+    agentTimeline.update(snapshot.agents, session.settings.zeroTouchEnabled);
+    controlPlanePanel.update(snapshot.control);
+    packetDissector.update(snapshot, nodesById);
+    transportPanel.updateNetwork(snapshot.links);
+  });
+
+  // Returns false when the network cannot be simulated
+  const restartLab = () => {
+    const definition = topologyDocument.definition;
+    packetFollower.stop();
+    followButton.disabled = false;
+    followButton.textContent = FOLLOW_BUTTON_TEXT;
+    stage.reset();
+    sliceInsight.reset();
+    sliceDashboard.clear();
+    trafficPanel.resetLinkFailures();
+    trafficPanel.setDefinition(definition);
+    transportPanel.setFailedLinks([]);
+    transportPanel.setDefinition(definition);
+    sctpController.setDefinition(definition);
+    slicesTab.setDefinition(definition);
+    containersTab.setDefinition(definition);
+    if (!validateIpv6Topology(definition, { requiresCloud: requiresCloud(session.settings) }).isValid()) {
+      session.setRunning(false);
+      labStatus.show(INVALID_TOPOLOGY_MESSAGE);
+      return false;
+    }
+    if (labStatus.isShowingError()) {
+      labStatus.hide();
+    }
+    session.configure(topologyDocument.toDefinition(), session.settings);
+    return true;
+  };
+
   const enterEditor = () => {
-    currentSideMode = SIDE_MODES.EDITOR;
-    freezeControl.setFrozen(false);
-    setRunning(false);
-    topologyView.highlightElement(null);
-    packetRenderer.clear();
-    topologyView.resetLinkLoads();
+    currentSideMode = SIDE_TABS.EDITOR;
+    stage.setFrozen(false);
+    session.setRunning(false);
+    session.setIgnoringTicks(true);
+    packetFollower.stop();
+    stage.highlightElement(null);
+    stage.packetRenderer.clear();
+    stage.topologyView.resetLinkLoads();
     topologyEditor.setEnabled(true);
   };
 
@@ -380,30 +443,24 @@ async function initializeIpv6LabPage() {
     }
     currentSideMode = targetMode;
     topologyEditor.setEnabled(false);
-    topologyView.fitToContainer();
+    session.setIgnoringTicks(false);
+    stage.topologyView.fitToContainer();
     initialDemandsByAccess = captureDemands(topologyDocument.definition);
     restartLab();
     return true;
   };
 
+  const sideTabButtonsByMode = Object.fromEntries(Object.entries(SIDE_TAB_ELEMENT_IDS).map(([mode, elementId]) => [mode, byId(`${elementId}-tab`)]));
   const sideTabs = new ModeTabs({
-    tabButtonsByMode: {
-      [SIDE_MODES.SIMULATION]: byId('simulation-tab'),
-      [SIDE_MODES.TRAFFIC]: byId('traffic-tab'),
-      [SIDE_MODES.EDITOR]: byId('editor-tab')
-    },
-    panelsByMode: {
-      [SIDE_MODES.SIMULATION]: byId('simulation-panel'),
-      [SIDE_MODES.TRAFFIC]: byId('traffic-panel'),
-      [SIDE_MODES.EDITOR]: byId('editor-panel')
-    },
+    tabButtonsByMode: sideTabButtonsByMode,
+    panelsByMode: Object.fromEntries(Object.entries(SIDE_TAB_ELEMENT_IDS).map(([mode, elementId]) => [mode, byId(`${elementId}-panel`)])),
     onModeRequested: (mode) => {
       if (mode === currentSideMode) {
         return;
       }
-      if (mode === SIDE_MODES.EDITOR) {
+      if (mode === SIDE_TABS.EDITOR) {
         enterEditor();
-      } else if (currentSideMode === SIDE_MODES.EDITOR) {
+      } else if (currentSideMode === SIDE_TABS.EDITOR) {
         if (!leaveEditor(mode)) {
           return;
         }
@@ -414,117 +471,9 @@ async function initializeIpv6LabPage() {
     }
   });
 
-  const observatoryTabs = new ModeTabs({
-    tabButtonsByMode: Object.fromEntries(OBSERVATORY_MODES.map((mode) => [mode, byId(`${mode}-tab`)])),
-    panelsByMode: Object.fromEntries(OBSERVATORY_MODES.map((mode) => [mode, byId(`${mode}-panel`)])),
-    onModeRequested: (mode) => {
-      observatoryTabs.show(mode);
-      transportPanel.setActive(mode === 'transport');
-    }
-  });
-
-  const freezeControl = new FreezeControl({
-    button: byId('freeze-button'),
-    banner: byId('freeze-banner'),
-    onFreezeChange: (isFrozen) => {
-      packetRenderer.setFrozen(isFrozen);
-      if (isFrozen) {
-        wasRunningBeforeFreeze = isRunning;
-        setRunning(false);
-      } else {
-        packetInspector.hideTooltip();
-        packetInspector.hideCard();
-        packetRenderer.setSelectedTransmission(null);
-        if (wasRunningBeforeFreeze) {
-          setRunning(true);
-        }
-      }
-    }
-  });
-
-  function togglePlay() {
-    if (freezeControl.isFrozen) {
-      wasRunningBeforeFreeze = true;
-      freezeControl.setFrozen(false);
-      return;
-    }
-    if (!isRunning && labStatus.isShowingError()) {
-      return;
-    }
-    setRunning(!isRunning);
-  }
-  byId('stage-play-button').addEventListener('click', togglePlay);
-
-  const packetInspector = new PacketInspector({
-    tooltipElement: byId('packet-tooltip'),
-    cardElement: byId('packet-card'),
-    onShowHeaders: (description) => {
-      packetDissector.selectFlowHop(description.flowId, description.hop.fromNodeId, description.hop.toNodeId);
-      observatoryTabs.show('packet');
-      transportPanel.setActive(false);
-      immersiveView.setObservatoryOpen(true);
-      byId('packet-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    },
-    onClose: () => packetRenderer.setSelectedTransmission(null)
-  });
-
-  const stageElement = byId('lab-stage');
-  const toStagePoint = (event) => {
-    const bounds = stageElement.getBoundingClientRect();
-    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-  };
-  function isPointerOnPacket() {
-    return Boolean(lastPointerPoint && packetRenderer.findPacketAt(lastPointerPoint, PACKET_HIT_DISTANCE_PX));
-  }
-  const describeHit = (hit) => describeTransmission({ transmission: hit.transmission, hopIndex: hit.hopIndex, snapshot: latestSnapshot, nodesById: getNodesById() });
-  stageElement.addEventListener('pointerdown', (event) => {
-    lastPointerPoint = toStagePoint(event);
-  });
-  stageElement.addEventListener('pointermove', (event) => {
-    if (!freezeControl.isFrozen || event.pointerType === 'touch') {
-      return;
-    }
-    const point = toStagePoint(event);
-    const hit = packetRenderer.findPacketAt(point, PACKET_HIT_DISTANCE_PX);
-    stageElement.classList.toggle('is-over-packet', Boolean(hit));
-    if (hit) {
-      packetInspector.showTooltip(describeHit(hit), point);
-    } else {
-      packetInspector.hideTooltip();
-    }
-  });
-  stageElement.addEventListener('pointerleave', () => packetInspector.hideTooltip());
-  // Clicking a moving packet freezes the view first, so the card describes what is on screen
-  stageElement.addEventListener('click', (event) => {
-    if (event.target.closest('.stage-toolbar, .packet-card')) {
-      return;
-    }
-    const hit = packetRenderer.findPacketAt(toStagePoint(event), PACKET_HIT_DISTANCE_PX);
-    if (!hit) {
-      return;
-    }
-    freezeControl.setFrozen(true);
-    packetInspector.hideTooltip();
-    packetRenderer.setSelectedTransmission(hit.transmission);
-    packetInspector.showCard(describeHit(hit));
-  });
-
-  const immersiveView = new ImmersiveView({
-    workspaceElement: byId('lab-workspace'),
-    toggleButton: byId('fullscreen-button'),
-    observatoryToggleButton: byId('observatory-toggle')
-  });
-  new FloatingStage({
-    slotElement: byId('stage-slot'),
-    stageElement,
-    returnButton: byId('floating-return-button'),
-    closeButton: byId('floating-close-button'),
-    isAllowed: () => !immersiveView.isImmersive && currentSideMode !== SIDE_MODES.EDITOR
-  });
-
   const topologyEditor = new TopologyEditor({
     topologyDocument,
-    topologyView,
+    topologyView: stage.topologyView,
     editorProfile: IPV6_EDITOR_PROFILE,
     elements: {
       toolContainer: byId('tool-grid'),
@@ -538,26 +487,74 @@ async function initializeIpv6LabPage() {
       propertiesContainer: byId('properties-panel'),
       validationList: byId('validation-list')
     },
-    getSimulationSettings: () => settings,
-    onSimulationSettingsImported: (simulation) => {
-      settings = { ...createDefaultLabSettings(), ...simulation };
-      showSettingsEverywhere();
-    },
+    getSimulationSettings: () => session.settings,
+    onSimulationSettingsImported: (simulation) => session.replaceSettings(mergeImportedSettings(currentLevel, simulation)),
     onApply: () => {
-      if (leaveEditor(SIDE_MODES.SIMULATION)) {
-        sideTabs.show(SIDE_MODES.SIMULATION);
+      if (leaveEditor(SIDE_TABS.SIMULATION)) {
+        sideTabs.show(SIDE_TABS.SIMULATION);
       }
     }
   });
-  topologyEditor.initializePresets(DEFAULT_TOPOLOGY_ID);
 
-  sideTabs.show(SIDE_MODES.SIMULATION);
-  observatoryTabs.show('slices');
-  showSettingsEverywhere();
-  labClient.setSpeed(labControls.getSpeed());
-  packetRenderer.setAnimationSlowdown(computePacketSlowdown(labControls.getSpeed()));
+  // Tabs, controls, legend and lesson of a level; the network and settings are loaded separately
+  const applyLevelLayout = (level) => {
+    levelNavigator.show(level);
+    applyLevelVisibility(level, {
+      sideTabButtonsByMode,
+      observatoryTabButtonsByMode: observatoryTabs.tabButtonsByMode,
+      root: document.querySelector('.lab-page')
+    });
+    labControls.setAvailableOptions(level.options);
+    stage.configureForLevel(level);
+    legendPlanSignature = JSON.stringify(session.settings.slicePlan);
+    currentSideMode = level.sideTabs[0];
+    sideTabs.show(currentSideMode);
+    showObservatory(level.observatoryTabs[0]);
+    sctpController.setActive(level.sideTabs.includes(SIDE_TABS.SCTP));
+    topologyEditor.initializePresets(level.topologyId);
+  };
 
-  const calibrationProfile = takeRequestedIpv6CalibrationProfile();
+  const loadLevel = async (level) => {
+    if (level.id === currentLevel.id) {
+      return;
+    }
+    let definition;
+    try {
+      definition = await fetchIpv6Topology(level.topologyId);
+    } catch (error) {
+      labStatus.show('No se ha podido cargar la red de este nivel.');
+      console.error(error);
+      return;
+    }
+    session.setRunning(false);
+    if (currentSideMode === SIDE_TABS.EDITOR) {
+      topologyEditor.setEnabled(false);
+      session.setIgnoringTicks(false);
+    }
+    currentLevel = level;
+    writeLevelToUrl(level);
+    session.replaceSettings(createLevelSettings(level));
+    topologyDocument.load(definition);
+    stage.topologyView.fitToContainer();
+    initialDemandsByAccess = captureDemands(topologyDocument.definition);
+    labStatus.hide();
+    applyLevelLayout(level);
+    restartLab();
+  };
+
+  const levelNavigator = new LevelNavigator({
+    stepperElement: byId('level-stepper'),
+    lessonElement: byId('level-lesson'),
+    onLevelRequested: (levelId) => loadLevel(LEVEL_BY_ID[levelId])
+  });
+
+  session.setSpeed(labControls.getSpeed());
+  stage.setPlayback({ isRunning: false, speed: labControls.getSpeed() });
+  sctpController.setPlayback({ isRunning: false, speed: labControls.getSpeed() });
+  writeLevelToUrl(currentLevel);
+  applyLevelLayout(currentLevel);
+  showSettingsEverywhere(session.settings);
+
   if (calibrationProfile) {
     applyIpv6Calibration(topologyDocument, calibrationProfile);
     initialDemandsByAccess = captureDemands(topologyDocument.definition);

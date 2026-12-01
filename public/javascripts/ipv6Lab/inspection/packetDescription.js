@@ -1,7 +1,9 @@
-import { SLICE_BY_ID, toTrafficClass } from '../catalog/sliceCatalog.js';
+import { toTrafficClass } from '../catalog/sliceCatalog.js';
+import { getSlicePlanView } from '../catalog/slicePlan.js';
 import { TRAFFIC_TYPE_BY_ID } from '../catalog/trafficTypes.js';
 import { CONTROL_PROTOCOLS, CONTROL_ROLES } from '../catalog/protocolCatalog.js';
 import { formatMs } from '../ui/labFormat.js';
+import { getChunkType, summarizeChunk } from '../sctp/sctpChunkFields.js';
 
 function describeNode(nodesById, nodeId) {
   const node = nodesById.get(nodeId);
@@ -15,7 +17,7 @@ function describeHop(transmission, hopIndex, nodesById) {
 }
 
 function describeUserPacket(transmission, hop, snapshot, nodesById) {
-  const slice = SLICE_BY_ID[transmission.sliceId];
+  const slice = getSlicePlanView(snapshot ? snapshot.settings.slicePlan : null).getSlice(transmission.sliceId);
   const trafficType = TRAFFIC_TYPE_BY_ID[transmission.trafficTypeId];
   const flow = snapshot ? snapshot.flows.find((candidate) => candidate.id === transmission.flowId) : null;
   const origin = describeNode(nodesById, transmission.nodePath[0]);
@@ -52,12 +54,31 @@ function describeControlPacket(transmission, hop) {
   return { title: `Mensaje ${protocol.label}`, color: protocol.color, rows, flowId: null, plane: 'control' };
 }
 
+function describeSctpPacket(transmission, hop) {
+  const packet = transmission.sctpPacket;
+  const firstChunkType = getChunkType(packet.chunks[0]);
+  const rows = [
+    ['Plano', 'Control: señalización NGAP sobre SCTP'],
+    ['Sentido', packet.from === 'gnb' ? 'gNB → AMF' : 'AMF → gNB'],
+    ['Camino', `${packet.pathLabel} · ${packet.sourceAddress} → ${packet.destinationAddress}`],
+    ['Chunks', packet.chunks.map(summarizeChunk).join(' + ')],
+    ['Tamaño', `${packet.bytes} B con IPv6 y cabecera común SCTP`],
+    ['Tramo actual', hop.label],
+    ['Destino del paquete', packet.lossCause ? `Se pierde (${packet.lossCause})` : 'Llega al otro extremo']
+  ];
+  return { title: `Paquete SCTP · ${packet.chunks.map((chunk) => getChunkType(chunk).label).join(' + ')}`, color: firstChunkType.color, rows, flowId: null, plane: 'control', sctpPacketId: packet.id };
+}
+
 // Plain-language description of an animated packet, for the tooltip and the pinned card
 export function describeTransmission({ transmission, hopIndex, snapshot, nodesById }) {
   const hop = describeHop(transmission, hopIndex, nodesById);
-  const description =
-    transmission.kind === 'control'
-      ? describeControlPacket(transmission, hop)
-      : describeUserPacket(transmission, hop, snapshot, nodesById);
+  let description;
+  if (transmission.kind === 'control') {
+    description = describeControlPacket(transmission, hop);
+  } else if (transmission.kind === 'sctp') {
+    description = describeSctpPacket(transmission, hop);
+  } else {
+    description = describeUserPacket(transmission, hop, snapshot, nodesById);
+  }
   return { ...description, hop };
 }
