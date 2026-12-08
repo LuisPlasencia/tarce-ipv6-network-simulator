@@ -1,3 +1,5 @@
+import { tr } from '../i18n/language.js';
+
 // How the dead Internet simulator draws its nodes on the topology view
 export const DEAD_INTERNET_PRESENTATION = {
   nodeStyles: [
@@ -11,7 +13,7 @@ export const DEAD_INTERNET_PRESENTATION = {
 
   buildNodeLabel(node, agentCount) {
     const addressLine = node.subnet || node.ip || '';
-    const agentLine = node.type === 'access' ? `\n${agentCount || 0} agentes` : '';
+    const agentLine = node.type === 'access' ? tr(`\n${agentCount || 0} agentes`, `\n${agentCount || 0} agents`) : '';
     return `${node.label}\n${addressLine}${agentLine}`;
   },
 

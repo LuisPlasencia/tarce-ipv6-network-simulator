@@ -1,8 +1,10 @@
+import { tr } from '../../i18n/language.js';
+
 // Small YAML reader for Kubernetes manifests: block mappings and sequences, plain or quoted scalars, comments and
 // several documents separated by "---". Anchors, flow collections and multi-line strings are not supported.
 export class YamlSyntaxError extends Error {
   constructor(message, lineNumber) {
-    super(`Línea ${lineNumber}: ${message}`);
+    super(tr(`Línea ${lineNumber}: ${message}`, `Line ${lineNumber}: ${message}`));
     this.lineNumber = lineNumber;
   }
 }
@@ -43,12 +45,12 @@ function parseScalar(rawText, lineNumber) {
   if (text.startsWith('"') || text.startsWith("'")) {
     const quote = text[0];
     if (text.length < 2 || !text.endsWith(quote)) {
-      throw new YamlSyntaxError('falta cerrar las comillas.', lineNumber);
+      throw new YamlSyntaxError(tr('falta cerrar las comillas.', 'a closing quote is missing.'), lineNumber);
     }
     return text.slice(1, -1);
   }
   if (text.startsWith('[') || text.startsWith('{') || text.startsWith('&') || text.startsWith('*') || text === '|' || text === '>') {
-    throw new YamlSyntaxError(`este editor no admite «${text[0]}» (usa listas con guiones y claves en líneas separadas).`, lineNumber);
+    throw new YamlSyntaxError(tr(`este editor no admite «${text[0]}» (usa listas con guiones y claves en líneas separadas).`, `this editor does not accept “${text[0]}” (use hyphen lists and keys on separate lines).`), lineNumber);
   }
   if (text === '' || text === '~' || text === 'null') {
     return null;
@@ -83,7 +85,7 @@ function tokenize(documentLines) {
   return documentLines
     .map(({ text, lineNumber }) => {
       if (text.includes('\t')) {
-        throw new YamlSyntaxError('usa espacios para sangrar, no tabuladores.', lineNumber);
+        throw new YamlSyntaxError(tr('usa espacios para sangrar, no tabuladores.', 'indent with spaces, not tabs.'), lineNumber);
       }
       const withoutComment = stripComment(text).replace(/\s+$/, '');
       const content = withoutComment.trimStart();
@@ -138,15 +140,15 @@ class BlockParser {
     while (this.peek() && this.peek().indent === indent) {
       const line = this.peek();
       if (line.content.startsWith('- ')) {
-        throw new YamlSyntaxError('aparece un elemento de lista donde se esperaba una clave.', line.lineNumber);
+        throw new YamlSyntaxError(tr('aparece un elemento de lista donde se esperaba una clave.', 'a list item appears where a key was expected.'), line.lineNumber);
       }
       const separatorIndex = findKeySeparator(line.content);
       if (separatorIndex === -1) {
-        throw new YamlSyntaxError(`falta «:» después de la clave en «${line.content}».`, line.lineNumber);
+        throw new YamlSyntaxError(tr(`falta «:» después de la clave en «${line.content}».`, `“:” is missing after the key in “${line.content}”.`), line.lineNumber);
       }
       const key = String(parseScalar(line.content.slice(0, separatorIndex), line.lineNumber));
       if (Object.prototype.hasOwnProperty.call(mapping, key)) {
-        throw new YamlSyntaxError(`la clave «${key}» está repetida.`, line.lineNumber);
+        throw new YamlSyntaxError(tr(`la clave «${key}» está repetida.`, `the key “${key}” is repeated.`), line.lineNumber);
       }
       const valueText = line.content.slice(separatorIndex + 1);
       rememberLine(mapping, key, line.lineNumber);
@@ -161,7 +163,7 @@ class BlockParser {
     }
     const line = this.peek();
     if (line && line.indent > indent) {
-      throw new YamlSyntaxError('la sangría no cuadra con la de las líneas anteriores.', line.lineNumber);
+      throw new YamlSyntaxError(tr('la sangría no cuadra con la de las líneas anteriores.', 'the indentation does not match the previous lines.'), line.lineNumber);
     }
     return mapping;
   }
@@ -176,11 +178,11 @@ export function parseYamlDocuments(text) {
     if (lines.length > 0) {
       const parser = new BlockParser(lines);
       if (lines[0].indent !== 0) {
-        throw new YamlSyntaxError('el documento no debe empezar sangrado.', lines[0].lineNumber);
+        throw new YamlSyntaxError(tr('el documento no debe empezar sangrado.', 'the document must not start indented.'), lines[0].lineNumber);
       }
       const value = parser.parseBlock(0);
       if (parser.peek()) {
-        throw new YamlSyntaxError('la sangría no cuadra con la de las líneas anteriores.', parser.peek().lineNumber);
+        throw new YamlSyntaxError(tr('la sangría no cuadra con la de las líneas anteriores.', 'the indentation does not match the previous lines.'), parser.peek().lineNumber);
       }
       documents.push({ value, startLine: lines[0].lineNumber });
     }

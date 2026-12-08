@@ -1,4 +1,6 @@
-const VALID_MESSAGE = 'La red es válida.';
+import { tr } from '../i18n/language.js';
+
+const VALID_MESSAGE = tr('La red es válida.', 'The network is valid.');
 
 export class ValidationPanel {
   constructor(listElement, { onIssueSelected }) {
@@ -14,7 +16,7 @@ export class ValidationPanel {
   render(validationReport) {
     this.listElement.replaceChildren();
     if (this.importErrorMessage) {
-      this.appendIssue({ message: `Importación: ${this.importErrorMessage}`, elementId: null }, 'error');
+      this.appendIssue({ message: tr(`Importación: ${this.importErrorMessage}`, `Import: ${this.importErrorMessage}`), elementId: null }, 'error');
       this.importErrorMessage = null;
     }
     for (const issue of validationReport.errors) {

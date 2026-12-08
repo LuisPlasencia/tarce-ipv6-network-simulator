@@ -6,6 +6,7 @@ import {
   CRAWL_PURPOSE_LABELS,
   labelFor
 } from './radarLabels.js';
+import { tr } from '../i18n/language.js';
 
 const HUMAN_COLOR = '#2F5BEA';
 const BOT_COLOR = '#5F6B78';
@@ -44,7 +45,7 @@ export class OverviewDashboard {
       }
       const errorElement = sectionElement.querySelector('.section-error');
       errorElement.hidden = section.status === 'ok';
-      errorElement.textContent = section.status === 'ok' ? '' : `Sin datos: ${section.message}`;
+      errorElement.textContent = section.status === 'ok' ? '' : tr(`Sin datos: ${section.message}`, `No data: ${section.message}`);
       sectionElement.querySelector('.chart-canvas-wrapper').hidden = section.status !== 'ok';
       if (section.status === 'ok') {
         this.charts[sectionName].update(this.buildChartData(sectionName, section.shares));
@@ -59,11 +60,11 @@ export class OverviewDashboard {
       return;
     }
     if (sectionName === 'humanVsBot') {
-      headlineElement.textContent = `${formatPercent(shares.bot)} de las peticiones HTTP son automatizadas`;
+      headlineElement.textContent = tr(`${formatPercent(shares.bot)} de las peticiones HTTP son automatizadas`, `${formatPercent(shares.bot)} of HTTP requests are automated`);
     } else if (sectionName === 'devicesByClass') {
-      headlineElement.textContent = `${formatPercent(shares.human.mobile || 0)} del tráfico humano llega desde móviles`;
+      headlineElement.textContent = tr(`${formatPercent(shares.human.mobile || 0)} del tráfico humano llega desde móviles`, `${formatPercent(shares.human.mobile || 0)} of human traffic comes from mobile devices`);
     } else if (sectionName === 'multimediaHumanVsBot') {
-      headlineElement.textContent = `${formatPercent(shares.video.bot)} de las peticiones de vídeo las hacen bots`;
+      headlineElement.textContent = tr(`${formatPercent(shares.video.bot)} de las peticiones de vídeo las hacen bots`, `${formatPercent(shares.video.bot)} of video requests are made by bots`);
     }
   }
 
@@ -71,15 +72,15 @@ export class OverviewDashboard {
     switch (sectionName) {
       case 'humanVsBot':
         return {
-          labels: ['Peticiones HTTP'],
+          labels: [tr('Peticiones HTTP', 'HTTP requests')],
           datasets: [
-            { label: 'Humanos', data: [shares.human], backgroundColor: HUMAN_COLOR },
+            { label: tr('Humanos', 'Humans'), data: [shares.human], backgroundColor: HUMAN_COLOR },
             { label: 'Bots', data: [shares.bot], backgroundColor: BOT_COLOR }
           ]
         };
       case 'devicesByClass':
         return {
-          labels: ['Humanos', 'Bots'],
+          labels: [tr('Humanos', 'Humans'), 'Bots'],
           datasets: DEVICE_ORDER.map((deviceKey) => ({
             label: DEVICE_LABELS[deviceKey],
             data: [shares.human[deviceKey] || 0, shares.bot[deviceKey] || 0],
@@ -91,8 +92,8 @@ export class OverviewDashboard {
         return {
           labels: contentKeys.map((key) => labelFor(CONTENT_TYPE_LABELS, key)),
           datasets: [
-            { label: 'Todo el tráfico', data: contentKeys.map((key) => shares.all[key] || 0), backgroundColor: ALL_TRAFFIC_COLOR },
-            { label: 'Humanos', data: contentKeys.map((key) => shares.human[key] || 0), backgroundColor: HUMAN_COLOR },
+            { label: tr('Todo el tráfico', 'All traffic'), data: contentKeys.map((key) => shares.all[key] || 0), backgroundColor: ALL_TRAFFIC_COLOR },
+            { label: tr('Humanos', 'Humans'), data: contentKeys.map((key) => shares.human[key] || 0), backgroundColor: HUMAN_COLOR },
             { label: 'Bots', data: contentKeys.map((key) => shares.bot[key] || 0), backgroundColor: BOT_COLOR }
           ]
         };
@@ -102,7 +103,7 @@ export class OverviewDashboard {
         return {
           labels: mediaKeys.map((key) => MULTIMEDIA_LABELS[key]),
           datasets: [
-            { label: 'Humanos', data: mediaKeys.map((key) => shares[key].human), backgroundColor: HUMAN_COLOR },
+            { label: tr('Humanos', 'Humans'), data: mediaKeys.map((key) => shares[key].human), backgroundColor: HUMAN_COLOR },
             { label: 'Bots', data: mediaKeys.map((key) => shares[key].bot), backgroundColor: BOT_COLOR }
           ]
         };
@@ -111,7 +112,7 @@ export class OverviewDashboard {
         const purposeKeys = sortedKeysByShare(shares);
         return {
           labels: purposeKeys.map((key) => labelFor(CRAWL_PURPOSE_LABELS, key)),
-          datasets: [{ label: 'Peticiones de rastreadores de IA', data: purposeKeys.map((key) => shares[key]), backgroundColor: AI_COLOR }]
+          datasets: [{ label: tr('Peticiones de rastreadores de IA', 'AI crawler requests'), data: purposeKeys.map((key) => shares[key]), backgroundColor: AI_COLOR }]
         };
       }
       default:

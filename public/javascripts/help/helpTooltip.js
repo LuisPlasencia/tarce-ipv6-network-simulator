@@ -1,4 +1,5 @@
 import { buildConceptGuideLink } from './conceptGuide.js';
+import { tr } from '../i18n/language.js';
 
 const SHOW_DELAY_MS = 120;
 const HIDE_DELAY_MS = 250;
@@ -60,7 +61,7 @@ export class HelpTooltip {
       link.href = buildConceptGuideLink(content.chapter);
       link.target = '_blank';
       link.rel = 'noopener';
-      link.textContent = `Más en la guía de conceptos (capítulo ${content.chapter})`;
+      link.textContent = tr(`Más en la guía de conceptos (capítulo ${content.chapter})`, `More in the concepts guide (chapter ${content.chapter})`);
       children.push(link);
     }
     this.element.replaceChildren(...children);

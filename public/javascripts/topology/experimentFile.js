@@ -1,13 +1,15 @@
+import { tr } from '../i18n/language.js';
+
 const EXPERIMENT_FORMAT_VERSION = 1;
 
 function toFileName(topologyName) {
-  const slug = (topologyName || 'topologia')
+  const slug = (topologyName || tr('topologia', 'topology'))
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-  return `${slug || 'topologia'}.json`;
+  return `${slug || tr('topologia', 'topology')}.json`;
 }
 
 // An experiment file bundles the topology with the seed and population so that a run can be reproduced
@@ -32,7 +34,7 @@ export function parseExperiment(fileText, normalizeTopologyDefinition) {
   try {
     parsedContent = JSON.parse(fileText);
   } catch (error) {
-    throw new Error('El archivo no es un JSON válido.');
+    throw new Error(tr('El archivo no es un JSON válido.', 'The file is not valid JSON.'));
   }
   const isExperiment = parsedContent && typeof parsedContent === 'object' && 'topology' in parsedContent;
   const rawTopology = isExperiment ? parsedContent.topology : parsedContent;

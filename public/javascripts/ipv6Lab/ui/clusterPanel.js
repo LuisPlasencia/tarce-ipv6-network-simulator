@@ -1,4 +1,5 @@
 import { MICROSERVICES, POD_STATE_LABELS, DEPLOYMENT_ORIGIN_LABELS } from '../catalog/microserviceCatalog.js';
+import { tr } from '../../i18n/language.js';
 
 function createUsageBar(label, used, capacity, unit) {
   const wrapper = document.createElement('div');
@@ -38,7 +39,7 @@ export class ClusterPanel {
       const text = document.createElement('span');
       text.innerHTML = '<strong></strong> <small></small>';
       text.querySelector('strong').textContent = image.label;
-      text.querySelector('small').textContent = `${image.purpose} (${image.cpuMillicores / 1000} CPU · ${image.memoryMiB} MiB · imagen ${image.imageSizeMB} MB)`;
+      text.querySelector('small').textContent = tr(`${image.purpose} (${image.cpuMillicores / 1000} CPU · ${image.memoryMiB} MiB · imagen ${image.imageSizeMB} MB)`, `${image.purpose} (${image.cpuMillicores / 1000} CPU · ${image.memoryMiB} MiB · image ${image.imageSizeMB} MB)`);
       item.appendChild(text);
       catalogContainer.appendChild(item);
     }
@@ -58,12 +59,12 @@ export class ClusterPanel {
           pods.appendChild(createPodChip(image.color, image.shortLabel, `${image.label}: ${POD_STATE_LABELS[pod.state]}${pod.reason ? ` · ${pod.reason}` : ''}`, pod.state));
         }
         if (node.pods.length === 0) {
-          pods.textContent = 'Sin contenedores';
+          pods.textContent = tr('Sin contenedores', 'No containers');
         }
         card.append(
           title,
           createUsageBar('CPU', node.cpuUsed, node.cpuCapacity, 'm'),
-          createUsageBar('Memoria', node.memoryUsed, node.memoryCapacity, 'MiB'),
+          createUsageBar(tr('Memoria', 'Memory'), node.memoryUsed, node.memoryCapacity, 'MiB'),
           pods
         );
         return card;
@@ -94,7 +95,7 @@ export class ClusterPanel {
           deployment.name,
           DEPLOYMENT_ORIGIN_LABELS[deployment.origin],
           `${image.label} · ${deployment.nodeId}`,
-          `${deployment.readyReplicas}/${deployment.replicas}${deployment.pendingReplicas > 0 ? ` (${deployment.pendingReplicas} pendiente)` : ''}`
+          tr(`${deployment.readyReplicas}/${deployment.replicas}${deployment.pendingReplicas > 0 ? ` (${deployment.pendingReplicas} pendiente)` : ''}`, `${deployment.readyReplicas}/${deployment.replicas}${deployment.pendingReplicas > 0 ? ` (${deployment.pendingReplicas} pending)` : ''}`)
         ];
         for (const text of cells) {
           const cell = document.createElement('td');

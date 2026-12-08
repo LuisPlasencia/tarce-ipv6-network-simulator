@@ -1,8 +1,9 @@
 import { ASSOCIATION_STATE_ORDER, ASSOCIATION_STATE_LABELS, SCTP_STREAMS, PATH_MAXIMUM_RETRANSMISSIONS } from './sctpCatalog.js';
 import { describePacketHeaders } from './sctpChunkFields.js';
 import { renderHeaderLayers } from '../ui/headerLayerView.js';
+import { tr } from '../../i18n/language.js';
 
-const PATH_STATUS_LABELS = { active: 'activo (lleva los datos)', standby: 'de reserva (HEARTBEAT)', inactive: 'inactivo' };
+const PATH_STATUS_LABELS = { active: tr('activo (lleva los datos)', 'active (carries the data)'), standby: tr('de reserva (HEARTBEAT)', 'standby (HEARTBEAT)'), inactive: tr('inactivo', 'inactive') };
 const VISIBLE_LOG_ENTRIES = 25;
 
 function createElement(tagName, className, text) {
@@ -58,7 +59,7 @@ export class SctpDetailsPanel {
     const note = createElement(
       'p',
       'panel-hint',
-      `AMF: ${snapshot.isServerAssociated ? 'asociación creada' : 'sin estado guardado'} · etiquetas gNB ${snapshot.tags.gnb ? `0x${snapshot.tags.gnb.toString(16)}` : '—'}, AMF ${snapshot.tags.amf ? `0x${snapshot.tags.amf.toString(16)}` : '—'}`
+      tr(`AMF: ${snapshot.isServerAssociated ? 'asociación creada' : 'sin estado guardado'} · etiquetas gNB ${snapshot.tags.gnb ? `0x${snapshot.tags.gnb.toString(16)}` : '—'}, AMF ${snapshot.tags.amf ? `0x${snapshot.tags.amf.toString(16)}` : '—'}`, `AMF: ${snapshot.isServerAssociated ? 'association created' : 'no stored state'} · tags gNB ${snapshot.tags.gnb ? `0x${snapshot.tags.gnb.toString(16)}` : '—'}, AMF ${snapshot.tags.amf ? `0x${snapshot.tags.amf.toString(16)}` : '—'}`)
     );
     this.statesContainer.replaceChildren(list, note);
   }
@@ -68,10 +69,10 @@ export class SctpDetailsPanel {
       ...snapshot.paths.map((path) => {
         const card = createElement('div', `path-card${path.isActive ? ' is-active' : ''}${path.status === 'inactive' ? ' is-down' : ''}`);
         card.append(
-          createElement('strong', '', `Camino ${path.label}${path.isPrimary ? ' (primario)' : ''}`),
+          createElement('strong', '', tr(`Camino ${path.label}${path.isPrimary ? ' (primario)' : ''}`, `Path ${path.label}${path.isPrimary ? ' (primary)' : ''}`)),
           createElement('span', '', `${path.localAddress} ↔ ${path.remoteAddress}`),
-          createElement('span', '', `Estado: ${PATH_STATUS_LABELS[path.status]}${path.isNetworkUp ? '' : ' · enlace cortado'}`),
-          createElement('span', '', `Errores: ${path.errorCount} (límite ${PATH_MAXIMUM_RETRANSMISSIONS})${path.lastHeartbeatTick !== null ? ` · último HEARTBEAT en el tick ${path.lastHeartbeatTick}` : ''}`)
+          createElement('span', '', tr(`Estado: ${PATH_STATUS_LABELS[path.status]}${path.isNetworkUp ? '' : ' · enlace cortado'}`, `State: ${PATH_STATUS_LABELS[path.status]}${path.isNetworkUp ? '' : ' · link cut'}`)),
+          createElement('span', '', tr(`Errores: ${path.errorCount} (límite ${PATH_MAXIMUM_RETRANSMISSIONS})${path.lastHeartbeatTick !== null ? ` · último HEARTBEAT en el tick ${path.lastHeartbeatTick}` : ''}`, `Errors: ${path.errorCount} (limit ${PATH_MAXIMUM_RETRANSMISSIONS})${path.lastHeartbeatTick !== null ? ` · last HEARTBEAT at tick ${path.lastHeartbeatTick}` : ''}`))
         );
         return card;
       })
@@ -85,12 +86,12 @@ export class SctpDetailsPanel {
         const card = createElement('div', 'sctp-stream');
         card.style.setProperty('--stream-color', stream.color);
         card.appendChild(createElement('strong', '', stream.label));
-        card.appendChild(createElement('span', 'panel-hint', `Siguiente SSN esperado: ${streamState.nextSsn}`));
+        card.appendChild(createElement('span', 'panel-hint', tr(`Siguiente SSN esperado: ${streamState.nextSsn}`, `Next expected SSN: ${streamState.nextSsn}`)));
         const delivered = createElement('ul', 'sctp-message-list');
         delivered.append(
           ...[...streamState.delivered].reverse().map((entry) => createElement('li', 'is-delivered', `SSN ${entry.ssn} · ${entry.message}`))
         );
-        const held = streamState.held.map((entry) => createElement('li', 'is-held', `SSN ${entry.ssn} · ${entry.message} (retenido: falta el SSN ${streamState.nextSsn})`));
+        const held = streamState.held.map((entry) => createElement('li', 'is-held', tr(`SSN ${entry.ssn} · ${entry.message} (retenido: falta el SSN ${streamState.nextSsn})`, `SSN ${entry.ssn} · ${entry.message} (held: SSN ${streamState.nextSsn} is missing)`)));
         delivered.prepend(...held);
         card.appendChild(delivered);
         return card;
@@ -102,11 +103,11 @@ export class SctpDetailsPanel {
     const outstanding = snapshot.gnbSender.outstanding;
     const text =
       outstanding.length === 0
-        ? 'El gNB no tiene datos sin confirmar.'
+        ? tr('El gNB no tiene datos sin confirmar.', 'The gNB has no unacknowledged data.')
         : outstanding
-            .map((entry) => `TSN ${entry.tsn} (S${entry.streamId}, ${entry.message})${entry.retransmissions ? ` · ${entry.retransmissions} retransmisión(es)` : ''}${entry.missIndications ? ` · ${entry.missIndications} SACK sin él` : ''}`)
+            .map((entry) => tr(`TSN ${entry.tsn} (S${entry.streamId}, ${entry.message})${entry.retransmissions ? ` · ${entry.retransmissions} retransmisión(es)` : ''}${entry.missIndications ? ` · ${entry.missIndications} SACK sin él` : ''}`, `TSN ${entry.tsn} (S${entry.streamId}, ${entry.message})${entry.retransmissions ? ` · ${entry.retransmissions} retransmission(s)` : ''}${entry.missIndications ? ` · ${entry.missIndications} SACK without it` : ''}`))
             .join(' · ');
-    this.outstandingContainer.textContent = `${text} · Mensajes en cola: ${snapshot.gnbSender.queuedMessages}.`;
+    this.outstandingContainer.textContent = tr(`${text} · Mensajes en cola: ${snapshot.gnbSender.queuedMessages}.`, `${text} · Queued messages: ${snapshot.gnbSender.queuedMessages}.`);
   }
 
   renderLog(snapshot) {
@@ -117,7 +118,7 @@ export class SctpDetailsPanel {
         const button = createElement(
           'button',
           `sctp-log-entry${entry.packet.lossCause ? ' is-lost' : ''}`,
-          `t${entry.tick} · ${entry.packet.from === 'gnb' ? 'gNB → AMF' : 'AMF → gNB'} · ${entry.packet.pathLabel} · ${entry.summary}${entry.packet.lossCause ? ` · PERDIDO (${entry.packet.lossCause})` : ''}`
+          tr(`t${entry.tick} · ${entry.packet.from === 'gnb' ? 'gNB → AMF' : 'AMF → gNB'} · ${entry.packet.pathLabel} · ${entry.summary}${entry.packet.lossCause ? ` · PERDIDO (${entry.packet.lossCause})` : ''}`, `t${entry.tick} · ${entry.packet.from === 'gnb' ? 'gNB → AMF' : 'AMF → gNB'} · ${entry.packet.pathLabel} · ${entry.summary}${entry.packet.lossCause ? ` · LOST (${entry.packet.lossCause})` : ''}`)
         );
         button.type = 'button';
         button.setAttribute('aria-pressed', String(entry.packet.id === this.selectedPacketId));
@@ -137,11 +138,11 @@ export class SctpDetailsPanel {
   renderPacketDetail() {
     const entry = this.latestSnapshot ? this.latestSnapshot.log.find((logEntry) => logEntry.packet.id === this.selectedPacketId) : null;
     if (!entry) {
-      this.packetDetailContainer.replaceChildren(createElement('p', 'panel-hint', 'Pulsa un paquete del registro (o del grafo) para ver sus campos.'));
+      this.packetDetailContainer.replaceChildren(createElement('p', 'panel-hint', tr('Pulsa un paquete del registro (o del grafo) para ver sus campos.', 'Tap a packet in the log (or in the graph) to see its fields.')));
       return;
     }
     this.packetDetailContainer.replaceChildren(
-      createElement('p', 'processing-title', `Paquete del tick ${entry.tick} · ${entry.packet.bytes} B`),
+      createElement('p', 'processing-title', tr(`Paquete del tick ${entry.tick} · ${entry.packet.bytes} B`, `Packet from tick ${entry.tick} · ${entry.packet.bytes} B`)),
       ...renderHeaderLayers(describePacketHeaders(entry.packet))
     );
   }

@@ -1,3 +1,5 @@
+import { tr } from '../i18n/language.js';
+
 export const ACCESS_TECHNOLOGIES = {
   ftth: {
     label: 'FTTH',
@@ -20,7 +22,7 @@ export const ACCESS_TECHNOLOGIES = {
     linkDefaults: { latencyMs: 40, bandwidthMbps: 0.25, lossRate: 0.02 }
   },
   datacenter: {
-    label: 'Centro de datos',
+    label: tr('Centro de datos', 'Data centre'),
     defaultHostedClasses: ['bot', 'genai'],
     linkDefaults: { latencyMs: 2, bandwidthMbps: 10000, lossRate: 0.0001 }
   }
@@ -31,16 +33,16 @@ export const DEFAULT_ACCESS_TECHNOLOGY = 'ftth';
 export const CORE_LINK_DEFAULTS = { latencyMs: 8, bandwidthMbps: 10000, lossRate: 0.0001 };
 
 export const SERVER_SERVICES = {
-  web: { label: 'Servidor web', usedBy: 'humanos y bots' },
-  social: { label: 'Red social', usedBy: 'humanos, bots y agentes GenIA' },
-  iot: { label: 'Plataforma IoT', usedBy: 'sensores' },
-  video: { label: 'Plataforma de vídeo', usedBy: 'humanos y bots' }
+  web: { label: tr('Servidor web', 'Web server'), usedBy: tr('humanos y bots', 'humans and bots') },
+  social: { label: tr('Red social', 'Social network'), usedBy: tr('humanos, bots y agentes GenIA', 'humans, bots and GenAI agents') },
+  iot: { label: tr('Plataforma IoT', 'IoT platform'), usedBy: tr('sensores', 'sensors') },
+  video: { label: tr('Plataforma de vídeo', 'Video platform'), usedBy: tr('humanos y bots', 'humans and bots') }
 };
 
 export const DEFAULT_SERVER_SERVICE = 'web';
 
 export const NODE_TYPES = {
   router: { label: 'Router' },
-  access: { label: 'Red de acceso' },
-  server: { label: 'Servidor' }
+  access: { label: tr('Red de acceso', 'Access network') },
+  server: { label: tr('Servidor', 'Server') }
 };

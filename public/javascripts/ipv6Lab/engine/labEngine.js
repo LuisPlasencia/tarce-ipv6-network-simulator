@@ -10,6 +10,7 @@ import { CloudCluster } from './cloudCluster.js';
 import { ZeroTouchAgents } from './zeroTouchAgents.js';
 import { OrchestrationRuleEngine } from './orchestrationRuleEngine.js';
 import { sampleTracerPackets } from './tracerSampler.js';
+import { tr } from '../../i18n/language.js';
 
 const FLUID_STEP_SECONDS = 0.1;
 const SNAPSHOT_INTERVAL_SECONDS = 0.5;
@@ -128,7 +129,7 @@ export class LabEngine {
     this.settings = { ...this.settings, ...structuredClone(changes) };
     this.settingsVersion += 1;
     if (Object.keys(changes).some((key) => SLICING_SETTING_KEYS.has(key))) {
-      this.controlPlane.pushSlicingPolicy(this.settings, 'cambio de política');
+      this.controlPlane.pushSlicingPolicy(this.settings, tr('cambio de política', 'policy change'));
     }
     if ('flexAlgoEnabled' in changes && changes.flexAlgoEnabled !== previousFlexAlgo) {
       this.pathPlanner.invalidate();

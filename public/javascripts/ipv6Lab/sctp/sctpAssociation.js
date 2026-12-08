@@ -15,6 +15,7 @@ import { SctpSender } from './sctpSender.js';
 import { SctpReceiver } from './sctpReceiver.js';
 import { SctpPathManager } from './sctpPathManager.js';
 import { measurePacketBytes, summarizeChunk } from './sctpChunkFields.js';
+import { tr } from '../../i18n/language.js';
 
 export const ENDPOINT_ROLES = { GNB: 'gnb', AMF: 'amf' };
 const LOG_LIMIT = 60;
@@ -80,7 +81,7 @@ export class SctpAssociation {
 
   loseNextDataPacket() {
     this.shouldLoseNextDataPacket = true;
-    this.addEvent('El siguiente paquete con datos del gNB se perderá en la red.', 'warning');
+    this.addEvent(tr('El siguiente paquete con datos del gNB se perderá en la red.', 'The next gNB packet carrying data will be lost in the network.'), 'warning');
   }
 
   open() {
@@ -97,19 +98,19 @@ export class SctpAssociation {
     this.pendingControlChunk = this.buildInitChunk();
     this.controlTimerStartTick = this.tick;
     this.sendControl(ENDPOINT_ROLES.GNB, this.pendingControlChunk);
-    this.addEvent('El gNB envía INIT con su etiqueta de verificación y sus dos direcciones IPv6.');
+    this.addEvent(tr('El gNB envía INIT con su etiqueta de verificación y sus dos direcciones IPv6.', 'The gNB sends INIT with its verification tag and its two IPv6 addresses.'));
   }
 
   close() {
     if (this.state === ASSOCIATION_STATES.ESTABLISHED) {
       this.state = ASSOCIATION_STATES.SHUTDOWN_PENDING;
-      this.addEvent('Cierre ordenado: el gNB deja de aceptar mensajes nuevos y espera a que se confirmen los pendientes.');
+      this.addEvent(tr('Cierre ordenado: el gNB deja de aceptar mensajes nuevos y espera a que se confirmen los pendientes.', 'Graceful shutdown: the gNB stops accepting new messages and waits for the pending ones to be acknowledged.'));
     }
   }
 
   enqueueMessage(streamId) {
     if (this.state !== ASSOCIATION_STATES.ESTABLISHED) {
-      this.addEvent('Primero hay que abrir la asociación.', 'warning');
+      this.addEvent(tr('Primero hay que abrir la asociación.', 'The association must be opened first.'), 'warning');
       return;
     }
     const messages = NGAP_MESSAGES_BY_STREAM[streamId];
@@ -141,10 +142,10 @@ export class SctpAssociation {
     const carriesData = chunks.some((chunk) => chunk.type === 'DATA');
     let lossCause = null;
     if (!path || !path.isUp) {
-      lossCause = 'camino cortado';
+      lossCause = tr('camino cortado', 'path cut');
     } else if (role === ENDPOINT_ROLES.GNB && carriesData && this.shouldLoseNextDataPacket) {
       this.shouldLoseNextDataPacket = false;
-      lossCause = 'pérdida provocada';
+      lossCause = tr('pérdida provocada', 'forced loss');
     }
     const isFromGnb = role === ENDPOINT_ROLES.GNB;
     const packet = {
@@ -226,7 +227,7 @@ export class SctpAssociation {
             cookie: { amfTag, amfInitialTsn, gnbTag: chunk.initiateTag, gnbInitialTsn: chunk.initialTsn, lengthBytes: 196 }
           });
           this.amf.peerTag = chunk.initiateTag;
-          this.addEvent('El AMF responde INIT-ACK con una cookie firmada y no guarda nada todavía (protege de inundaciones de INIT).');
+          this.addEvent(tr('El AMF responde INIT-ACK con una cookie firmada y no guarda nada todavía (protege de inundaciones de INIT).', 'The AMF answers INIT-ACK with a signed cookie and stores nothing yet (protection against INIT floods).'));
           break;
         }
         case 'COOKIE_ECHO':
@@ -236,7 +237,7 @@ export class SctpAssociation {
             this.amf.peerTag = chunk.cookie.gnbTag;
             this.amf.sender.start(chunk.cookie.amfInitialTsn);
             this.amf.receiver.start(chunk.cookie.gnbInitialTsn);
-            this.addEvent('El AMF valida la cookie y crea la asociación.', 'success');
+            this.addEvent(tr('El AMF valida la cookie y crea la asociación.', 'The AMF validates the cookie and creates the association.'), 'success');
           }
           replies.push({ type: 'COOKIE_ACK' });
           break;
@@ -283,7 +284,7 @@ export class SctpAssociation {
             // DATA may already travel with COOKIE-ECHO: the first NGAP message gains one round trip
             const bundledData = this.gnb.sender.takeNewChunks(MAXIMUM_CHUNKS_PER_PACKET - 1, this.tick, this.pathManager.activeIndex);
             this.sendControl(ENDPOINT_ROLES.GNB, this.pendingControlChunk, bundledData);
-            this.addEvent('El gNB devuelve la cookie (COOKIE-ECHO) y ya incluye datos en el mismo paquete.');
+            this.addEvent(tr('El gNB devuelve la cookie (COOKIE-ECHO) y ya incluye datos en el mismo paquete.', 'The gNB returns the cookie (COOKIE-ECHO) and already bundles data in the same packet.'));
           }
           break;
         case 'COOKIE_ACK':
@@ -291,7 +292,7 @@ export class SctpAssociation {
             this.state = ASSOCIATION_STATES.ESTABLISHED;
             this.pendingControlChunk = null;
             this.controlTimerStartTick = null;
-            this.addEvent('Asociación ESTABLISHED.', 'success');
+            this.addEvent(tr('Asociación ESTABLISHED.', 'Association ESTABLISHED.'), 'success');
           }
           break;
         case 'DATA':
@@ -314,7 +315,7 @@ export class SctpAssociation {
           this.state = ASSOCIATION_STATES.CLOSED;
           this.pendingControlChunk = null;
           this.controlTimerStartTick = null;
-          this.addEvent('Asociación cerrada sin perder ningún mensaje (SHUTDOWN-COMPLETE).', 'success');
+          this.addEvent(tr('Asociación cerrada sin perder ningún mensaje (SHUTDOWN-COMPLETE).', 'Association closed without losing any message (SHUTDOWN-COMPLETE).'), 'success');
           break;
       }
     }
@@ -328,7 +329,7 @@ export class SctpAssociation {
       this.pathManager.recordAcknowledgement(pathIndex);
     }
     if (role === ENDPOINT_ROLES.GNB && sack.gapBlocks.length > 0) {
-      this.addEvent(`SACK con huecos: el AMF tiene hasta el TSN ${sack.cumulativeTsnAck} seguido y bloques sueltos después.`, 'warning');
+      this.addEvent(tr(`SACK con huecos: el AMF tiene hasta el TSN ${sack.cumulativeTsnAck} seguido y bloques sueltos después.`, `SACK with gaps: the AMF has everything up to TSN ${sack.cumulativeTsnAck} in order and separate blocks after it.`), 'warning');
     }
   }
 
@@ -340,7 +341,7 @@ export class SctpAssociation {
     if (this.tick - this.controlTimerStartTick < this.gnb.retransmissionTimeoutTicks) {
       return;
     }
-    this.pathManager.recordTimeout(this.pathManager.activeIndex, `${this.pendingControlChunk.type.replace('_', '-')} sin respuesta`);
+    this.pathManager.recordTimeout(this.pathManager.activeIndex, tr(`${this.pendingControlChunk.type.replace('_', '-')} sin respuesta`, `${this.pendingControlChunk.type.replace('_', '-')} unanswered`));
     this.gnb.retransmissionTimeoutTicks = Math.min(MAXIMUM_RETRANSMISSION_TIMEOUT_TICKS, this.gnb.retransmissionTimeoutTicks * 2);
     this.controlTimerStartTick = this.tick;
     const chunk = this.pendingControlChunk.type === 'INIT' ? this.buildInitChunk() : this.pendingControlChunk;
@@ -354,13 +355,13 @@ export class SctpAssociation {
     if (!oldest || this.tick - oldest.lastSentTick < endpoint.retransmissionTimeoutTicks) {
       return;
     }
-    this.pathManager.recordTimeout(oldest.pathIndex, 'T3-rtx expira');
+    this.pathManager.recordTimeout(oldest.pathIndex, tr('T3-rtx expira', 'T3-rtx expires'));
     endpoint.retransmissionTimeoutTicks = Math.min(MAXIMUM_RETRANSMISSION_TIMEOUT_TICKS, endpoint.retransmissionTimeoutTicks * 2);
     const alternativeIndex = this.pathManager.findAlternativeIndex();
     const pathIndex = alternativeIndex >= 0 ? alternativeIndex : this.pathManager.activeIndex;
     const chunks = endpoint.sender.takeTimeoutRetransmissions(this.tick, pathIndex);
     if (role === ENDPOINT_ROLES.GNB) {
-      this.addEvent(`Retransmisión por temporizador de ${chunks.map((chunk) => `TSN ${chunk.tsn}`).join(', ')} por el camino ${this.pathManager.paths[pathIndex].label}.`, 'warning');
+      this.addEvent(tr(`Retransmisión por temporizador de ${chunks.map((chunk) => `TSN ${chunk.tsn}`).join(', ')} por el camino ${this.pathManager.paths[pathIndex].label}.`, `Timer retransmission of ${chunks.map((chunk) => `TSN ${chunk.tsn}`).join(', ')} over path ${this.pathManager.paths[pathIndex].label}.`), 'warning');
     }
     this.send(role, pathIndex, chunks);
   }
@@ -369,7 +370,7 @@ export class SctpAssociation {
     for (const pathIndex of this.pathManager.findHeartbeatsDue(this.tick)) {
       const path = this.pathManager.paths[pathIndex];
       if (path.heartbeatSentTick !== null) {
-        this.pathManager.recordTimeout(pathIndex, 'HEARTBEAT sin respuesta');
+        this.pathManager.recordTimeout(pathIndex, tr('HEARTBEAT sin respuesta', 'HEARTBEAT unanswered'));
       }
       path.lastHeartbeatTick = this.tick;
       path.heartbeatSentTick = this.tick;
@@ -400,7 +401,7 @@ export class SctpAssociation {
     }
     const fastRetransmissions = endpoint.sender.takeFastRetransmissions(this.tick, pathIndex);
     if (fastRetransmissions.length > 0 && role === ENDPOINT_ROLES.GNB) {
-      this.addEvent(`Retransmisión rápida de ${fastRetransmissions.map((chunk) => `TSN ${chunk.tsn}`).join(', ')}: tres SACK seguidos lo daban por perdido.`, 'warning');
+      this.addEvent(tr(`Retransmisión rápida de ${fastRetransmissions.map((chunk) => `TSN ${chunk.tsn}`).join(', ')}: tres SACK seguidos lo daban por perdido.`, `Fast retransmission of ${fastRetransmissions.map((chunk) => `TSN ${chunk.tsn}`).join(', ')}: three SACKs in a row reported it missing.`), 'warning');
     }
     chunks.push(...fastRetransmissions);
     if (this.state !== ASSOCIATION_STATES.SHUTDOWN_SENT) {
@@ -419,7 +420,7 @@ export class SctpAssociation {
     this.pendingControlChunk = { type: 'SHUTDOWN', cumulativeTsnAck: this.gnb.receiver.cumulativeTsnAck };
     this.controlTimerStartTick = this.tick;
     this.sendControl(ENDPOINT_ROLES.GNB, this.pendingControlChunk);
-    this.addEvent('Todo confirmado: el gNB envía SHUTDOWN.');
+    this.addEvent(tr('Todo confirmado: el gNB envía SHUTDOWN.', 'Everything acknowledged: the gNB sends SHUTDOWN.'));
   }
 
   getSnapshot() {

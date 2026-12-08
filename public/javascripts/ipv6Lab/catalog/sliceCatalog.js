@@ -1,10 +1,12 @@
+import { tr } from '../../i18n/language.js';
+
 // S-NSSAI (SST + SD), 5QI and DSCP marking per slice. 3GPP standardises SST and 5QI (TS 23.501);
 // the 5QI → DSCP mapping is operator configuration, here the usual one from RFC 4594.
 export const SLICES = [
   {
     id: 'urllc',
     label: 'URLLC',
-    name: 'Baja latencia',
+    name: tr('Baja latencia', 'Low latency'),
     sst: 2,
     sliceDifferentiator: '000001',
     fiveQi: 82,
@@ -20,7 +22,7 @@ export const SLICES = [
   {
     id: 'embb',
     label: 'eMBB',
-    name: 'Banda ancha móvil',
+    name: tr('Banda ancha móvil', 'Mobile broadband'),
     sst: 1,
     sliceDifferentiator: '000001',
     fiveQi: 9,
@@ -36,7 +38,7 @@ export const SLICES = [
   {
     id: 'mmtc',
     label: 'mMTC',
-    name: 'IoT masivo',
+    name: tr('IoT masivo', 'Massive IoT'),
     sst: 3,
     sliceDifferentiator: '000001',
     fiveQi: 9,
@@ -52,7 +54,7 @@ export const SLICES = [
   {
     id: 'default',
     label: 'Best effort',
-    name: 'Por defecto',
+    name: tr('Por defecto', 'Default'),
     sst: 1,
     sliceDifferentiator: 'FFFFFF',
     fiveQi: 9,

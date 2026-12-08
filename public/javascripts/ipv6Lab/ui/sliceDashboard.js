@@ -1,5 +1,6 @@
 import { toTrafficClass, hasServiceLevelAgreement } from '../catalog/sliceCatalog.js';
 import { getSlicePlanView } from '../catalog/slicePlan.js';
+import { DECIMAL_SEPARATOR, tr } from '../../i18n/language.js';
 
 const ChartLibrary = globalThis.Chart;
 const VISIBLE_SNAPSHOT_COUNT = 60;
@@ -7,7 +8,7 @@ const MINIMUM_SHARE_PERCENT = 0;
 const MAXIMUM_SHARE_PERCENT = 100;
 
 function formatNumber(value, decimals = 1) {
-  return value === null || value === undefined ? '—' : value.toFixed(decimals).replace('.', ',');
+  return value === null || value === undefined ? '—' : value.toFixed(decimals).replace('.', DECIMAL_SEPARATOR);
 }
 
 function createCell(text, className = '') {
@@ -39,11 +40,11 @@ export class SliceDashboard {
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         scales: {
-          x: { title: { display: true, text: 'Tiempo simulado (s)' }, ticks: { maxTicksLimit: 10 } },
-          y: { title: { display: true, text: 'Latencia media (ms)' }, beginAtZero: true, suggestedMax: 60 }
+          x: { title: { display: true, text: tr('Tiempo simulado (s)', 'Simulated time (s)') }, ticks: { maxTicksLimit: 10 } },
+          y: { title: { display: true, text: tr('Latencia media (ms)', 'Mean latency (ms)') }, beginAtZero: true, suggestedMax: 60 }
         },
         plugins: {
-          legend: { position: 'bottom', labels: { boxWidth: 12, filter: (item) => !item.text.startsWith('Objetivo') } },
+          legend: { position: 'bottom', labels: { boxWidth: 12, filter: (item) => !item.text.startsWith(tr('Objetivo', 'Target')) } },
           tooltip: { callbacks: { label: (item) => `${item.dataset.label}: ${formatNumber(item.parsed.y)} ms` } }
         }
       }
@@ -65,7 +66,7 @@ export class SliceDashboard {
     this.chart.data.datasets = [
       ...this.planView.slices.map((slice) => ({ label: slice.label, data: [], borderColor: slice.color, backgroundColor: slice.color, pointRadius: 0, borderWidth: 2, tension: 0.2 })),
       ...this.planView.slicesWithAgreement.map((slice) => ({
-        label: `Objetivo ${slice.label}`,
+        label: tr(`Objetivo ${slice.label}`, `Target ${slice.label}`),
         data: [],
         borderColor: slice.color,
         borderDash: [5, 5],
@@ -91,7 +92,7 @@ export class SliceDashboard {
       shareInput.min = String(MINIMUM_SHARE_PERCENT);
       shareInput.max = String(MAXIMUM_SHARE_PERCENT);
       shareInput.step = '5';
-      shareInput.setAttribute('aria-label', `Cuota reservada para ${slice.label}`);
+      shareInput.setAttribute('aria-label', tr(`Cuota reservada para ${slice.label}`, `Share reserved for ${slice.label}`));
       const shareOutput = document.createElement('output');
       shareInput.addEventListener('input', () => { shareOutput.textContent = `${shareInput.value} %`; });
       shareInput.addEventListener('change', () => this.onSharesChange(this.getShares()));
@@ -103,7 +104,7 @@ export class SliceDashboard {
         createCell(String(slice.fiveQi)),
         createCell(`${slice.dscpName} (${slice.dscp}) · TC 0x${toTrafficClass(slice.dscp).toString(16).padStart(2, '0')}`),
         shareCell,
-        createCell(hasServiceLevelAgreement(slice) ? `≤ ${slice.latencyTargetMs} ms · ≤ ${slice.lossTargetPercent} %` : 'Sin SLA')
+        createCell(hasServiceLevelAgreement(slice) ? `≤ ${slice.latencyTargetMs} ms · ≤ ${slice.lossTargetPercent} %` : tr('Sin SLA', 'No SLA'))
       );
       const kpiCells = ['demand', 'throughput', 'latency', 'loss', 'compliance'].map((key) => {
         const cell = createCell('—', 'numeric-cell');
@@ -164,7 +165,7 @@ export class SliceDashboard {
     const table = document.createElement('table');
     table.className = 'data-table compact-table';
     const header = document.createElement('tr');
-    header.append(createCell('Acceso'), ...this.planView.slicesWithAgreement.map((slice) => createCell(slice.label)));
+    header.append(createCell(tr('Acceso', 'Access')), ...this.planView.slicesWithAgreement.map((slice) => createCell(slice.label)));
     const headerSection = document.createElement('thead');
     headerSection.appendChild(header);
     const body = document.createElement('tbody');
@@ -177,7 +178,7 @@ export class SliceDashboard {
           row.appendChild(createCell('—'));
           continue;
         }
-        const text = flow.latencyMs === null ? 'sin ruta' : `${flow.meetsServiceLevel ? '✓' : '✗'} ${formatNumber(flow.latencyMs)} ms`;
+        const text = flow.latencyMs === null ? tr('sin ruta', 'no route') : `${flow.meetsServiceLevel ? '✓' : '✗'} ${formatNumber(flow.latencyMs)} ms`;
         row.appendChild(createCell(text, flow.meetsServiceLevel ? 'sla-ok' : 'sla-error'));
       }
       body.appendChild(row);

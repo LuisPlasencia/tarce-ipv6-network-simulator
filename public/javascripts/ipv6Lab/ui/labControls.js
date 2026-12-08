@@ -1,17 +1,18 @@
 import { SLICING_MODES } from '../catalog/labSettings.js';
+import { DECIMAL_SEPARATOR, tr } from '../../i18n/language.js';
 
 const SETTING_CHECKBOXES = [
-  { key: 'flexAlgoEnabled', label: 'SRv6 Flex-Algo para baja latencia', hint: 'Las slices de baja latencia siguen la ruta de mínimo retardo con una lista de segmentos.' },
-  { key: 'hopByHopSliceOption', label: 'ID de slice en Hop-by-Hop', hint: 'Cada router lee el slice en la cabecera de extensión IPv6.' },
-  { key: 'zeroTouchEnabled', label: 'Agentes zero-touch', hint: 'Los agentes GenIA observan, deciden y reconfiguran solos.' },
-  { key: 'agentErrorsEnabled', label: 'Agentes que se equivocan', hint: 'A veces eligen mal; los guardrails lo detectan y revierten.' },
-  { key: 'containerFailuresEnabled', label: 'Fallos de contenedores', hint: 'Los contenedores pueden caerse; Kubernetes los reinicia.' }
+  { key: 'flexAlgoEnabled', label: tr('SRv6 Flex-Algo para baja latencia', 'SRv6 Flex-Algo for low latency'), hint: tr('Las slices de baja latencia siguen la ruta de mínimo retardo con una lista de segmentos.', 'Low-latency slices follow the lowest-delay route with a segment list.') },
+  { key: 'hopByHopSliceOption', label: tr('ID de slice en Hop-by-Hop', 'Slice ID in Hop-by-Hop'), hint: tr('Cada router lee el slice en la cabecera de extensión IPv6.', 'Each router reads the slice in the IPv6 extension header.') },
+  { key: 'zeroTouchEnabled', label: tr('Agentes zero-touch', 'Zero-touch agents'), hint: tr('Los agentes GenIA observan, deciden y reconfiguran solos.', 'The GenAI agents observe, decide and reconfigure on their own.') },
+  { key: 'agentErrorsEnabled', label: tr('Agentes que se equivocan', 'Agents that make mistakes'), hint: tr('A veces eligen mal; los guardrails lo detectan y revierten.', 'Sometimes they choose badly; the guardrails detect it and roll it back.') },
+  { key: 'containerFailuresEnabled', label: tr('Fallos de contenedores', 'Container failures'), hint: tr('Los contenedores pueden caerse; Kubernetes los reinicia.', 'Containers can crash; Kubernetes restarts them.') }
 ];
 
 export const TRAFFIC_SCENARIOS = [
-  { id: 'video-peak', label: 'Pico de vídeo', multiplierByType: { video: 2.5 } },
-  { id: 'iot-burst', label: 'Ráfaga IoT', multiplierByType: { iot: 5 } },
-  { id: 'mass-conference', label: 'Videoconferencia masiva', multiplierByType: { voice: 4 } }
+  { id: 'video-peak', label: tr('Pico de vídeo', 'Video peak'), multiplierByType: { video: 2.5 } },
+  { id: 'iot-burst', label: tr('Ráfaga IoT', 'IoT burst'), multiplierByType: { iot: 5 } },
+  { id: 'mass-conference', label: tr('Videoconferencia masiva', 'Mass video call'), multiplierByType: { voice: 4 } }
 ];
 
 // Playback, slicing mode, feature switches, global load and traffic scenarios of the IPv6 lab
@@ -75,7 +76,7 @@ export class LabControls {
     const restoreButton = document.createElement('button');
     restoreButton.type = 'button';
     restoreButton.className = 'tool-button';
-    restoreButton.textContent = 'Tráfico inicial';
+    restoreButton.textContent = tr('Tráfico inicial', 'Initial traffic');
     restoreButton.addEventListener('click', onRestoreTraffic);
     elements.scenarioContainer.appendChild(restoreButton);
   }
@@ -92,7 +93,7 @@ export class LabControls {
   }
 
   formatLoad(value) {
-    return `x${Number(value).toFixed(1).replace('.', ',')}`;
+    return `x${Number(value).toFixed(1).replace('.', DECIMAL_SEPARATOR)}`;
   }
 
   // Reflects settings that may have been changed by an agent
@@ -110,6 +111,6 @@ export class LabControls {
   }
 
   setRunning(isRunning) {
-    this.elements.playPauseButton.textContent = isRunning ? 'Pausar' : 'Iniciar';
+    this.elements.playPauseButton.textContent = isRunning ? tr('Pausar', 'Pause') : tr('Iniciar', 'Start');
   }
 }

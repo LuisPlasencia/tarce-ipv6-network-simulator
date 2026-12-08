@@ -4,6 +4,7 @@ import { TRAFFIC_TYPE_BY_ID } from '../catalog/trafficTypes.js';
 import { CONTROL_PROTOCOLS, CONTROL_ROLES } from '../catalog/protocolCatalog.js';
 import { formatMs } from '../ui/labFormat.js';
 import { getChunkType, summarizeChunk } from '../sctp/sctpChunkFields.js';
+import { tr } from '../../i18n/language.js';
 
 function describeNode(nodesById, nodeId) {
   const node = nodesById.get(nodeId);
@@ -23,50 +24,50 @@ function describeUserPacket(transmission, hop, snapshot, nodesById) {
   const origin = describeNode(nodesById, transmission.nodePath[0]);
   const destination = describeNode(nodesById, transmission.nodePath[transmission.nodePath.length - 1]);
   const rows = [
-    ['Plano', 'Usuario (datos de la aplicación)'],
-    ['Aplicación', `${trafficType.label} · ${trafficType.application}`],
-    ['Transporte', `${trafficType.transport.name} sobre ${trafficType.transport.layer4} ${trafficType.transport.port}`],
+    [tr('Plano', 'Plane'), tr('Usuario (datos de la aplicación)', 'User (application data)')],
+    [tr('Aplicación', 'Application'), `${trafficType.label} · ${trafficType.application}`],
+    [tr('Transporte', 'Transport'), tr(`${trafficType.transport.name} sobre ${trafficType.transport.layer4} ${trafficType.transport.port}`, `${trafficType.transport.name} over ${trafficType.transport.layer4} ${trafficType.transport.port}`)],
     ['Slice', `${slice.label} · SST ${slice.sst} · 5QI ${slice.fiveQi}`],
-    ['Marcado IPv6', `DSCP ${slice.dscpName} (${slice.dscp}) · Traffic Class 0x${toTrafficClass(slice.dscp).toString(16).padStart(2, '0')}`],
-    ['Tamaño', `${trafficType.packetBytes} B`],
-    ['Sentido', `${origin} → ${destination}`],
-    ['Tramo actual', hop.label]
+    [tr('Marcado IPv6', 'IPv6 marking'), `DSCP ${slice.dscpName} (${slice.dscp}) · Traffic Class 0x${toTrafficClass(slice.dscp).toString(16).padStart(2, '0')}`],
+    [tr('Tamaño', 'Size'), `${trafficType.packetBytes} B`],
+    [tr('Sentido', 'Direction'), `${origin} → ${destination}`],
+    [tr('Tramo actual', 'Current segment'), hop.label]
   ];
   if (flow) {
-    rows.push(['Ruta', `${flow.nodeIds.map((nodeId) => describeNode(nodesById, nodeId)).join(' → ')} · ${flow.algorithmLabel}`]);
-    rows.push(['Su flujo', `${formatMs(flow.latencyMs)} de latencia · ${flow.lossPercent.toFixed(2).replace('.', ',')} % de pérdidas`]);
+    rows.push([tr('Ruta', 'Route'), `${flow.nodeIds.map((nodeId) => describeNode(nodesById, nodeId)).join(' → ')} · ${flow.algorithmLabel}`]);
+    rows.push([tr('Su flujo', 'Its flow'), tr(`${formatMs(flow.latencyMs)} de latencia · ${flow.lossPercent.toFixed(2).replace('.', ',')} % de pérdidas`, `${formatMs(flow.latencyMs)} latency · ${flow.lossPercent.toFixed(2)} % loss`)]);
   }
-  rows.push(['Destino del paquete', transmission.dropped ? 'Se descarta al final de su recorrido (cola llena)' : 'Llega a su destino']);
-  return { title: `Paquete de ${trafficType.label.toLowerCase()}`, color: slice.color, rows, flowId: transmission.flowId, plane: 'user' };
+  rows.push([tr('Destino del paquete', 'Packet fate'), transmission.dropped ? tr('Se descarta al final de su recorrido (cola llena)', 'Dropped at the end of its trip (queue full)') : tr('Llega a su destino', 'Reaches its destination')]);
+  return { title: tr(`Paquete de ${trafficType.label.toLowerCase()}`, `${trafficType.label} packet`), color: slice.color, rows, flowId: transmission.flowId, plane: 'user' };
 }
 
 function describeControlPacket(transmission, hop) {
   const protocol = CONTROL_PROTOCOLS[transmission.protocolId];
   const rows = [
-    ['Plano', 'Control (configura la red, no lleva datos del usuario)'],
-    ['Protocolo', `${protocol.label} · ${protocol.transport}`],
-    ['Mensaje', transmission.message || '—'],
-    ['Para qué', transmission.detail || protocol.description],
-    ['Entre', `${CONTROL_ROLES[transmission.fromRole] || transmission.fromRole} → ${CONTROL_ROLES[transmission.toRole] || transmission.toRole}`],
-    ['Tramo actual', `${hop.label} (canal de control con la nube)`],
-    ['Tamaño en el cable', transmission.bytes ? `${transmission.bytes} B con cabeceras IPv6 y de transporte` : '—']
+    [tr('Plano', 'Plane'), tr('Control (configura la red, no lleva datos del usuario)', 'Control (configures the network, carries no user data)')],
+    [tr('Protocolo', 'Protocol'), `${protocol.label} · ${protocol.transport}`],
+    [tr('Mensaje', 'Message'), transmission.message || '—'],
+    [tr('Para qué', 'Purpose'), transmission.detail || protocol.description],
+    [tr('Entre', 'Between'), `${CONTROL_ROLES[transmission.fromRole] || transmission.fromRole} → ${CONTROL_ROLES[transmission.toRole] || transmission.toRole}`],
+    [tr('Tramo actual', 'Current segment'), tr(`${hop.label} (canal de control con la nube)`, `${hop.label} (control channel with the cloud)`)],
+    [tr('Tamaño en el cable', 'Size on the wire'), transmission.bytes ? tr(`${transmission.bytes} B con cabeceras IPv6 y de transporte`, `${transmission.bytes} B with IPv6 and transport headers`) : '—']
   ];
-  return { title: `Mensaje ${protocol.label}`, color: protocol.color, rows, flowId: null, plane: 'control' };
+  return { title: tr(`Mensaje ${protocol.label}`, `${protocol.label} message`), color: protocol.color, rows, flowId: null, plane: 'control' };
 }
 
 function describeSctpPacket(transmission, hop) {
   const packet = transmission.sctpPacket;
   const firstChunkType = getChunkType(packet.chunks[0]);
   const rows = [
-    ['Plano', 'Control: señalización NGAP sobre SCTP'],
-    ['Sentido', packet.from === 'gnb' ? 'gNB → AMF' : 'AMF → gNB'],
-    ['Camino', `${packet.pathLabel} · ${packet.sourceAddress} → ${packet.destinationAddress}`],
+    [tr('Plano', 'Plane'), tr('Control: señalización NGAP sobre SCTP', 'Control: NGAP signalling over SCTP')],
+    [tr('Sentido', 'Direction'), packet.from === 'gnb' ? 'gNB → AMF' : 'AMF → gNB'],
+    [tr('Camino', 'Path'), `${packet.pathLabel} · ${packet.sourceAddress} → ${packet.destinationAddress}`],
     ['Chunks', packet.chunks.map(summarizeChunk).join(' + ')],
-    ['Tamaño', `${packet.bytes} B con IPv6 y cabecera común SCTP`],
-    ['Tramo actual', hop.label],
-    ['Destino del paquete', packet.lossCause ? `Se pierde (${packet.lossCause})` : 'Llega al otro extremo']
+    [tr('Tamaño', 'Size'), tr(`${packet.bytes} B con IPv6 y cabecera común SCTP`, `${packet.bytes} B with IPv6 and the SCTP common header`)],
+    [tr('Tramo actual', 'Current segment'), hop.label],
+    [tr('Destino del paquete', 'Packet fate'), packet.lossCause ? tr(`Se pierde (${packet.lossCause})`, `Lost (${packet.lossCause})`) : tr('Llega al otro extremo', 'Reaches the other end')]
   ];
-  return { title: `Paquete SCTP · ${packet.chunks.map((chunk) => getChunkType(chunk).label).join(' + ')}`, color: firstChunkType.color, rows, flowId: null, plane: 'control', sctpPacketId: packet.id };
+  return { title: tr(`Paquete SCTP · ${packet.chunks.map((chunk) => getChunkType(chunk).label).join(' + ')}`, `SCTP packet · ${packet.chunks.map((chunk) => getChunkType(chunk).label).join(' + ')}`), color: firstChunkType.color, rows, flowId: null, plane: 'control', sctpPacketId: packet.id };
 }
 
 // Plain-language description of an animated packet, for the tooltip and the pinned card

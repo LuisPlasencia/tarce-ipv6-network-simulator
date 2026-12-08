@@ -1,9 +1,10 @@
 import { ACCESS_TECHNOLOGIES } from '../catalog/accessTechnologies.js';
 import { getSlicePlanView, describeLinkLayerMarking } from '../catalog/slicePlan.js';
 import { getUtilizationColor } from '../visualization/linkAppearance.js';
+import { tr } from '../../i18n/language.js';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
-const DISCIPLINE_LABELS = { fifo: 'Cola FIFO compartida', priority: 'Prioridad estricta (sin reserva)', reservation: 'Reserva por slice' };
+const DISCIPLINE_LABELS = { fifo: tr('Cola FIFO compartida', 'Shared FIFO queue'), priority: tr('Prioridad estricta (sin reserva)', 'Strict priority (no reservation)'), reservation: tr('Reserva por slice', 'Per-slice reservation') };
 
 function createSvgElement(tagName, attributes, textContent) {
   const element = document.createElementNS(SVG_NAMESPACE, tagName);
@@ -18,7 +19,7 @@ function createSvgElement(tagName, attributes, textContent) {
 
 // 5G chain UE → gNB (RAN, PRB shares) → TN (N3) → UPF (edge or central) with live per-slice use
 function buildFiveGDiagram(accessNode, accessSnapshot, slices) {
-  const svg = createSvgElement('svg', { viewBox: `0 0 320 ${78 + slices.length * 34}`, class: 'fiveg-diagram', role: 'img', 'aria-label': 'Cadena 5G: RAN, red de transporte y núcleo' });
+  const svg = createSvgElement('svg', { viewBox: `0 0 320 ${78 + slices.length * 34}`, class: 'fiveg-diagram', role: 'img', 'aria-label': tr('Cadena 5G: RAN, red de transporte y núcleo', '5G chain: RAN, transport network and core') });
   const boxes = [
     { x: 4, label: 'UE', sublabel: 'terminal' },
     { x: 72, label: 'gNB', sublabel: 'RAN' },
@@ -31,7 +32,7 @@ function buildFiveGDiagram(accessNode, accessSnapshot, slices) {
     svg.appendChild(createSvgElement('text', { x: centerX, y: 24, class: 'fiveg-box-title', 'text-anchor': 'middle' }, box.label));
     svg.appendChild(createSvgElement('text', { x: centerX, y: 38, class: 'fiveg-box-subtitle', 'text-anchor': 'middle' }, box.sublabel));
   }
-  svg.appendChild(createSvgElement('text', { x: 4, y: 64, class: 'fiveg-section' }, 'Cuota de PRB y uso por slice'));
+  svg.appendChild(createSvgElement('text', { x: 4, y: 64, class: 'fiveg-section' }, tr('Cuota de PRB y uso por slice', 'PRB share and use per slice')));
   slices.forEach((slice, sliceIndex) => {
     const y = 74 + sliceIndex * 34;
     const share = accessNode.fiveG.prbSharePercentBySlice[slice.id] ?? '—';
@@ -42,7 +43,7 @@ function buildFiveGDiagram(accessNode, accessSnapshot, slices) {
     svg.appendChild(createSvgElement('text', { x: 4, y: y + 11, class: 'fiveg-slice-label', fill: slice.color }, `${slice.label} · ${share} %`));
     svg.appendChild(createSvgElement('rect', { x: 96, y, width: 140, height: 14, rx: 3, class: 'fiveg-bar-track' }));
     svg.appendChild(createSvgElement('rect', { x: 96, y, width: Math.min(140, (140 * usage) / 1.2), height: 14, rx: 3, fill: getUtilizationColor(usage) }));
-    const placementText = placement === 'edge' ? 'UPF borde' : requestedPlacement === 'edge' ? 'borde pendiente' : 'UPF central';
+    const placementText = placement === 'edge' ? tr('UPF borde', 'Edge UPF') : requestedPlacement === 'edge' ? tr('borde pendiente', 'edge pending') : 'UPF central';
     svg.appendChild(createSvgElement('text', { x: 244, y: y + 11, class: 'fiveg-placement' }, placementText));
   });
   return svg;

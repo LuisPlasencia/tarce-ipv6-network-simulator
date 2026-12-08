@@ -1,5 +1,6 @@
 import { CONTROL_PROTOCOLS } from '../catalog/protocolCatalog.js';
 import { getSlicePlanView } from '../catalog/slicePlan.js';
+import { tr } from '../../i18n/language.js';
 
 const RECENT_MESSAGE_LIMIT = 40;
 const BYTE_HISTORY_SECONDS = 10;
@@ -47,7 +48,7 @@ export class ControlPlane {
       fromRole,
       toRole,
       nodeId,
-      nodeLabel: node ? node.label : 'Nube',
+      nodeLabel: node ? node.label : tr('Nube', 'Cloud'),
       message,
       detail,
       bytes: wireBytes(protocolId, payloadBytes)
@@ -106,7 +107,7 @@ export class ControlPlane {
     let delaySeconds = 0.2;
     for (const router of this.networkModel.routers) {
       const base = { protocolId: 'openflow', nodeId: router.id, payloadBytes: 8 };
-      this.sendLater(delaySeconds, { ...base, fromRole: 'router', toRole: 'controller', direction: 'up', message: 'HELLO', detail: 'Versión OpenFlow 1.3' });
+      this.sendLater(delaySeconds, { ...base, fromRole: 'router', toRole: 'controller', direction: 'up', message: 'HELLO', detail: tr('Versión OpenFlow 1.3', 'OpenFlow version 1.3') });
       this.sendLater(delaySeconds + 0.05, { ...base, fromRole: 'controller', toRole: 'router', direction: 'down', message: 'FEATURES_REQUEST', detail: '' });
       this.sendLater(delaySeconds + 0.1, {
         ...base,
@@ -114,19 +115,19 @@ export class ControlPlane {
         toRole: 'controller',
         direction: 'up',
         message: 'FEATURES_REPLY',
-        detail: `datapath ${router.loopback} · colas por puerto: 4`,
+        detail: tr(`datapath ${router.loopback} · colas por puerto: 4`, `datapath ${router.loopback} · queues per port: 4`),
         payloadBytes: 32
       });
       delaySeconds += STAGGER_SECONDS;
     }
     for (const access of this.networkModel.accessNetworks.filter((node) => node.accessTechnology === '5g')) {
       const base = { protocolId: 'ngap', nodeId: access.id, payloadBytes: 120 };
-      this.sendLater(delaySeconds, { protocolId: 'sctp', nodeId: access.id, fromRole: 'gnb', toRole: 'core5g', direction: 'up', message: 'INIT', detail: 'Asociación SCTP multihomed (2 direcciones IPv6)', payloadBytes: 20 });
-      this.sendLater(delaySeconds + 0.05, { protocolId: 'sctp', nodeId: access.id, fromRole: 'core5g', toRole: 'gnb', direction: 'down', message: 'INIT-ACK', detail: 'Con cookie de estado', payloadBytes: 60 });
+      this.sendLater(delaySeconds, { protocolId: 'sctp', nodeId: access.id, fromRole: 'gnb', toRole: 'core5g', direction: 'up', message: 'INIT', detail: tr('Asociación SCTP multihomed (2 direcciones IPv6)', 'Multihomed SCTP association (2 IPv6 addresses)'), payloadBytes: 20 });
+      this.sendLater(delaySeconds + 0.05, { protocolId: 'sctp', nodeId: access.id, fromRole: 'core5g', toRole: 'gnb', direction: 'down', message: 'INIT-ACK', detail: tr('Con cookie de estado', 'With state cookie'), payloadBytes: 60 });
       this.sendLater(delaySeconds + 0.1, { protocolId: 'sctp', nodeId: access.id, fromRole: 'gnb', toRole: 'core5g', direction: 'up', message: 'COOKIE-ECHO', detail: '', payloadBytes: 40 });
-      this.sendLater(delaySeconds + 0.15, { protocolId: 'sctp', nodeId: access.id, fromRole: 'core5g', toRole: 'gnb', direction: 'down', message: 'COOKIE-ACK', detail: 'Asociación establecida', payloadBytes: 4 });
-      this.sendLater(delaySeconds + 0.25, { ...base, fromRole: 'gnb', toRole: 'core5g', direction: 'up', message: 'NG SETUP REQUEST', detail: 'S-NSSAI soportados: ' + slices.map((slice) => `${slice.sst}/${slice.sliceDifferentiator}`).join(', ') });
-      this.sendLater(delaySeconds + 0.3, { ...base, fromRole: 'core5g', toRole: 'gnb', direction: 'down', message: 'NG SETUP RESPONSE', detail: 'AMF acepta el gNB' });
+      this.sendLater(delaySeconds + 0.15, { protocolId: 'sctp', nodeId: access.id, fromRole: 'core5g', toRole: 'gnb', direction: 'down', message: 'COOKIE-ACK', detail: tr('Asociación establecida', 'Association established'), payloadBytes: 4 });
+      this.sendLater(delaySeconds + 0.25, { ...base, fromRole: 'gnb', toRole: 'core5g', direction: 'up', message: 'NG SETUP REQUEST', detail: tr('S-NSSAI soportados: ', 'Supported S-NSSAI: ') + slices.map((slice) => `${slice.sst}/${slice.sliceDifferentiator}`).join(', ') });
+      this.sendLater(delaySeconds + 0.3, { ...base, fromRole: 'core5g', toRole: 'gnb', direction: 'down', message: 'NG SETUP RESPONSE', detail: tr('AMF acepta el gNB', 'AMF accepts the gNB') });
       slices.forEach((slice, sliceIndex) => {
         this.sendLater(delaySeconds + 0.4 + sliceIndex * 0.1, {
           ...base,
@@ -139,7 +140,7 @@ export class ControlPlane {
       });
       delaySeconds += STAGGER_SECONDS * 4;
     }
-    this.scheduler.after(delaySeconds + 0.5, () => this.pushSlicingPolicy(settings, 'configuración inicial'));
+    this.scheduler.after(delaySeconds + 0.5, () => this.pushSlicingPolicy(settings, tr('configuración inicial', 'initial configuration')));
   }
 
   pushSlicingPolicy(settings, reason) {
@@ -148,9 +149,9 @@ export class ControlPlane {
       for (const slice of slices) {
         const action =
           settings.slicingMode === 'none'
-            ? 'output:normal (cola única)'
+            ? tr('output:normal (cola única)', 'output:normal (single queue)')
             : settings.slicingMode === 'diffserv'
-              ? `set_queue:${slice.priorityRank} (prioridad estricta)`
+              ? tr(`set_queue:${slice.priorityRank} (prioridad estricta)`, `set_queue:${slice.priorityRank} (strict priority)`)
               : `set_queue:${slice.priorityRank}, meter:${slice.priorityRank} (${settings.sliceSharePercent[slice.id]} %)`;
         this.send({
           protocolId: 'openflow',
@@ -192,8 +193,8 @@ export class ControlPlane {
         direction: 'down',
         message: 'FLOW_MOD',
         detail: isEnabled
-          ? `match ip_dscp=${lowLatencyDscpValues || '—'} → push SRH (Flex-Algo 128, mínima latencia)`
-          : `match ip_dscp=${lowLatencyDscpValues || '—'} → retirar SRH (ruta IGP)`,
+          ? tr(`match ip_dscp=${lowLatencyDscpValues || '—'} → push SRH (Flex-Algo 128, mínima latencia)`, `match ip_dscp=${lowLatencyDscpValues || '—'} → push SRH (Flex-Algo 128, lowest latency)`)
+          : tr(`match ip_dscp=${lowLatencyDscpValues || '—'} → retirar SRH (ruta IGP)`, `match ip_dscp=${lowLatencyDscpValues || '—'} → pop SRH (IGP route)`),
         payloadBytes: 120
       });
     }
@@ -209,7 +210,7 @@ export class ControlPlane {
           nodeId,
           direction: 'up',
           message: 'PORT_STATUS',
-          detail: `Puerto hacia ${link.source === nodeId ? link.target : link.source}: ${isUp ? 'activo' : 'caído'}`,
+          detail: tr(`Puerto hacia ${link.source === nodeId ? link.target : link.source}: ${isUp ? 'activo' : 'caído'}`, `Port towards ${link.source === nodeId ? link.target : link.source}: ${isUp ? 'up' : 'down'}`),
           payloadBytes: 80
         });
       }
@@ -222,7 +223,7 @@ export class ControlPlane {
         nodeId: router.id,
         direction: 'down',
         message: 'FLOW_MOD',
-        detail: `Recalcular salidas tras ${isUp ? 'recuperar' : 'perder'} ${link.id}`,
+        detail: tr(`Recalcular salidas tras ${isUp ? 'recuperar' : 'perder'} ${link.id}`, `Recompute outputs after ${isUp ? 'recovering' : 'losing'} ${link.id}`),
         payloadBytes: 96
       });
     }
@@ -237,7 +238,7 @@ export class ControlPlane {
         nodeId: router.id,
         direction: 'up',
         message: 'SubscribeResponse',
-        detail: 'Contadores de colas, utilización y pérdidas por puerto',
+        detail: tr('Contadores de colas, utilización y pérdidas por puerto', 'Queue, utilisation and loss counters per port'),
         payloadBytes: 420
       });
       if (roundNumber % 3 === 0) {
@@ -248,7 +249,7 @@ export class ControlPlane {
           nodeId: router.id,
           direction: 'down',
           message: 'MULTIPART_REQUEST',
-          detail: 'Estadísticas de flujos y medidores',
+          detail: tr('Estadísticas de flujos y medidores', 'Flow and meter statistics'),
           payloadBytes: 16
         });
       }
@@ -262,7 +263,7 @@ export class ControlPlane {
           nodeId: access.id,
           direction: 'down',
           message: 'HEARTBEAT',
-          detail: 'Comprobación del camino secundario de la asociación N2',
+          detail: tr('Comprobación del camino secundario de la asociación N2', 'Check of the secondary path of the N2 association'),
           payloadBytes: 24
         });
       }

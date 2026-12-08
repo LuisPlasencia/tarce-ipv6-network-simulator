@@ -3,9 +3,10 @@ import { getSlicePlanView } from '../catalog/slicePlan.js';
 import { buildFlowHops, buildHeaderStack, buildHeaderChain } from '../inspection/headerStackBuilder.js';
 import { describeHopProcessing } from '../inspection/hopProcessing.js';
 import { renderHeaderLayers, renderHeaderChain } from './headerLayerView.js';
+import { DECIMAL_SEPARATOR, tr } from '../../i18n/language.js';
 
 function formatNumber(value) {
-  return value === null ? '—' : value.toFixed(1).replace('.', ',');
+  return value === null ? '—' : value.toFixed(1).replace('.', DECIMAL_SEPARATOR);
 }
 
 // Follows one flow hop by hop and shows its header stack, like a protocol analyser
@@ -67,7 +68,7 @@ export class PacketDissectorPanel {
     }
     const flow = this.latestSnapshot.flows.find((candidate) => candidate.id === this.flowSelect.value);
     if (!flow || flow.nodeIds.length === 0) {
-      this.routeSummary.textContent = flow ? 'Este flujo no tiene ruta: algún enlace necesario está caído.' : '';
+      this.routeSummary.textContent = flow ? tr('Este flujo no tiene ruta: algún enlace necesario está caído.', 'This flow has no route: a link it needs is down.') : '';
       this.hopList.replaceChildren();
       this.layersContainer.replaceChildren();
       this.chainContainer.replaceChildren();
@@ -76,8 +77,8 @@ export class PacketDissectorPanel {
     }
     const slice = getSlicePlanView(this.latestSnapshot.settings.slicePlan).getSlice(flow.sliceId);
     this.routeSummary.textContent =
-      `Slice ${slice.label} · ${flow.algorithmLabel} · latencia ${formatNumber(flow.latencyMs)} ms · ` +
-      `pérdidas ${flow.lossPercent.toFixed(2).replace('.', ',')} %${flow.appRouterId ? ` · pasa por una aplicación de red en ${flow.appRouterId}` : ''}`;
+      tr(`Slice ${slice.label} · ${flow.algorithmLabel} · latencia ${formatNumber(flow.latencyMs)} ms · `, `Slice ${slice.label} · ${flow.algorithmLabel} · latency ${formatNumber(flow.latencyMs)} ms · `) +
+      tr(`pérdidas ${flow.lossPercent.toFixed(2).replace('.', DECIMAL_SEPARATOR)} %${flow.appRouterId ? ` · pasa por una aplicación de red en ${flow.appRouterId}` : ''}`, `loss ${flow.lossPercent.toFixed(2).replace('.', DECIMAL_SEPARATOR)} %${flow.appRouterId ? ` · goes through a network application on ${flow.appRouterId}` : ''}`);
     const hops = buildFlowHops(flow, this.nodesById);
     if (!hops.some((hop) => hop.id === this.selectedHopId)) {
       this.selectedHopId = hops[0].id;

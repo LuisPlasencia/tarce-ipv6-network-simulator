@@ -1,9 +1,11 @@
+import { tr } from '../../i18n/language.js';
+
 export const IMAGE_PULL_BANDWIDTH_MBPS = 800;
 
 // Container images that the zero-touch orchestrator can deploy on routers (Docker Engine on the router, scheduled by Kubernetes)
 export const MICROSERVICES = {
   'upf-edge': {
-    label: 'UPF de borde (5GC)',
+    label: tr('UPF de borde (5GC)', 'Edge UPF (5GC)'),
     shortLabel: 'UPF',
     color: '#E4572E',
     sliceId: 'urllc',
@@ -14,10 +16,10 @@ export const MICROSERVICES = {
     startupSeconds: 3,
     capacityMbpsPerReplica: 2000,
     parameters: [],
-    purpose: 'Ancla las sesiones 5G en el router de borde y evita el viaje hasta el núcleo central.'
+    purpose: tr('Ancla las sesiones 5G en el router de borde y evita el viaje hasta el núcleo central.', 'Anchors 5G sessions on the edge router and avoids the trip to the central core.')
   },
   'video-cache': {
-    label: 'Caché de vídeo (CDN)',
+    label: tr('Caché de vídeo (CDN)', 'Video cache (CDN)'),
     shortLabel: 'CDN',
     color: '#7B4FD6',
     sliceId: 'embb',
@@ -31,18 +33,18 @@ export const MICROSERVICES = {
       {
         id: 'cacheHitRatio',
         environmentVariable: 'CACHE_HIT_RATIO',
-        label: 'Ratio de aciertos',
-        description: 'Fracción del vídeo pedido que la caché sirve sin ir al origen.',
+        label: tr('Ratio de aciertos', 'Hit ratio'),
+        description: tr('Fracción del vídeo pedido que la caché sirve sin ir al origen.', 'Fraction of requested video the cache serves without going to the origin.'),
         minimum: 0,
         maximum: 0.9,
         step: 0.05,
         defaultValue: 0.4
       }
     ],
-    purpose: 'Sirve desde el router los segmentos de vídeo más pedidos: alivia el núcleo (≈40 % de aciertos).'
+    purpose: tr('Sirve desde el router los segmentos de vídeo más pedidos: alivia el núcleo (≈40 % de aciertos).', 'Serves the most requested video segments from the router: relieves the core (≈40 % hits).')
   },
   'iot-gateway': {
-    label: 'Pasarela IoT',
+    label: tr('Pasarela IoT', 'IoT gateway'),
     shortLabel: 'IoT',
     color: '#2A9D8F',
     sliceId: 'mmtc',
@@ -56,18 +58,18 @@ export const MICROSERVICES = {
       {
         id: 'aggregationRatio',
         environmentVariable: 'AGGREGATION_RATIO',
-        label: 'Fracción de bytes que sigue',
-        description: 'Tras agregar y comprimir, qué parte de los bytes IoT continúa hacia el centro de datos.',
+        label: tr('Fracción de bytes que sigue', 'Fraction of bytes forwarded'),
+        description: tr('Tras agregar y comprimir, qué parte de los bytes IoT continúa hacia el centro de datos.', 'After aggregating and compressing, how much of the IoT bytes continue to the data centre.'),
         minimum: 0.1,
         maximum: 1,
         step: 0.05,
         defaultValue: 0.6
       }
     ],
-    purpose: 'Agrega y comprime la telemetría: envía menos bytes hacia el centro de datos.'
+    purpose: tr('Agrega y comprime la telemetría: envía menos bytes hacia el centro de datos.', 'Aggregates and compresses telemetry: sends fewer bytes to the data centre.')
   },
   telemetry: {
-    label: 'Agente de telemetría',
+    label: tr('Agente de telemetría', 'Telemetry agent'),
     shortLabel: 'TEL',
     color: '#5F6B78',
     sliceId: null,
@@ -79,21 +81,21 @@ export const MICROSERVICES = {
     capacityMbpsPerReplica: 0,
     parameters: [],
     isSystemImage: true,
-    purpose: 'Exporta contadores de colas y enlaces por gNMI al controlador (DaemonSet en todos los routers).'
+    purpose: tr('Exporta contadores de colas y enlaces por gNMI al controlador (DaemonSet en todos los routers).', 'Exports queue and link counters over gNMI to the controller (DaemonSet on every router).')
   }
 };
 
 // Pods of the management cluster in the cloud: they are drawn but not scheduled on routers
 export const CLOUD_PODS = [
-  { id: 'sdn-controller', label: 'Controlador SDN', shortLabel: 'SDN', color: '#1B2A3A' },
-  { id: 'orchestration-agent', label: 'Agente GenIA de orquestación', shortLabel: 'IA·O', color: '#B23A8A', requires: 'agents' },
-  { id: 'qos-agent', label: 'Agente GenIA de slicing y QoS', shortLabel: 'IA·Q', color: '#B23A8A', requires: 'agents' },
-  { id: 'traffic-engineering-agent', label: 'Agente GenIA de encaminamiento', shortLabel: 'IA·TE', color: '#B23A8A', requires: 'agents' },
-  { id: 'rule-engine', label: 'Motor de reglas del orquestador', shortLabel: 'REGLAS', color: '#6A4C93', requires: 'rules' },
+  { id: 'sdn-controller', label: tr('Controlador SDN', 'SDN controller'), shortLabel: 'SDN', color: '#1B2A3A' },
+  { id: 'orchestration-agent', label: tr('Agente GenIA de orquestación', 'GenAI orchestration agent'), shortLabel: tr('IA·O', 'AI·O'), color: '#B23A8A', requires: 'agents' },
+  { id: 'qos-agent', label: tr('Agente GenIA de slicing y QoS', 'GenAI slicing and QoS agent'), shortLabel: tr('IA·Q', 'AI·Q'), color: '#B23A8A', requires: 'agents' },
+  { id: 'traffic-engineering-agent', label: tr('Agente GenIA de encaminamiento', 'GenAI routing agent'), shortLabel: tr('IA·TE', 'AI·TE'), color: '#B23A8A', requires: 'agents' },
+  { id: 'rule-engine', label: tr('Motor de reglas del orquestador', 'Orchestrator rule engine'), shortLabel: tr('REGLAS', 'RULES'), color: '#6A4C93', requires: 'rules' },
   { id: 'amf', label: 'AMF (5GC)', shortLabel: 'AMF', color: '#E4572E' },
   { id: 'smf', label: 'SMF (5GC)', shortLabel: 'SMF', color: '#E4572E' },
   { id: 'nssf', label: 'NSSF (5GC)', shortLabel: 'NSSF', color: '#E4572E' },
-  { id: 'image-registry', label: 'Registro de imágenes', shortLabel: 'REG', color: '#326CE5' }
+  { id: 'image-registry', label: tr('Registro de imágenes', 'Image registry'), shortLabel: 'REG', color: '#326CE5' }
 ];
 
 export const POD_STATES = {
@@ -106,12 +108,12 @@ export const POD_STATES = {
 };
 
 export const POD_STATE_LABELS = {
-  pending: 'Pendiente',
-  pulling: 'Descargando imagen',
-  starting: 'Arrancando',
-  running: 'En ejecución',
-  crashed: 'Caído',
-  terminating: 'Terminando'
+  pending: tr('Pendiente', 'Pending'),
+  pulling: tr('Descargando imagen', 'Pulling image'),
+  starting: tr('Arrancando', 'Starting'),
+  running: tr('En ejecución', 'Running'),
+  crashed: tr('Caído', 'Crashed'),
+  terminating: tr('Terminando', 'Terminating')
 };
 
 export const DEPLOYMENT_ORIGINS = {
@@ -122,10 +124,10 @@ export const DEPLOYMENT_ORIGINS = {
 };
 
 export const DEPLOYMENT_ORIGIN_LABELS = {
-  system: 'Sistema',
-  declared: 'Declarado',
-  rule: 'Regla',
-  agent: 'Agente'
+  system: tr('Sistema', 'System'),
+  declared: tr('Declarado', 'Declared'),
+  rule: tr('Regla', 'Rule'),
+  agent: tr('Agente', 'Agent')
 };
 
 // Images that people can deploy themselves (telemetry is a system DaemonSet)

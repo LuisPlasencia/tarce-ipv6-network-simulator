@@ -14,6 +14,7 @@ import {
   DEFAULT_ROUTER_RESOURCES,
   DEFAULT_CONTROL_CHANNEL_LATENCY_MS
 } from './ipv6NodeTypes.js';
+import { tr } from '../../i18n/language.js';
 
 function normalizeDemand(rawDemand, technologyId) {
   const defaults = ACCESS_TECHNOLOGIES[technologyId] ? ACCESS_TECHNOLOGIES[technologyId].defaultDemandMbps : {};
@@ -107,7 +108,7 @@ export const IPV6_TOPOLOGY_PROFILE = {
         return {
           id: createUniqueId('RA'),
           type: 'access',
-          label: `Acceso ${technology.label}`,
+          label: tr(`Acceso ${technology.label}`, `${technology.label} access`),
           prefix: suggestAccessPrefix(definition),
           ...changes
         };
@@ -116,7 +117,7 @@ export const IPV6_TOPOLOGY_PROFILE = {
         return {
           id: createUniqueId('DN'),
           type: 'server',
-          label: 'Red de datos',
+          label: tr('Red de datos', 'Data network'),
           prefix: suggestDataNetworkPrefix(definition)
         };
       default:

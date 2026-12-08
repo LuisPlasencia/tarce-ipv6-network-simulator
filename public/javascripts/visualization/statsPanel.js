@@ -1,19 +1,20 @@
 import { TRAFFIC_CLASSES } from '../shared/trafficClasses.js';
 import { computeShares, computeWindowShares } from './trafficShareChart.js';
+import { tr } from '../i18n/language.js';
 
 const STAT_DEFINITIONS = [
-  { id: 'simulated-time', label: 'Tiempo simulado' },
-  { id: 'non-human-traffic', label: 'Tráfico no humano' },
-  { id: 'video-traffic', label: 'Tráfico de vídeo' },
-  { id: 'synthetic-content', label: 'Publicaciones sintéticas' },
-  { id: 'bot-to-bot-replies', label: 'Respuestas bot → bot' },
-  { id: 'longest-automated-chain', label: 'Cadena más larga sin humanos' },
-  { id: 'dropped-messages', label: 'Mensajes perdidos' }
+  { id: 'simulated-time', label: tr('Tiempo simulado', 'Simulated time') },
+  { id: 'non-human-traffic', label: tr('Tráfico no humano', 'Non-human traffic') },
+  { id: 'video-traffic', label: tr('Tráfico de vídeo', 'Video traffic') },
+  { id: 'synthetic-content', label: tr('Publicaciones sintéticas', 'Synthetic posts') },
+  { id: 'bot-to-bot-replies', label: tr('Respuestas bot → bot', 'Bot → bot replies') },
+  { id: 'longest-automated-chain', label: tr('Cadena más larga sin humanos', 'Longest chain without humans') },
+  { id: 'dropped-messages', label: tr('Mensajes perdidos', 'Lost messages') }
 ];
-const UNIT_DESCRIPTIONS = { bytes: 'en bytes', messages: 'en mensajes' };
+const UNIT_DESCRIPTIONS = { bytes: tr('en bytes', 'in bytes'), messages: tr('en mensajes', 'in messages') };
 const EMPTY_VALUE = '—';
 const RECENT_WINDOW_COUNT = 10;
-const RECENT_PERIOD_DESCRIPTION = `últimos ${RECENT_WINDOW_COUNT} s`;
+const RECENT_PERIOD_DESCRIPTION = tr(`últimos ${RECENT_WINDOW_COUNT} s`, `last ${RECENT_WINDOW_COUNT} s`);
 
 // Adds up the counters of several metric windows, including nested maps such as bytesByCategoryAndClass
 function mergeCounters(target, source) {
@@ -73,7 +74,7 @@ export class StatsPanel {
     this.setStat(
       'synthetic-content',
       formatPercentage(statistics.syntheticPosts, statistics.totalPosts),
-      `${statistics.syntheticPosts} de ${statistics.totalPosts} publicaciones`
+      tr(`${statistics.syntheticPosts} de ${statistics.totalPosts} publicaciones`, `${statistics.syntheticPosts} of ${statistics.totalPosts} posts`)
     );
     const totalReplies =
       statistics.humanRepliesToHuman +
@@ -83,10 +84,10 @@ export class StatsPanel {
     this.setStat(
       'bot-to-bot-replies',
       formatPercentage(statistics.syntheticRepliesToSynthetic, totalReplies),
-      `${statistics.syntheticRepliesToSynthetic} de ${totalReplies} respuestas`
+      tr(`${statistics.syntheticRepliesToSynthetic} de ${totalReplies} respuestas`, `${statistics.syntheticRepliesToSynthetic} of ${totalReplies} replies`)
     );
-    this.setStat('longest-automated-chain', String(statistics.longestAutomatedChain), 'mensajes seguidos sin intervención humana');
-    this.setStat('dropped-messages', formatPercentage(totalDroppedMessages, totalMessages), `${totalDroppedMessages} de ${totalMessages} mensajes`);
+    this.setStat('longest-automated-chain', String(statistics.longestAutomatedChain), tr('mensajes seguidos sin intervención humana', 'consecutive messages without human intervention'));
+    this.setStat('dropped-messages', formatPercentage(totalDroppedMessages, totalMessages), tr(`${totalDroppedMessages} de ${totalMessages} mensajes`, `${totalDroppedMessages} of ${totalMessages} messages`));
   }
 
   renderWindowStats() {
@@ -115,7 +116,7 @@ export class StatsPanel {
     this.setStat(
       'video-traffic',
       `${videoShare.toFixed(1)} %`,
-      `${RECENT_PERIOD_DESCRIPTION}, ${UNIT_DESCRIPTIONS[this.unit]}; ${botVideoShare.toFixed(0)} % de sus bytes los piden bots`
+      tr(`${RECENT_PERIOD_DESCRIPTION}, ${UNIT_DESCRIPTIONS[this.unit]}; ${botVideoShare.toFixed(0)} % de sus bytes los piden bots`, `${RECENT_PERIOD_DESCRIPTION}, ${UNIT_DESCRIPTIONS[this.unit]}; ${botVideoShare.toFixed(0)} % of its bytes are requested by bots`)
     );
   }
 

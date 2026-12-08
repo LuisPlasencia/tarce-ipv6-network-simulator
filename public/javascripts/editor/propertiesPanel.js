@@ -1,6 +1,7 @@
 import { SELECTION_KINDS } from './topologyEditorController.js';
+import { tr } from '../i18n/language.js';
 
-const EMPTY_SELECTION_HINT = 'Selecciona un nodo o un enlace para ver y editar sus propiedades.';
+const EMPTY_SELECTION_HINT = tr('Selecciona un nodo o un enlace para ver y editar sus propiedades.', 'Select a node or a link to view and edit its properties.');
 
 // Shows the form of the selected element; which fields exist is decided by the injected field builder
 export class PropertiesPanel {

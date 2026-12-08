@@ -10,6 +10,7 @@ import {
 } from '../catalog/slicePlan.js';
 import { createDefaultSliceShares } from '../catalog/sliceCatalog.js';
 import { validateSlicePlan } from '../catalog/slicePlanValidator.js';
+import { tr } from '../../i18n/language.js';
 
 const NEW_SLICE_SHARE_PERCENT = 10;
 
@@ -45,9 +46,9 @@ function createInput(type, value, attributes = {}) {
 
 function describeSst(sst) {
   if (STANDARD_SLICE_SERVICE_TYPES[sst]) {
-    return `estándar: ${STANDARD_SLICE_SERVICE_TYPES[sst]}`;
+    return tr(`estándar: ${STANDARD_SLICE_SERVICE_TYPES[sst]}`, `standard: ${STANDARD_SLICE_SERVICE_TYPES[sst]}`);
   }
-  return sst >= OPERATOR_SPECIFIC_SST_MINIMUM ? 'propio del operador' : 'reservado';
+  return sst >= OPERATOR_SPECIFIC_SST_MINIMUM ? tr('propio del operador', 'operator-specific') : tr('reservado', 'reserved');
 }
 
 // Draft editor of the slice plan: slices (order = priority), identifiers, marking, share, SLA and which slice
@@ -162,7 +163,7 @@ export class SlicePlanEditor {
     slices.push({
       id,
       label,
-      name: 'Nueva slice',
+      name: tr('Nueva slice', 'New slice'),
       sst,
       sliceDifferentiator: '000001',
       fiveQi: 9,
@@ -183,7 +184,7 @@ export class SlicePlanEditor {
       return;
     }
     const cards = this.draft.plan.slices.map((slice, sliceIndex) => this.renderSliceCard(slice, sliceIndex));
-    const addButton = createElement('button', 'tool-button', 'Añadir slice');
+    const addButton = createElement('button', 'tool-button', tr('Añadir slice', 'Add slice'));
     addButton.type = 'button';
     addButton.disabled = this.draft.plan.slices.length >= MAXIMUM_SLICES;
     addButton.addEventListener('click', () => this.addSlice());
@@ -259,36 +260,36 @@ export class SlicePlanEditor {
     const dscpField = createField('DSCP', dscpInput);
     dscpField.appendChild(dscpHint);
     const agreementField = createElement('label', 'plan-checkbox');
-    agreementField.append(agreementInput, ' Tiene SLA');
+    agreementField.append(agreementInput, tr(' Tiene SLA', ' Has an SLA'));
     const lowLatencyField = createElement('label', 'plan-checkbox');
-    lowLatencyField.append(lowLatencyInput, ' Baja latencia (mini-slots 5G y Flex-Algo)');
+    lowLatencyField.append(lowLatencyInput, tr(' Baja latencia (mini-slots 5G y Flex-Algo)', ' Low latency (5G mini-slots and Flex-Algo)'));
 
     const grid = createElement('div', 'plan-grid');
     grid.append(
-      createField('Nombre', labelInput),
-      createField('Descripción', nameInput),
+      createField(tr('Nombre', 'Name'), labelInput),
+      createField(tr('Descripción', 'Description'), nameInput),
       sstField,
       createField('SD (hex)', sdInput),
       createField('5QI', fiveQiInput),
       dscpField,
-      createField('Cuota (%)', shareInput),
-      createField('Color', colorInput),
+      createField(tr('Cuota (%)', 'Share (%)'), shareInput),
+      createField(tr('Color', 'Colour'), colorInput),
       agreementField,
       lowLatencyField,
-      createField('Latencia máx. (ms)', latencyInput),
-      createField('Pérdidas máx. (%)', lossInput)
+      createField(tr('Latencia máx. (ms)', 'Max. latency (ms)'), latencyInput),
+      createField(tr('Pérdidas máx. (%)', 'Max. loss (%)'), lossInput)
     );
 
     const actions = createElement('div', 'plan-actions');
-    const upButton = createElement('button', 'tool-button', '↑ Más prioridad');
+    const upButton = createElement('button', 'tool-button', tr('↑ Más prioridad', '↑ Higher priority'));
     upButton.type = 'button';
     upButton.disabled = sliceIndex === 0;
     upButton.addEventListener('click', () => this.moveSlice(sliceIndex, -1));
-    const downButton = createElement('button', 'tool-button', '↓ Menos prioridad');
+    const downButton = createElement('button', 'tool-button', tr('↓ Menos prioridad', '↓ Lower priority'));
     downButton.type = 'button';
     downButton.disabled = sliceIndex === this.draft.plan.slices.length - 1;
     downButton.addEventListener('click', () => this.moveSlice(sliceIndex, 1));
-    const removeButton = createElement('button', 'tool-button tool-button-danger', 'Eliminar');
+    const removeButton = createElement('button', 'tool-button tool-button-danger', tr('Eliminar', 'Delete'));
     removeButton.type = 'button';
     removeButton.disabled = this.draft.plan.slices.length <= 1;
     removeButton.addEventListener('click', () => this.removeSlice(sliceIndex));
@@ -299,7 +300,7 @@ export class SlicePlanEditor {
 
   renderTrafficAssignment() {
     const section = createElement('div', 'plan-assignment');
-    section.appendChild(createElement('p', 'plan-assignment-title', 'Qué tráfico va a cada slice'));
+    section.appendChild(createElement('p', 'plan-assignment-title', tr('Qué tráfico va a cada slice', 'Which traffic goes to each slice')));
     for (const trafficType of TRAFFIC_TYPES) {
       const select = document.createElement('select');
       for (const slice of this.draft.plan.slices) {
@@ -325,10 +326,10 @@ export class SlicePlanEditor {
       ...report.warnings.map((entry) => createElement('li', 'validation-item validation-warning', entry.message))
     ];
     if (items.length === 0) {
-      items.push(createElement('li', 'validation-item validation-ok', 'El plan es válido.'));
+      items.push(createElement('li', 'validation-item validation-ok', tr('El plan es válido.', 'The plan is valid.')));
     }
     this.validationList.replaceChildren(...items);
     this.applyButton.disabled = !report.isValid() || !this.isDirty;
-    this.statusElement.textContent = this.isDirty ? 'Hay cambios sin aplicar.' : 'El plan aplicado es el que ves.';
+    this.statusElement.textContent = this.isDirty ? tr('Hay cambios sin aplicar.', 'There are changes not applied.') : tr('El plan aplicado es el que ves.', 'The applied plan is the one you see.');
   }
 }

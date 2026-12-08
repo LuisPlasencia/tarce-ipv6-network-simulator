@@ -1,6 +1,7 @@
 import { TopologyModel } from '../../topology/topologyModel.js';
 import { RoutingTable } from '../../topology/routing.js';
 import { buildAddressInPrefix } from '../addressing/ipv6Addressing.js';
+import { tr } from '../../i18n/language.js';
 
 const INTERFACE_IDENTIFIERS = [0x1, 0x2];
 
@@ -23,7 +24,7 @@ export function computeSctpPaths(definition, clientId, serverId, failedLinkIds) 
   const client = topology.getNode(clientId);
   const server = topology.getNode(serverId);
   return [primaryRoute, secondaryRoute].filter(Boolean).map((route, routeIndex) => ({
-    label: routeIndex === 0 ? 'principal' : 'secundario',
+    label: routeIndex === 0 ? tr('principal', 'primary') : tr('secundario', 'secondary'),
     nodeIds: route.nodeIds,
     linkIds: route.links.map((link) => link.id),
     hopDelaysMs: route.links.map((link) => link.latencyMs),

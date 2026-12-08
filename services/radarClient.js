@@ -26,7 +26,7 @@ function getBaseUrl() {
 function describeRadarFailure(responseBody, status) {
   var apiErrors = responseBody && Array.isArray(responseBody.errors) ? responseBody.errors : [];
   var apiMessage = apiErrors.map(function(apiError) { return apiError.message; }).filter(Boolean).join('; ');
-  return apiMessage || 'Radar respondió con HTTP ' + status;
+  return apiMessage || 'Radar answered with HTTP ' + status;
 }
 
 async function getRadarResult(path, queryParameters) {

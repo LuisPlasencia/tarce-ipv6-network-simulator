@@ -15,6 +15,7 @@ import { ImmersiveView, FloatingStage, FreezeControl } from '../ui/stageViewMode
 import { describeTransmission } from '../inspection/packetDescription.js';
 import { LEVEL_FEATURES } from '../levels/labLevels.js';
 import { StagePacketInspection } from './stagePacketInspection.js';
+import { tr } from '../../i18n/language.js';
 
 const LANES_BACKGROUND_LINK_COLOR = '#D5DDE6';
 const MAXIMUM_PACKET_SLOWDOWN = 3;
@@ -152,7 +153,7 @@ export class LabStage {
   }
 
   setPlayback({ isRunning, speed }) {
-    this.elements.stagePlayButton.textContent = isRunning ? 'Pausar' : 'Iniciar';
+    this.elements.stagePlayButton.textContent = isRunning ? tr('Pausar', 'Pause') : tr('Iniciar', 'Start');
     this.packetRenderer.setAnimationSlowdown(computePacketSlowdown(speed));
     this.containerOverlay.setPlayback({ isRunning, simulatedSecondsPerRealSecond: speed });
   }
@@ -190,7 +191,7 @@ export class LabStage {
     this.laneOverlay.update(snapshot.links, getSlicePlanView(snapshot.settings.slicePlan).slices);
     if (!this.isSctpLevel) {
       this.topologyView.setNodeAnnotations(
-        Object.fromEntries(Object.entries(snapshot.accesses).map(([accessId, access]) => [accessId, `uso ${Math.round(access.utilization * 100)} %`]))
+        Object.fromEntries(Object.entries(snapshot.accesses).map(([accessId, access]) => [accessId, tr(`uso ${Math.round(access.utilization * 100)} %`, `use ${Math.round(access.utilization * 100)} %`)]))
       );
     }
     const cloudNode = this.topologyDocument.definition.nodes.find((node) => node.type === 'cloud');

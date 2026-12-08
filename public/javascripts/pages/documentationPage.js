@@ -1,9 +1,6 @@
-const DOCUMENTS = {
-  memoria: { title: 'Memoria del proyecto', url: '/docs/Memoria_TARCE.pdf' },
-  conceptos: { title: 'Conceptos tecnológicos', url: '/docs/Conceptos_TARCE.pdf' }
-};
+import { DOCUMENTS, DOCUMENT_ID_ALIASES } from '../documentation/documentCatalog.js';
 
-// Shows one of the two PDFs in the page viewer; ?doc=conceptos opens the guide directly
+// Shows one of the two PDFs in the page viewer; ?doc=concepts opens the guide directly
 function initializeDocumentationPage() {
   const viewer = document.getElementById('document-viewer');
   const viewerTitle = document.getElementById('document-viewer-title');
@@ -14,7 +11,7 @@ function initializeDocumentationPage() {
     if (!documentInfo) {
       return;
     }
-    viewer.src = documentInfo.url;
+    viewer.src = documentInfo.pdfUrl;
     viewer.title = documentInfo.title;
     viewerTitle.textContent = documentInfo.title;
     cards.forEach((card) => card.classList.toggle('is-current', card.dataset.document === documentId));
@@ -29,8 +26,9 @@ function initializeDocumentationPage() {
       viewer.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
-  const requestedDocument = new URLSearchParams(window.location.search).get('doc');
-  showDocument(DOCUMENTS[requestedDocument] ? requestedDocument : 'memoria');
+  const requestedParameter = new URLSearchParams(window.location.search).get('doc');
+  const requestedDocument = DOCUMENT_ID_ALIASES[requestedParameter] || requestedParameter;
+  showDocument(DOCUMENTS[requestedDocument] ? requestedDocument : 'report');
 }
 
 initializeDocumentationPage();

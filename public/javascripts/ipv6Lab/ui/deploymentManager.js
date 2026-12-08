@@ -1,6 +1,7 @@
 import { MICROSERVICES, DEPLOYABLE_IMAGE_IDS, createDefaultImageParameters } from '../catalog/microserviceCatalog.js';
 import { MAXIMUM_DECLARED_REPLICAS } from '../orchestration/manifestCodec.js';
 import { createElement, createSelect, createNumberInput, createLabeledField, clampNumber } from './domElements.js';
+import { tr } from '../../i18n/language.js';
 
 const RESOURCE_LIMITS = {
   cpuMillicores: { minimum: 100, maximum: 8000, step: 100 },
@@ -49,7 +50,7 @@ export class DeploymentManager {
   renderForm(deploymentToEdit) {
     this.editingName = deploymentToEdit ? deploymentToEdit.name : null;
     if (this.routers.length === 0) {
-      this.formContainer.replaceChildren(createElement('p', 'panel-hint', 'Esta red no tiene routers donde desplegar.'));
+      this.formContainer.replaceChildren(createElement('p', 'panel-hint', tr('Esta red no tiene routers donde desplegar.', 'This network has no routers to deploy on.')));
       return;
     }
     const draft = deploymentToEdit
@@ -72,7 +73,7 @@ export class DeploymentManager {
         })
       );
       if (image.parameters.length === 0) {
-        parametersContainer.appendChild(createElement('p', 'panel-hint', 'Esta imagen no tiene parámetros.'));
+        parametersContainer.appendChild(createElement('p', 'panel-hint', tr('Esta imagen no tiene parámetros.', 'This image has no parameters.')));
       }
     };
     imageSelect.addEventListener('change', () => {
@@ -87,7 +88,7 @@ export class DeploymentManager {
     });
     renderParameters();
 
-    const submitButton = createElement('button', 'button button-primary', this.editingName ? `Guardar ${this.editingName}` : 'Desplegar');
+    const submitButton = createElement('button', 'button button-primary', this.editingName ? tr(`Guardar ${this.editingName}`, `Save ${this.editingName}`) : tr('Desplegar', 'Deploy'));
     submitButton.type = 'button';
     submitButton.addEventListener('click', () => {
       const image = MICROSERVICES[imageSelect.value];
@@ -115,23 +116,23 @@ export class DeploymentManager {
     const actions = createElement('div', 'plan-actions');
     actions.appendChild(submitButton);
     if (this.editingName) {
-      const cancelButton = createElement('button', 'button', 'Cancelar');
+      const cancelButton = createElement('button', 'button', tr('Cancelar', 'Cancel'));
       cancelButton.type = 'button';
       cancelButton.addEventListener('click', () => this.renderForm(null));
       actions.appendChild(cancelButton);
     }
     const resourcesGrid = createElement('div', 'plan-grid');
     resourcesGrid.append(
-      createLabeledField('Imagen', imageSelect),
+      createLabeledField(tr('Imagen', 'Image'), imageSelect),
       createLabeledField('Router (nodeName)', routerSelect),
-      createLabeledField('Réplicas', replicasInput, 'Cada réplica atiende tráfico por su cuenta.'),
-      createLabeledField('CPU pedida (milicores)', cpuInput),
-      createLabeledField('Memoria pedida (MiB)', memoryInput)
+      createLabeledField(tr('Réplicas', 'Replicas'), replicasInput, tr('Cada réplica atiende tráfico por su cuenta.', 'Each replica serves traffic on its own.')),
+      createLabeledField(tr('CPU pedida (milicores)', 'Requested CPU (millicores)'), cpuInput),
+      createLabeledField(tr('Memoria pedida (MiB)', 'Requested memory (MiB)'), memoryInput)
     );
     this.formContainer.replaceChildren(
-      createElement('h3', 'panel-subtitle', this.editingName ? `Editar ${this.editingName}` : 'Nuevo despliegue'),
+      createElement('h3', 'panel-subtitle', this.editingName ? tr(`Editar ${this.editingName}`, `Edit ${this.editingName}`) : tr('Nuevo despliegue', 'New deployment')),
       resourcesGrid,
-      createElement('h4', 'panel-subtitle', 'Parámetros de la imagen (variables de entorno)'),
+      createElement('h4', 'panel-subtitle', tr('Parámetros de la imagen (variables de entorno)', 'Image parameters (environment variables)')),
       parametersContainer,
       actions
     );
@@ -140,15 +141,15 @@ export class DeploymentManager {
   describeLiveState(deployment) {
     const live = this.liveDeploymentsByName.get(deployment.name);
     if (!live) {
-      return 'Aún no aplicado';
+      return tr('Aún no aplicado', 'Not applied yet');
     }
-    const pending = live.pendingReplicas > 0 ? ` · ${live.pendingReplicas} pendiente(s) por falta de recursos` : '';
-    return `${live.readyReplicas}/${deployment.replicas} réplicas listas${pending}`;
+    const pending = live.pendingReplicas > 0 ? tr(` · ${live.pendingReplicas} pendiente(s) por falta de recursos`, ` · ${live.pendingReplicas} pending for lack of resources`) : '';
+    return tr(`${live.readyReplicas}/${deployment.replicas} réplicas listas${pending}`, `${live.readyReplicas}/${deployment.replicas} replicas ready${pending}`);
   }
 
   renderList() {
     if (this.declaredDeployments.length === 0) {
-      this.listContainer.replaceChildren(createElement('p', 'panel-hint', 'No hay despliegues declarados.'));
+      this.listContainer.replaceChildren(createElement('p', 'panel-hint', tr('No hay despliegues declarados.', 'There are no declared deployments.')));
       return;
     }
     this.listContainer.replaceChildren(
@@ -160,19 +161,19 @@ export class DeploymentManager {
         const parameterText = image.parameters.map((parameter) => `${parameter.environmentVariable}=${deployment.parameters?.[parameter.id] ?? parameter.defaultValue}`).join(' ');
         card.append(
           createElement('strong', '', deployment.name),
-          createElement('span', '', `${image.label} en ${router ? router.label : deployment.nodeId}`),
-          createElement('span', 'panel-hint', `${deployment.cpuMillicores ?? image.cpuMillicores} m CPU · ${deployment.memoryMiB ?? image.memoryMiB} MiB por réplica${parameterText ? ` · ${parameterText}` : ''}`),
+          createElement('span', '', tr(`${image.label} en ${router ? router.label : deployment.nodeId}`, `${image.label} on ${router ? router.label : deployment.nodeId}`)),
+          createElement('span', 'panel-hint', tr(`${deployment.cpuMillicores ?? image.cpuMillicores} m CPU · ${deployment.memoryMiB ?? image.memoryMiB} MiB por réplica${parameterText ? ` · ${parameterText}` : ''}`, `${deployment.cpuMillicores ?? image.cpuMillicores} m CPU · ${deployment.memoryMiB ?? image.memoryMiB} MiB per replica${parameterText ? ` · ${parameterText}` : ''}`)),
           createElement('span', 'deployment-status', this.describeLiveState(deployment))
         );
         const actions = createElement('div', 'plan-actions');
         const buttons = [
-          ['−', 'Quitar una réplica', () => this.changeReplicas(deployment.name, -1)],
-          ['+', 'Añadir una réplica', () => this.changeReplicas(deployment.name, 1)],
-          ['Editar', 'Editar el despliegue', () => this.renderForm(deployment)],
-          ['Borrar', 'Borrar el despliegue', () => this.removeDeployment(deployment.name)]
+          ['−', tr('Quitar una réplica', 'Remove a replica'), () => this.changeReplicas(deployment.name, -1)],
+          ['+', tr('Añadir una réplica', 'Add a replica'), () => this.changeReplicas(deployment.name, 1)],
+          [tr('Editar', 'Edit'), tr('Editar el despliegue', 'Edit the deployment'), () => this.renderForm(deployment)],
+          [tr('Borrar', 'Delete'), tr('Borrar el despliegue', 'Delete the deployment'), () => this.removeDeployment(deployment.name)]
         ];
         for (const [text, title, handler] of buttons) {
-          const button = createElement('button', text === 'Borrar' ? 'tool-button tool-button-danger' : 'tool-button', text);
+          const button = createElement('button', text === tr('Borrar', 'Delete') ? 'tool-button tool-button-danger' : 'tool-button', text);
           button.type = 'button';
           button.title = title;
           button.addEventListener('click', handler);

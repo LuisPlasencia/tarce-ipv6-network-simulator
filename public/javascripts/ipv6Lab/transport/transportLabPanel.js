@@ -2,6 +2,7 @@ import { TRANSPORT_PROTOCOLS, TRANSPORT_STREAMS, SEGMENT_STATUSES, PATH_RECOVERY
 import { TransportComparison } from './transportSimulation.js';
 import { computeMultihomedPaths, applyNetworkConditions } from './transportPaths.js';
 import { renderSignalingLadder } from '../ui/signalingLadder.js';
+import { tr } from '../../i18n/language.js';
 
 const ChartLibrary = globalThis.Chart;
 const ROUND_INTERVAL_MS = 700;
@@ -15,16 +16,16 @@ const STATUS_COLORS = {
   [SEGMENT_STATUSES.LOST]: '#C62828'
 };
 const STATUS_LABELS = {
-  [SEGMENT_STATUSES.DELIVERED]: 'entregado',
-  [SEGMENT_STATUSES.RETRANSMITTED]: 'retransmitido',
-  [SEGMENT_STATUSES.BLOCKED]: 'retenido por HOL',
-  [SEGMENT_STATUSES.LOST]: 'perdido'
+  [SEGMENT_STATUSES.DELIVERED]: tr('entregado', 'delivered'),
+  [SEGMENT_STATUSES.RETRANSMITTED]: tr('retransmitido', 'retransmitted'),
+  [SEGMENT_STATUSES.BLOCKED]: tr('retenido por HOL', 'held by HOL'),
+  [SEGMENT_STATUSES.LOST]: tr('perdido', 'lost')
 };
 const PROTOCOL_COLORS = { sctp: '#F08A5D', tcp: '#1B2A3A', quic: '#2A9D8F', udp: '#B5651D' };
 const WINDOW_NOTES = {
-  [PATH_RECOVERY.MULTIHOMING]: 'SCTP mantiene una ventana por camino: el secundario conserva la suya y el failover no empieza de cero.',
-  [PATH_RECOVERY.MIGRATION]: 'QUIC reinicia la ventana al migrar (RFC 9000, 9.4): el camino nuevo puede tener otra capacidad.',
-  [PATH_RECOVERY.ROUTING]: 'Arranque lento, crecimiento lineal y reducción a la mitad con cada pérdida (diente de sierra).'
+  [PATH_RECOVERY.MULTIHOMING]: tr('SCTP mantiene una ventana por camino: el secundario conserva la suya y el failover no empieza de cero.', 'SCTP keeps one window per path: the secondary keeps its own and failover does not start from zero.'),
+  [PATH_RECOVERY.MIGRATION]: tr('QUIC reinicia la ventana al migrar (RFC 9000, 9.4): el camino nuevo puede tener otra capacidad.', 'QUIC resets the window when migrating (RFC 9000, 9.4): the new path may have a different capacity.'),
+  [PATH_RECOVERY.ROUTING]: tr('Arranque lento, crecimiento lineal y reducción a la mitad con cada pérdida (diente de sierra).', 'Slow start, linear growth and halving on every loss (sawtooth).')
 };
 
 function createSvgElement(tagName, attributes, textContent) {
@@ -39,7 +40,7 @@ function createSvgElement(tagName, attributes, textContent) {
 }
 
 function formatMs(value) {
-  return value === null || value === undefined ? '—' : `${value.toFixed(1).replace('.', ',')} ms`;
+  return value === null || value === undefined ? '—' : tr(`${value.toFixed(1).replace('.', ',')} ms`, `${value.toFixed(1)} ms`);
 }
 
 // SCTP vs TCP vs QUIC vs UDP over two real paths of the lab network: handshake, streams and HOL, congestion window, failover
@@ -92,8 +93,8 @@ export class TransportLabPanel {
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { title: { display: true, text: 'Ronda (RTT)' } },
-          y: { title: { display: true, text: 'Ventana (segmentos)' }, beginAtZero: true }
+          x: { title: { display: true, text: tr('Ronda (RTT)', 'Round (RTT)') } },
+          y: { title: { display: true, text: tr('Ventana (segmentos)', 'Window (segments)') }, beginAtZero: true }
         },
         plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } }
       }
@@ -172,7 +173,7 @@ export class TransportLabPanel {
   renderCutButton() {
     const primaryPath = this.paths[0];
     const isFailed = Boolean(primaryPath) && primaryPath.linkIds.some((linkId) => this.failedLinkIds.has(linkId));
-    this.elements.cutButton.textContent = isFailed ? 'Restaurar camino principal' : 'Cortar camino principal';
+    this.elements.cutButton.textContent = isFailed ? tr('Restaurar camino principal', 'Restore primary path') : tr('Cortar camino principal', 'Cut primary path');
     this.elements.cutButton.disabled = !primaryPath;
   }
 
@@ -187,7 +188,7 @@ export class TransportLabPanel {
     );
     this.renderHandshake(protocol);
     if (!this.comparison) {
-      this.elements.pathsContainer.textContent = 'No hay ruta entre los extremos elegidos.';
+      this.elements.pathsContainer.textContent = tr('No hay ruta entre los extremos elegidos.', 'There is no route between the chosen endpoints.');
       return;
     }
     const summaries = this.comparison.getSummaries();
@@ -199,7 +200,7 @@ export class TransportLabPanel {
     this.elements.eventsList.replaceChildren(
       ...[...summary.events].reverse().map((event) => {
         const item = document.createElement('li');
-        item.textContent = `Ronda ${event.round}: ${event.text}`;
+        item.textContent = tr(`Ronda ${event.round}: ${event.text}`, `Round ${event.round}: ${event.text}`);
         return item;
       })
     );
@@ -208,9 +209,9 @@ export class TransportLabPanel {
   renderHandshake(protocol) {
     const messages = protocol.handshake.length
       ? protocol.handshake.map((step) => ({ fromRole: step.from, toRole: step.from === 'client' ? 'server' : 'client', message: step.message, detail: step.detail }))
-      : [{ fromRole: 'client', toRole: 'server', message: 'Datagrama con datos (sin negociación previa)', detail: '' }];
-    const sourceLabel = this.elements.sourceSelect.selectedOptions[0] ? this.elements.sourceSelect.selectedOptions[0].textContent : 'Extremo A';
-    const destinationLabel = this.elements.destinationSelect.selectedOptions[0] ? this.elements.destinationSelect.selectedOptions[0].textContent : 'Extremo B';
+      : [{ fromRole: 'client', toRole: 'server', message: tr('Datagrama con datos (sin negociación previa)', 'Datagram with data (no prior handshake)'), detail: '' }];
+    const sourceLabel = this.elements.sourceSelect.selectedOptions[0] ? this.elements.sourceSelect.selectedOptions[0].textContent : tr('Extremo A', 'Endpoint A');
+    const destinationLabel = this.elements.destinationSelect.selectedOptions[0] ? this.elements.destinationSelect.selectedOptions[0].textContent : tr('Extremo B', 'Endpoint B');
     renderSignalingLadder(this.elements.handshakeContainer, {
       lanes: { client: sourceLabel, server: destinationLabel },
       messages,
@@ -236,11 +237,11 @@ export class TransportLabPanel {
         card.className = `path-card ${pathSummary.isUp ? '' : 'is-down'} ${isActive ? 'is-active' : ''}`;
         const usesPath = TRANSPORT_PROTOCOLS[this.selectedProtocolId].pathRecovery !== PATH_RECOVERY.ROUTING || pathIndex === 0 || isActive;
         card.innerHTML = '<strong></strong><span></span><small></small>';
-        card.querySelector('strong').textContent = `Camino ${path.label}${isActive ? ' · activo' : ''}${pathSummary.isUp ? '' : ' · caído'}`;
+        card.querySelector('strong').textContent = tr(`Camino ${path.label}${isActive ? ' · activo' : ''}${pathSummary.isUp ? '' : ' · caído'}`, `Path ${path.label}${isActive ? ' · active' : ''}${pathSummary.isUp ? '' : ' · down'}`);
         card.querySelector('span').textContent = path.nodeIds.join(' → ');
         card.querySelector('small').textContent = usesPath
-          ? `RTT ${formatMs(pathSummary.roundTripMs)} · pérdidas ${(pathSummary.lossProbability * 100).toFixed(2).replace('.', ',')} %`
-          : 'Sin uso: este protocolo solo tiene el camino que le dé el encaminamiento IP.';
+          ? tr(`RTT ${formatMs(pathSummary.roundTripMs)} · pérdidas ${(pathSummary.lossProbability * 100).toFixed(2).replace('.', ',')} %`, `RTT ${formatMs(pathSummary.roundTripMs)} · loss ${(pathSummary.lossProbability * 100).toFixed(2)} %`)
+          : tr('Sin uso: este protocolo solo tiene el camino que le dé el encaminamiento IP.', 'Unused: this protocol only has the path IP routing gives it.');
         return card;
       })
     );
@@ -253,7 +254,7 @@ export class TransportLabPanel {
     const rowHeight = 34;
     const width = labelWidth + VISIBLE_ROUNDS * columnWidth;
     const lanesHeight = TRANSPORT_STREAMS.length * rowHeight + 22;
-    const svg = createSvgElement('svg', { viewBox: `0 0 ${width} ${lanesHeight + 18}`, class: 'stream-lanes', role: 'img', 'aria-label': 'Segmentos por flujo y ronda' });
+    const svg = createSvgElement('svg', { viewBox: `0 0 ${width} ${lanesHeight + 18}`, class: 'stream-lanes', role: 'img', 'aria-label': tr('Segmentos por flujo y ronda', 'Segments per flow and round') });
     Object.entries(STATUS_LABELS).forEach(([status, label], statusIndex) => {
       const legendX = labelWidth + statusIndex * 140;
       svg.appendChild(createSvgElement('rect', { x: legendX, y: lanesHeight + 4, width: 8, height: 8, rx: 1, fill: STATUS_COLORS[status] }));
@@ -292,11 +293,11 @@ export class TransportLabPanel {
     const protocol = TRANSPORT_PROTOCOLS[this.selectedProtocolId];
     if (!protocol.isReliable) {
       this.windowChart.data.datasets = [];
-      this.elements.windowNote.textContent = 'UDP no tiene ventana de congestión: envía lo que le da la aplicación aunque se pierda.';
+      this.elements.windowNote.textContent = tr('UDP no tiene ventana de congestión: envía lo que le da la aplicación aunque se pierda.', 'UDP has no congestion window: it sends whatever the application gives it even if it is lost.');
     } else {
       const pathCount = protocol.pathRecovery === PATH_RECOVERY.ROUTING ? 1 : summary.paths.length;
       this.windowChart.data.datasets = summary.paths.slice(0, pathCount).map((path, pathIndex) => ({
-        label: `cwnd camino ${path.label}`,
+        label: tr(`cwnd camino ${path.label}`, `cwnd path ${path.label}`),
         data: history.map((entry) => entry.windows[pathIndex]),
         borderColor: pathIndex === 0 ? PROTOCOL_COLORS[this.selectedProtocolId] : '#7A8794',
         borderDash: pathIndex === 0 ? [] : [5, 4],

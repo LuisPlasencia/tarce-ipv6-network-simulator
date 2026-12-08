@@ -1,5 +1,6 @@
 import { SeededRandom } from '../../shared/seededRandom.js';
 import { TRANSPORT_PROTOCOLS, TRANSPORT_STREAMS, SEGMENT_STATUSES, PATH_RECOVERY } from './transportProtocols.js';
+import { tr } from '../../i18n/language.js';
 
 const INITIAL_CONGESTION_WINDOW = 4;
 const INITIAL_SLOW_START_THRESHOLD = 24;
@@ -77,14 +78,14 @@ class TransportConnection {
       path.slowStartThreshold = Math.max(2, Math.floor(path.congestionWindow / 2));
       path.congestionWindow = 1;
       if (path.consecutiveTimeouts <= SCTP_PATH_MAXIMUM_RETRANSMISSIONS) {
-        this.addEvent(`Retransmisión ${path.consecutiveTimeouts}/${SCTP_PATH_MAXIMUM_RETRANSMISSIONS} sin respuesta en el camino ${path.label}.`);
+        this.addEvent(tr(`Retransmisión ${path.consecutiveTimeouts}/${SCTP_PATH_MAXIMUM_RETRANSMISSIONS} sin respuesta en el camino ${path.label}.`, `Retransmission ${path.consecutiveTimeouts}/${SCTP_PATH_MAXIMUM_RETRANSMISSIONS} unanswered on path ${path.label}.`));
       }
       const alternativeIndex = this.paths.findIndex((candidate, index) => index !== this.activePathIndex && candidate.isUp);
       if (path.consecutiveTimeouts >= SCTP_PATH_MAXIMUM_RETRANSMISSIONS && alternativeIndex >= 0) {
         this.activePathIndex = alternativeIndex;
-        this.addEvent(`Failover: la asociación pasa al camino ${this.paths[alternativeIndex].label} sin cerrar la sesión.`);
+        this.addEvent(tr(`Failover: la asociación pasa al camino ${this.paths[alternativeIndex].label} sin cerrar la sesión.`, `Failover: the association moves to path ${this.paths[alternativeIndex].label} without closing the session.`));
       } else if (path.consecutiveTimeouts === SCTP_PATH_MAXIMUM_RETRANSMISSIONS) {
-        this.addEvent('No hay otro camino disponible: el multihoming no puede ayudar y la asociación queda a la espera de que vuelva el enlace.');
+        this.addEvent(tr('No hay otro camino disponible: el multihoming no puede ayudar y la asociación queda a la espera de que vuelva el enlace.', 'There is no other path available: multihoming cannot help and the association waits for the link to come back.'));
       }
       return;
     }
@@ -94,7 +95,7 @@ class TransportConnection {
     }
     if (!this.isRerouted && this.roundsOnBrokenPath >= ROUTING_CONVERGENCE_ROUNDS && this.paths[1] && this.paths[1].isUp) {
       this.isRerouted = true;
-      this.addEvent(`El IGP reconverge tras ${ROUTING_CONVERGENCE_ROUNDS} RTT: ${this.protocolId.toUpperCase()} sigue por otra ruta${this.isReliable ? ' empezando de nuevo con ventana 1' : ''}.`);
+      this.addEvent(tr(`El IGP reconverge tras ${ROUTING_CONVERGENCE_ROUNDS} RTT: ${this.protocolId.toUpperCase()} sigue por otra ruta${this.isReliable ? ' empezando de nuevo con ventana 1' : ''}.`, `The IGP reconverges after ${ROUTING_CONVERGENCE_ROUNDS} RTT: ${this.protocolId.toUpperCase()} carries on over another route${this.isReliable ? ' starting again with a window of 1' : ''}.`));
     }
   }
 
@@ -104,21 +105,21 @@ class TransportConnection {
     path.slowStartThreshold = Math.max(2, Math.floor(path.congestionWindow / 2));
     path.congestionWindow = 1;
     if (path.consecutiveTimeouts <= QUIC_PROBE_TIMEOUTS_BEFORE_MIGRATION) {
-      this.addEvent(`PTO ${path.consecutiveTimeouts}/${QUIC_PROBE_TIMEOUTS_BEFORE_MIGRATION}: sin acuse en el camino ${path.label}.`);
+      this.addEvent(tr(`PTO ${path.consecutiveTimeouts}/${QUIC_PROBE_TIMEOUTS_BEFORE_MIGRATION}: sin acuse en el camino ${path.label}.`, `PTO ${path.consecutiveTimeouts}/${QUIC_PROBE_TIMEOUTS_BEFORE_MIGRATION}: no acknowledgement on path ${path.label}.`));
     }
     if (path.consecutiveTimeouts !== QUIC_PROBE_TIMEOUTS_BEFORE_MIGRATION) {
       return;
     }
     const alternativeIndex = this.paths.findIndex((candidate, index) => index !== this.activePathIndex && candidate.isUp);
     if (alternativeIndex < 0) {
-      this.addEvent('No hay otro camino que validar: la conexión espera, sin perder su estado.');
+      this.addEvent(tr('No hay otro camino que validar: la conexión espera, sin perder su estado.', 'There is no other path to validate: the connection waits, without losing its state.'));
       return;
     }
     const newPath = this.paths[alternativeIndex];
     this.activePathIndex = alternativeIndex;
     newPath.congestionWindow = INITIAL_CONGESTION_WINDOW;
     newPath.slowStartThreshold = INITIAL_SLOW_START_THRESHOLD;
-    this.addEvent(`PATH_CHALLENGE / PATH_RESPONSE por el camino ${newPath.label}: la conexión migra con el mismo Connection ID y la ventana reiniciada.`);
+    this.addEvent(tr(`PATH_CHALLENGE / PATH_RESPONSE por el camino ${newPath.label}: la conexión migra con el mismo Connection ID y la ventana reiniciada.`, `PATH_CHALLENGE / PATH_RESPONSE over path ${newPath.label}: the connection migrates with the same Connection ID and a reset window.`));
   }
 
   // Splits the sending budget among streams in round-robin order
@@ -204,7 +205,7 @@ class TransportConnection {
       const standbyPath = this.paths[standbyPathIndex];
       if (standbyPath && !standbyPath.isUp && !this.reportedDownPathIndexes.has(standbyPathIndex)) {
         this.reportedDownPathIndexes.add(standbyPathIndex);
-        this.addEvent(`HEARTBEAT sin respuesta en el camino ${standbyPath.label}: se marca como inactivo.`);
+        this.addEvent(tr(`HEARTBEAT sin respuesta en el camino ${standbyPath.label}: se marca como inactivo.`, `HEARTBEAT unanswered on path ${standbyPath.label}: it is marked inactive.`));
       }
     }
 
@@ -229,7 +230,7 @@ class TransportConnection {
         // QUIC stays on the path it migrated to: nothing tells the client to go back
         if (this.protocol.pathRecovery === PATH_RECOVERY.MULTIHOMING && this.activePathIndex !== 0) {
           this.activePathIndex = 0;
-          this.addEvent('El HEARTBEAT vuelve a responder: la asociación regresa al camino principal.');
+          this.addEvent(tr('El HEARTBEAT vuelve a responder: la asociación regresa al camino principal.', 'The HEARTBEAT answers again: the association returns to the primary path.'));
         }
       }
     }
@@ -249,7 +250,7 @@ class TransportConnection {
       protocolId: this.protocolId,
       round: this.round,
       elapsedMs: this.elapsedMs,
-      activePathLabel: this.choosesOwnPath ? this.getActivePath().label : (this.getEffectivePathForSingleHomed() || { label: 'sin ruta' }).label,
+      activePathLabel: this.choosesOwnPath ? this.getActivePath().label : (this.getEffectivePathForSingleHomed() || { label: tr('sin ruta', 'no route') }).label,
       paths: this.paths.map((path) => ({ label: path.label, isUp: path.isUp, congestionWindow: path.congestionWindow, roundTripMs: path.roundTripMs, lossProbability: path.lossProbability })),
       statsByStream: this.statsByStream.map((stats) => ({
         ...stats,

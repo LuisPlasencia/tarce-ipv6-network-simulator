@@ -2,6 +2,7 @@ import { CONTROL_PROTOCOLS, CONTROL_ROLES, USER_PLANE_ENCAPSULATIONS } from '../
 import { TRAFFIC_TYPES } from '../catalog/trafficTypes.js';
 import { getSlicePlanView } from '../catalog/slicePlan.js';
 import { renderSignalingLadder } from './signalingLadder.js';
+import { DECIMAL_SEPARATOR, tr } from '../../i18n/language.js';
 
 const LADDER_MESSAGE_COUNT = 12;
 
@@ -50,11 +51,11 @@ export class ControlPlanePanel {
         return createRow([
           trafficType.label,
           trafficType.application,
-          `${trafficType.transport.name} sobre ${trafficType.transport.layer4} ${trafficType.transport.port}`,
+          tr(`${trafficType.transport.name} sobre ${trafficType.transport.layer4} ${trafficType.transport.port}`, `${trafficType.transport.name} over ${trafficType.transport.layer4} ${trafficType.transport.port}`),
           `${slice.label} · ${slice.dscpName}`
         ]);
       }),
-      createRow(['Túnel 5G', USER_PLANE_ENCAPSULATIONS.gtpu.label, USER_PLANE_ENCAPSULATIONS.gtpu.transport, 'Hereda el marcado del paquete interior'])
+      createRow([tr('Túnel 5G', '5G tunnel'), USER_PLANE_ENCAPSULATIONS.gtpu.label, USER_PLANE_ENCAPSULATIONS.gtpu.transport, tr('Hereda el marcado del paquete interior', 'Inherits the marking of the inner packet')])
     );
   }
 
@@ -65,8 +66,8 @@ export class ControlPlanePanel {
     this.summaryElement.innerHTML = '<span class="plane-bar"><span class="plane-bar-control"></span></span><span class="plane-text"></span>';
     this.summaryElement.querySelector('.plane-bar-control').style.width = `${Math.max(0.5, controlPercent)}%`;
     this.summaryElement.querySelector('.plane-text').textContent =
-      `Últimos ${controlSnapshot.byteWindowSeconds} s: plano de control ${formatBytes(control)} frente a plano de usuario ${formatBytes(user)}. ` +
-      `La señalización es el ${controlPercent.toFixed(4).replace('.', ',')} % de los bytes, pero sin ella no hay rutas, slices ni sesiones.`;
+      tr(`Últimos ${controlSnapshot.byteWindowSeconds} s: plano de control ${formatBytes(control)} frente a plano de usuario ${formatBytes(user)}. `, `Last ${controlSnapshot.byteWindowSeconds} s: control plane ${formatBytes(control)} versus user plane ${formatBytes(user)}. `) +
+      tr(`La señalización es el ${controlPercent.toFixed(4).replace('.', DECIMAL_SEPARATOR)} % de los bytes, pero sin ella no hay rutas, slices ni sesiones.`, `Signalling is ${controlPercent.toFixed(4).replace('.', DECIMAL_SEPARATOR)} % of the bytes, but without it there are no routes, slices or sessions.`);
 
     this.controlTableBody.replaceChildren(
       ...Object.entries(CONTROL_PROTOCOLS).map(([protocolId, protocol]) => {

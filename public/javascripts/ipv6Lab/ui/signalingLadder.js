@@ -1,3 +1,5 @@
+import { tr } from '../../i18n/language.js';
+
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 const LANE_HEADER_HEIGHT = 34;
 const ROW_HEIGHT = 30;
@@ -20,7 +22,7 @@ export function renderSignalingLadder(containerElement, { lanes, messages, descr
   const laneSpacing = (width - SIDE_MARGIN * 2) / Math.max(1, laneIds.length - 1);
   const laneX = Object.fromEntries(laneIds.map((laneId, laneIndex) => [laneId, SIDE_MARGIN + laneIndex * laneSpacing]));
   const height = LANE_HEADER_HEIGHT + Math.max(1, messages.length) * ROW_HEIGHT + 10;
-  const svg = createSvgElement('svg', { viewBox: `0 0 ${width} ${height}`, class: 'ladder-diagram', role: 'img', 'aria-label': 'Diagrama de secuencia de mensajes' });
+  const svg = createSvgElement('svg', { viewBox: `0 0 ${width} ${height}`, class: 'ladder-diagram', role: 'img', 'aria-label': tr('Diagrama de secuencia de mensajes', 'Message sequence diagram') });
   const definitions = createSvgElement('defs', {});
   const marker = createSvgElement('marker', { id: `arrow-${containerElement.id}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' });
   marker.appendChild(createSvgElement('path', { d: 'M0 0 L10 5 L0 10 z', fill: 'context-stroke' }));

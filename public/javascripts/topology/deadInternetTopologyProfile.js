@@ -7,6 +7,7 @@ import {
   SERVER_SERVICES,
   DEFAULT_SERVER_SERVICE
 } from './networkCatalog.js';
+import { tr } from '../i18n/language.js';
 
 // Topology rules of the dead Internet simulator (IPv4 access subnets that host agent populations)
 export const DEAD_INTERNET_TOPOLOGY_PROFILE = {
@@ -23,9 +24,9 @@ export const DEAD_INTERNET_TOPOLOGY_PROFILE = {
       case 'access': {
         const technology = ACCESS_TECHNOLOGIES[DEFAULT_ACCESS_TECHNOLOGY];
         return {
-          id: createUniqueId('acceso-'),
+          id: createUniqueId(tr('acceso-', 'access-')),
           type: 'access',
-          label: `Acceso ${technology.label}`,
+          label: tr(`Acceso ${technology.label}`, `${technology.label} access`),
           accessTechnology: DEFAULT_ACCESS_TECHNOLOGY,
           subnet: suggestAccessSubnet(definition),
           hostedAgentClasses: [...technology.defaultHostedClasses]
@@ -33,7 +34,7 @@ export const DEAD_INTERNET_TOPOLOGY_PROFILE = {
       }
       case 'server':
         return {
-          id: createUniqueId('servidor-'),
+          id: createUniqueId(tr('servidor-', 'server-')),
           type: 'server',
           label: SERVER_SERVICES[DEFAULT_SERVER_SERVICE].label,
           service: DEFAULT_SERVER_SERVICE,

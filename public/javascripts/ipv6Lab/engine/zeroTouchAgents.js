@@ -2,13 +2,14 @@ import { hasServiceLevelAgreement } from '../catalog/sliceCatalog.js';
 import { getSlicePlanView } from '../catalog/slicePlan.js';
 import { MICROSERVICES, createDefaultImageParameters } from '../catalog/microserviceCatalog.js';
 import { createDefaultAgentConfiguration, describeGuardrails } from '../catalog/agentConfiguration.js';
+import { tr } from '../../i18n/language.js';
 
 const CARD_LIMIT = 25;
 
 export const AGENTS = {
-  orchestration: { label: 'Agente de orquestación', podId: 'orchestration-agent' },
-  qos: { label: 'Agente de slicing y QoS', podId: 'qos-agent' },
-  trafficEngineering: { label: 'Agente de encaminamiento', podId: 'traffic-engineering-agent' }
+  orchestration: { label: tr('Agente de orquestación', 'Orchestration agent'), podId: 'orchestration-agent' },
+  qos: { label: tr('Agente de slicing y QoS', 'Slicing and QoS agent'), podId: 'qos-agent' },
+  trafficEngineering: { label: tr('Agente de encaminamiento', 'Routing agent'), podId: 'traffic-engineering-agent' }
 };
 
 function formatMs(value) {
@@ -40,7 +41,7 @@ function computeVideoDemandOnLink(trafficState, linkId) {
 
 function describeSliceState(trafficState, slice) {
   const summary = trafficState.slices[slice.id];
-  return `${slice.label} cumple el SLA en el ${summary.compliancePercent.toFixed(0)} % de su tráfico (latencia media ${formatMs(summary.latencyMs)}, objetivo ${slice.latencyTargetMs} ms; pérdidas ${summary.lossPercent.toFixed(2)} %)`;
+  return tr(`${slice.label} cumple el SLA en el ${summary.compliancePercent.toFixed(0)} % de su tráfico (latencia media ${formatMs(summary.latencyMs)}, objetivo ${slice.latencyTargetMs} ms; pérdidas ${summary.lossPercent.toFixed(2)} %)`, `${slice.label} meets the SLA for ${summary.compliancePercent.toFixed(0)} % of its traffic (mean latency ${formatMs(summary.latencyMs)}, target ${slice.latencyTargetMs} ms; loss ${summary.lossPercent.toFixed(2)} %)`);
 }
 
 // Zero-touch closed loop: observe telemetry → reason → act through a closed action catalogue → verify → roll back if needed.
@@ -161,9 +162,9 @@ export class ZeroTouchAgents {
     this.addCard({
       agent: AGENTS.orchestration,
       ruleId: 'crash',
-      observation: `${image.label} se ha caído en ${router.label}.`,
-      reasoning: 'Kubernetes reinicia el contenedor por sí solo; mientras tanto el tráfico pierde el efecto de esa aplicación de red.',
-      action: 'Sin acción: vigilar el SLA hasta que el contenedor vuelva a estar en ejecución.',
+      observation: tr(`${image.label} se ha caído en ${router.label}.`, `${image.label} has crashed on ${router.label}.`),
+      reasoning: tr('Kubernetes reinicia el contenedor por sí solo; mientras tanto el tráfico pierde el efecto de esa aplicación de red.', 'Kubernetes restarts the container on its own; meanwhile the traffic loses the effect of that network application.'),
+      action: tr('Sin acción: vigilar el SLA hasta que el contenedor vuelva a estar en ejecución.', 'No action: watch the SLA until the container is running again.'),
       status: 'observing'
     });
   }
@@ -186,13 +187,13 @@ export class ZeroTouchAgents {
         agent: AGENTS.orchestration,
         ruleId: 'edge-upf',
         cooldownKey: `edge-upf:${access.id}`,
-        observation: `${access.label} pide UPF de borde para ${sliceNames}, pero no hay ninguno: el plano de usuario viaja al núcleo central (+${access.fiveG.centralUpfLatencyMs} ms).`,
-        reasoning: 'Un UPF en el router de borde acorta el camino de los paquetes y es un contenedor pequeño (1 CPU, 1 GiB).',
-        action: `Kubernetes: desplegar upf-edge en ${router.label}; al arrancar, PFCP para re-anclar las sesiones.`,
-        apply: () => this.cluster.deploy('upf-edge', routerId, `UPF de borde para ${access.label}`),
+        observation: tr(`${access.label} pide UPF de borde para ${sliceNames}, pero no hay ninguno: el plano de usuario viaja al núcleo central (+${access.fiveG.centralUpfLatencyMs} ms).`, `${access.label} asks for an edge UPF for ${sliceNames}, but there is none: the user plane travels to the central core (+${access.fiveG.centralUpfLatencyMs} ms).`),
+        reasoning: tr('Un UPF en el router de borde acorta el camino de los paquetes y es un contenedor pequeño (1 CPU, 1 GiB).', 'A UPF on the edge router shortens the packets\' path and is a small container (1 CPU, 1 GiB).'),
+        action: tr(`Kubernetes: desplegar upf-edge en ${router.label}; al arrancar, PFCP para re-anclar las sesiones.`, `Kubernetes: deploy upf-edge on ${router.label}; once started, PFCP to re-anchor the sessions.`),
+        apply: () => this.cluster.deploy('upf-edge', routerId, tr(`UPF de borde para ${access.label}`, `Edge UPF for ${access.label}`)),
         verify: () => {
           if (!this.cluster.isRunning('upf-edge', routerId)) {
-            return { isPending: true, passed: false, text: 'El contenedor no llegó a arrancar.' };
+            return { isPending: true, passed: false, text: tr('El contenedor no llegó a arrancar.', 'The container never started.') };
           }
           this.controlPlane.send({
             protocolId: 'pfcp',
@@ -201,10 +202,10 @@ export class ZeroTouchAgents {
             nodeId: routerId,
             direction: 'down',
             message: 'SESSION MODIFICATION REQUEST',
-            detail: `Re-anclar ${sliceNames} de ${access.label} en el UPF de ${router.label}`,
+            detail: tr(`Re-anclar ${sliceNames} de ${access.label} en el UPF de ${router.label}`, `Re-anchor ${sliceNames} of ${access.label} on the UPF of ${router.label}`),
             payloadBytes: 180
           });
-          return { passed: true, text: `UPF de borde en ejecución en ${router.label}: ${sliceNames} ya no pasan por el núcleo central.` };
+          return { passed: true, text: tr(`UPF de borde en ejecución en ${router.label}: ${sliceNames} ya no pasan por el núcleo central.`, `Edge UPF running on ${router.label}: ${sliceNames} no longer go through the central core.`) };
         }
       };
     }
@@ -223,16 +224,16 @@ export class ZeroTouchAgents {
     return {
       agent: AGENTS.qos,
       ruleId: 'activate-slicing',
-      observation: describeSliceState(trafficState, worstSlice) + ` con ${previousMode === 'none' ? 'una cola compartida' : 'solo prioridades DiffServ'}.`,
+      observation: describeSliceState(trafficState, worstSlice) + tr(` con ${previousMode === 'none' ? 'una cola compartida' : 'solo prioridades DiffServ'}.`, ` with ${previousMode === 'none' ? 'a shared queue' : 'DiffServ priorities only'}.`),
       reasoning:
-        'El tráfico de un servicio está degradando a otro. Reservar capacidad por slice en cada salto aísla los servicios y presta lo que sobre.',
-      action: 'Activar network slicing: FLOW_MOD (DSCP → cola del slice) y METER_MOD con las cuotas en todos los routers.',
+        tr('El tráfico de un servicio está degradando a otro. Reservar capacidad por slice en cada salto aísla los servicios y presta lo que sobre.', 'One service\'s traffic is degrading another. Reserving capacity per slice on every hop isolates the services and lends whatever is spare.'),
+      action: tr('Activar network slicing: FLOW_MOD (DSCP → cola del slice) y METER_MOD con las cuotas en todos los routers.', 'Turn on network slicing: FLOW_MOD (DSCP → slice queue) and METER_MOD with the shares on every router.'),
       apply: () => this.applySettingsChanges({ slicingMode: 'slicing' }),
       verify: ({ trafficState: currentState }) => {
         const complianceAfter = getCompliance(currentState, worstSlice.id) ?? 100;
         return {
           passed: complianceAfter >= Math.min(complianceThresholdPercent, complianceBefore + minimumImprovementPoints),
-          text: `${worstSlice.label}: cumplimiento del SLA del ${complianceBefore.toFixed(0)} % al ${complianceAfter.toFixed(0)} %.`
+          text: tr(`${worstSlice.label}: cumplimiento del SLA del ${complianceBefore.toFixed(0)} % al ${complianceAfter.toFixed(0)} %.`, `${worstSlice.label}: SLA compliance from ${complianceBefore.toFixed(0)} % to ${complianceAfter.toFixed(0)} %.`)
         };
       },
       rollback: () => this.applySettingsChanges({ slicingMode: previousMode })
@@ -258,15 +259,15 @@ export class ZeroTouchAgents {
     return {
       agent: AGENTS.trafficEngineering,
       ruleId: 'flex-algo',
-      observation: `${describeSliceState(trafficState, lowLatencySlice)}; solo la propagación por la ruta IGP ya suma hasta ${propagationMs.toFixed(1)} ms.`,
-      reasoning: `La ruta IGP minimiza el coste por ancho de banda, no la latencia. Flex-Algo 128 calcula para ${lowLatencySlice.label} la ruta de menor retardo y SRv6 la impone con una lista de segmentos.`,
-      action: `Activar Flex-Algo 128 para DSCP ${lowLatencySlice.dscp}: FLOW_MOD con push de cabecera SRH en los routers.`,
+      observation: tr(`${describeSliceState(trafficState, lowLatencySlice)}; solo la propagación por la ruta IGP ya suma hasta ${propagationMs.toFixed(1)} ms.`, `${describeSliceState(trafficState, lowLatencySlice)}; propagation along the IGP route alone already adds up to ${propagationMs.toFixed(1)} ms.`),
+      reasoning: tr(`La ruta IGP minimiza el coste por ancho de banda, no la latencia. Flex-Algo 128 calcula para ${lowLatencySlice.label} la ruta de menor retardo y SRv6 la impone con una lista de segmentos.`, `The IGP route minimises bandwidth cost, not latency. Flex-Algo 128 computes the lowest-delay route for ${lowLatencySlice.label} and SRv6 enforces it with a segment list.`),
+      action: tr(`Activar Flex-Algo 128 para DSCP ${lowLatencySlice.dscp}: FLOW_MOD con push de cabecera SRH en los routers.`, `Turn on Flex-Algo 128 for DSCP ${lowLatencySlice.dscp}: FLOW_MOD pushing an SRH header on the routers.`),
       apply: () => this.applySettingsChanges({ flexAlgoEnabled: true }),
       verify: ({ trafficState: currentState }) => {
         const complianceAfter = getCompliance(currentState, lowLatencySlice.id) ?? 100;
         return {
           passed: complianceAfter >= compliance + minimumImprovementPoints || complianceAfter >= complianceThresholdPercent,
-          text: `${lowLatencySlice.label}: cumplimiento del ${compliance.toFixed(0)} % al ${complianceAfter.toFixed(0)} % con la ruta de mínima latencia.`
+          text: tr(`${lowLatencySlice.label}: cumplimiento del ${compliance.toFixed(0)} % al ${complianceAfter.toFixed(0)} % con la ruta de mínima latencia.`, `${lowLatencySlice.label}: compliance from ${compliance.toFixed(0)} % to ${complianceAfter.toFixed(0)} % with the lowest-latency route.`)
         };
       },
       rollback: () => this.applySettingsChanges({ flexAlgoEnabled: false })
@@ -326,10 +327,10 @@ export class ZeroTouchAgents {
     return {
       agent: AGENTS.qos,
       ruleId: 'rebalance',
-      observation: `${describeSliceState(trafficState, violatingSlice)}; pierde paquetes en ${linkId}.`,
+      observation: tr(`${describeSliceState(trafficState, violatingSlice)}; pierde paquetes en ${linkId}.`, `${describeSliceState(trafficState, violatingSlice)}; it loses packets on ${linkId}.`),
       reasoning: isMistake
-        ? `(Decisión errónea simulada) Tomar capacidad de ${donorSlice.label} sin comprobar que la necesita.`
-        : `${donorSlice.label} tiene reservado más de lo que usa en ${linkId} (holgura de ${slackBySlice[donorSlice.id].toFixed(0)} puntos).`,
+        ? tr(`(Decisión errónea simulada) Tomar capacidad de ${donorSlice.label} sin comprobar que la necesita.`, `(Simulated wrong decision) Take capacity from ${donorSlice.label} without checking whether it needs it.`)
+        : tr(`${donorSlice.label} tiene reservado más de lo que usa en ${linkId} (holgura de ${slackBySlice[donorSlice.id].toFixed(0)} puntos).`, `${donorSlice.label} has more reserved than it uses on ${linkId} (${slackBySlice[donorSlice.id].toFixed(0)} points of headroom).`),
       action: `METER_MOD: ${violatingSlice.label} ${shares[violatingSlice.id]} → ${newShares[violatingSlice.id]} %, ${donorSlice.label} ${shares[donorSlice.id]} → ${newShares[donorSlice.id]} %.`,
       apply: () => this.applySettingsChanges({ sliceSharePercent: newShares }),
       verify: ({ trafficState: currentState }) => {
@@ -342,13 +343,13 @@ export class ZeroTouchAgents {
         const improved =
           complianceAfter >= complianceBeforeBySlice[violatingSlice.id] + minimumImprovementPoints || complianceAfter >= complianceThresholdPercent;
         if (newlyDegraded.length > 0) {
-          return { passed: false, text: `Guardrail: ${newlyDegraded.map((slice) => slice.label).join(', ')} empeora; se restauran las cuotas anteriores.` };
+          return { passed: false, text: tr(`Guardrail: ${newlyDegraded.map((slice) => slice.label).join(', ')} empeora; se restauran las cuotas anteriores.`, `Guardrail: ${newlyDegraded.map((slice) => slice.label).join(', ')} gets worse; the previous shares are restored.`) };
         }
         return {
           passed: improved,
           text: improved
-            ? `${violatingSlice.label}: cumplimiento del ${complianceBeforeBySlice[violatingSlice.id].toFixed(0)} % al ${complianceAfter.toFixed(0)} %.`
-            : `Sin mejora suficiente en ${violatingSlice.label}; se restauran las cuotas.`
+            ? tr(`${violatingSlice.label}: cumplimiento del ${complianceBeforeBySlice[violatingSlice.id].toFixed(0)} % al ${complianceAfter.toFixed(0)} %.`, `${violatingSlice.label}: compliance from ${complianceBeforeBySlice[violatingSlice.id].toFixed(0)} % to ${complianceAfter.toFixed(0)} %.`)
+            : tr(`Sin mejora suficiente en ${violatingSlice.label}; se restauran las cuotas.`, `Not enough improvement in ${violatingSlice.label}; the shares are restored.`)
         };
       },
       rollback: () => this.applySettingsChanges({ sliceSharePercent: previousShares })
@@ -380,18 +381,18 @@ export class ZeroTouchAgents {
       agent: AGENTS.orchestration,
       ruleId: 'video-cache',
       cooldownKey: `video-cache:${routerId}`,
-      observation: `${linkId} está al ${(utilizationBefore * 100).toFixed(0)} % y al menos el ${videoDominancePercent} % es vídeo.`,
-      reasoning: `Muchos segmentos se repiten entre usuarios: una caché en ${router.label}, el router de borde que más vídeo envía por ese enlace, evitaría cargar el núcleo.`,
-      action: `Kubernetes: desplegar video-cache en ${router.label} (1,5 CPU, 4 GiB).`,
-      apply: () => this.cluster.deploy('video-cache', routerId, `alivia ${linkId}`),
+      observation: tr(`${linkId} está al ${(utilizationBefore * 100).toFixed(0)} % y al menos el ${videoDominancePercent} % es vídeo.`, `${linkId} is at ${(utilizationBefore * 100).toFixed(0)} % and at least ${videoDominancePercent} % is video.`),
+      reasoning: tr(`Muchos segmentos se repiten entre usuarios: una caché en ${router.label}, el router de borde que más vídeo envía por ese enlace, evitaría cargar el núcleo.`, `Many segments repeat across users: a cache on ${router.label}, the edge router sending the most video over that link, would spare the core.`),
+      action: tr(`Kubernetes: desplegar video-cache en ${router.label} (1,5 CPU, 4 GiB).`, `Kubernetes: deploy video-cache on ${router.label} (1.5 CPU, 4 GiB).`),
+      apply: () => this.cluster.deploy('video-cache', routerId, tr(`alivia ${linkId}`, `relieves ${linkId}`)),
       verify: ({ trafficState: currentState }) => {
         if (!this.cluster.isRunning('video-cache', routerId)) {
-          return { isPending: true, passed: false, text: 'La caché no llegó a arrancar.' };
+          return { isPending: true, passed: false, text: tr('La caché no llegó a arrancar.', 'The cache never started.') };
         }
         const utilizationAfter = currentState.linkResults[linkId].utilization;
         return {
           passed: utilizationAfter < utilizationBefore,
-          text: `${linkId}: del ${(utilizationBefore * 100).toFixed(0)} % al ${(utilizationAfter * 100).toFixed(0)} % de utilización.`
+          text: tr(`${linkId}: del ${(utilizationBefore * 100).toFixed(0)} % al ${(utilizationAfter * 100).toFixed(0)} % de utilización.`, `${linkId}: from ${(utilizationBefore * 100).toFixed(0)} % to ${(utilizationAfter * 100).toFixed(0)} % utilisation.`)
         };
       }
     };
@@ -413,17 +414,17 @@ export class ZeroTouchAgents {
         agent: AGENTS.orchestration,
         ruleId: 'iot-gateway',
         cooldownKey: `iot-gateway:${routerId}`,
-        observation: `${router.label} recibe ${iotDemandMbps.toFixed(1)} Mbps de telemetría IoT en miles de mensajes pequeños.`,
-        reasoning: 'Agregar y comprimir los mensajes en el borde reduce la cabecera por mensaje y los bytes hacia el centro de datos.',
-        action: `Kubernetes: desplegar iot-gateway en ${router.label} (0,5 CPU, 512 MiB).`,
-        apply: () => this.cluster.deploy('iot-gateway', routerId, 'agregación de telemetría'),
+        observation: tr(`${router.label} recibe ${iotDemandMbps.toFixed(1)} Mbps de telemetría IoT en miles de mensajes pequeños.`, `${router.label} receives ${iotDemandMbps.toFixed(1)} Mbps of IoT telemetry in thousands of small messages.`),
+        reasoning: tr('Agregar y comprimir los mensajes en el borde reduce la cabecera por mensaje y los bytes hacia el centro de datos.', 'Aggregating and compressing messages at the edge cuts the per-message header and the bytes towards the data centre.'),
+        action: tr(`Kubernetes: desplegar iot-gateway en ${router.label} (0,5 CPU, 512 MiB).`, `Kubernetes: deploy iot-gateway on ${router.label} (0.5 CPU, 512 MiB).`),
+        apply: () => this.cluster.deploy('iot-gateway', routerId, tr('agregación de telemetría', 'telemetry aggregation')),
         verify: () =>
           this.cluster.isRunning('iot-gateway', routerId)
             ? {
                 passed: true,
-                text: `Pasarela IoT en ${router.label}: un ${(100 * (1 - createDefaultImageParameters('iot-gateway').aggregationRatio)).toFixed(0)} % menos de bytes IoT hacia el núcleo.`
+                text: tr(`Pasarela IoT en ${router.label}: un ${(100 * (1 - createDefaultImageParameters('iot-gateway').aggregationRatio)).toFixed(0)} % menos de bytes IoT hacia el núcleo.`, `IoT gateway on ${router.label}: ${(100 * (1 - createDefaultImageParameters('iot-gateway').aggregationRatio)).toFixed(0)} % fewer IoT bytes towards the core.`)
               }
-            : { isPending: true, passed: false, text: 'La pasarela no llegó a arrancar.' }
+            : { isPending: true, passed: false, text: tr('La pasarela no llegó a arrancar.', 'The gateway never started.') }
       };
     }
     return null;
@@ -469,12 +470,12 @@ export class ZeroTouchAgents {
       agent: AGENTS.orchestration,
       ruleId: 'scale-in',
       cooldownKey: `scale-in:${idlePod.id}`,
-      observation: `${image.label} en ${router.label} lleva ${scaleInIdleSeconds} s sin tráfico suficiente.`,
-      reasoning: 'Mantener contenedores ociosos consume CPU y memoria del router que otras funciones podrían necesitar.',
-      action: `Kubernetes: retirar el despliegue ${idlePod.deploymentName} de ${router.label}.`,
+      observation: tr(`${image.label} en ${router.label} lleva ${scaleInIdleSeconds} s sin tráfico suficiente.`, `${image.label} on ${router.label} has gone ${scaleInIdleSeconds} s without enough traffic.`),
+      reasoning: tr('Mantener contenedores ociosos consume CPU y memoria del router que otras funciones podrían necesitar.', 'Keeping idle containers uses router CPU and memory that other functions might need.'),
+      action: tr(`Kubernetes: retirar el despliegue ${idlePod.deploymentName} de ${router.label}.`, `Kubernetes: remove the ${idlePod.deploymentName} deployment from ${router.label}.`),
       apply: () => {
         this.lastNeededTimeByPodId.delete(idlePod.id);
-        this.cluster.deleteDeployment(idlePod.deploymentName, 'sin demanda');
+        this.cluster.deleteDeployment(idlePod.deploymentName, tr('sin demanda', 'no demand'));
       }
     };
   }

@@ -1,23 +1,24 @@
 import { ACCESS_TECHNOLOGIES } from '../catalog/accessTechnologies.js';
 import { MICROSERVICES, CLOUD_PODS, POD_STATE_LABELS } from '../catalog/microserviceCatalog.js';
+import { tr } from '../../i18n/language.js';
 
 const ACCESS_EXPLANATIONS = {
-  ftth: 'Fibra hasta el hogar (GPON). La OLT reserva capacidad por servicio con T-CONT: aislamiento fuerte.',
-  xdsl: 'Par de cobre (VDSL2). Separa servicios por VLAN y prioriza con 802.1p, pero no reserva capacidad.',
-  wifi: 'Medio compartido (WiFi 6). La contienda resta capacidad; WMM prioriza la voz, pero no aísla.',
-  '5g': 'Radio 5G. La estación base (gNB) puede reservar bloques de recursos (PRB) por slice y llevar el tráfico al UPF por un túnel GTP-U.'
+  ftth: tr('Fibra hasta el hogar (GPON). La OLT reserva capacidad por servicio con T-CONT: aislamiento fuerte.', 'Fibre to the home (GPON). The OLT reserves capacity per service with T-CONTs: strong isolation.'),
+  xdsl: tr('Par de cobre (VDSL2). Separa servicios por VLAN y prioriza con 802.1p, pero no reserva capacidad.', 'Copper pair (VDSL2). It separates services by VLAN and prioritises with 802.1p, but does not reserve capacity.'),
+  wifi: tr('Medio compartido (WiFi 6). La contienda resta capacidad; WMM prioriza la voz, pero no aísla.', 'Shared medium (WiFi 6). Contention takes away capacity; WMM prioritises voice, but does not isolate.'),
+  '5g': tr('Radio 5G. La estación base (gNB) puede reservar bloques de recursos (PRB) por slice y llevar el tráfico al UPF por un túnel GTP-U.', '5G radio. The base station (gNB) can reserve resource blocks (PRB) per slice and carry traffic to the UPF through a GTP-U tunnel.')
 };
 
 const CLOUD_POD_EXPLANATIONS = {
-  'sdn-controller': 'Programa los routers por OpenFlow: tablas de flujo y medidores de cada slice.',
-  'orchestration-agent': 'Agente zero-touch que decide qué contenedores desplegar o retirar.',
-  'qos-agent': 'Agente zero-touch que activa el slicing y reequilibra las cuotas.',
-  'traffic-engineering-agent': 'Agente zero-touch que activa Flex-Algo para la slice de baja latencia.',
-  'rule-engine': 'Evalúa las reglas del orquestador del nivel 5 y despliega, escala o retira contenedores.',
-  amf: 'Núcleo 5G: registra los terminales y recibe la señalización NGAP de la gNB.',
-  smf: 'Núcleo 5G: gestiona las sesiones PDU y programa los UPF con PFCP.',
-  nssf: 'Núcleo 5G: decide qué slices puede usar cada terminal.',
-  'image-registry': 'Guarda las imágenes de contenedor que los routers descargan al desplegar.'
+  'sdn-controller': tr('Programa los routers por OpenFlow: tablas de flujo y medidores de cada slice.', 'Programs the routers over OpenFlow: flow tables and meters for each slice.'),
+  'orchestration-agent': tr('Agente zero-touch que decide qué contenedores desplegar o retirar.', 'Zero-touch agent that decides which containers to deploy or remove.'),
+  'qos-agent': tr('Agente zero-touch que activa el slicing y reequilibra las cuotas.', 'Zero-touch agent that turns slicing on and rebalances the shares.'),
+  'traffic-engineering-agent': tr('Agente zero-touch que activa Flex-Algo para la slice de baja latencia.', 'Zero-touch agent that turns on Flex-Algo for the low-latency slice.'),
+  'rule-engine': tr('Evalúa las reglas del orquestador del nivel 5 y despliega, escala o retira contenedores.', 'Evaluates the level 5 orchestrator rules and deploys, scales or removes containers.'),
+  amf: tr('Núcleo 5G: registra los terminales y recibe la señalización NGAP de la gNB.', '5G core: registers terminals and receives NGAP signalling from the gNB.'),
+  smf: tr('Núcleo 5G: gestiona las sesiones PDU y programa los UPF con PFCP.', '5G core: manages PDU sessions and programs the UPFs with PFCP.'),
+  nssf: tr('Núcleo 5G: decide qué slices puede usar cada terminal.', '5G core: decides which slices each terminal may use.'),
+  'image-registry': tr('Guarda las imágenes de contenedor que los routers descargan al desplegar.', 'Stores the container images the routers pull when deploying.')
 };
 
 // Tooltip content for the nodes of the IPv6 lab graph
@@ -25,8 +26,8 @@ export function describeLabNode(node) {
   if (node.type === 'router') {
     return {
       title: `Router ${node.label}`,
-      fullName: `${node.cpuMillicores} m de CPU · ${node.memoryMiB} MiB`,
-      explanation: 'Reenvía por prefijo más largo, aplica la cola de cada slice y, si tiene recursos, ejecuta contenedores como nodo de Kubernetes.',
+      fullName: tr(`${node.cpuMillicores} m de CPU · ${node.memoryMiB} MiB`, `${node.cpuMillicores} m of CPU · ${node.memoryMiB} MiB`),
+      explanation: tr('Reenvía por prefijo más largo, aplica la cola de cada slice y, si tiene recursos, ejecuta contenedores como nodo de Kubernetes.', 'Forwards by longest prefix, applies each slice\'s queue and, if it has resources, runs containers as a Kubernetes node.'),
       chapter: 5
     };
   }
@@ -34,24 +35,24 @@ export function describeLabNode(node) {
     const technology = ACCESS_TECHNOLOGIES[node.accessTechnology];
     return {
       title: node.label,
-      fullName: `acceso ${technology ? technology.label : ''} · ${node.capacityMbps} Mbps`,
-      explanation: ACCESS_EXPLANATIONS[node.accessTechnology] || 'Red de acceso.',
+      fullName: tr(`acceso ${technology ? technology.label : ''} · ${node.capacityMbps} Mbps`, `${technology ? technology.label : ''} access · ${node.capacityMbps} Mbps`),
+      explanation: ACCESS_EXPLANATIONS[node.accessTechnology] || tr('Red de acceso.', 'Access network.'),
       chapter: 3
     };
   }
   if (node.type === 'server') {
     return {
       title: node.label,
-      fullName: node.prefix ? `red de datos · ${node.prefix}` : 'red de datos',
-      explanation: 'Destino del tráfico (DN): Internet, una CDN o un servicio. Se identifica por su prefijo IPv6.',
+      fullName: node.prefix ? tr(`red de datos · ${node.prefix}`, `data network · ${node.prefix}`) : tr('red de datos', 'data network'),
+      explanation: tr('Destino del tráfico (DN): Internet, una CDN o un servicio. Se identifica por su prefijo IPv6.', 'The destination of the traffic (DN): the Internet, a CDN or a service. It is identified by its IPv6 prefix.'),
       chapter: 7
     };
   }
   if (node.type === 'cloud') {
     return {
       title: node.label,
-      fullName: 'nube del operador',
-      explanation: 'Ejecuta el controlador SDN, el núcleo 5G (AMF, SMF, NSSF), el registro de imágenes y, según el nivel, los agentes o el motor de reglas.',
+      fullName: tr('nube del operador', 'operator cloud'),
+      explanation: tr('Ejecuta el controlador SDN, el núcleo 5G (AMF, SMF, NSSF), el registro de imágenes y, según el nivel, los agentes o el motor de reglas.', 'Runs the SDN controller, the 5G core (AMF, SMF, NSSF), the image registry and, depending on the level, the agents or the rule engine.'),
       chapter: 9
     };
   }
@@ -63,7 +64,7 @@ export function describeLabPod(podHit) {
   if (podHit.cloudPodId) {
     const cloudPod = CLOUD_PODS.find((candidate) => candidate.id === podHit.cloudPodId);
     return cloudPod
-      ? { title: cloudPod.label, fullName: 'pod de la nube', explanation: CLOUD_POD_EXPLANATIONS[cloudPod.id] || '', chapter: 10 }
+      ? { title: cloudPod.label, fullName: tr('pod de la nube', 'cloud pod'), explanation: CLOUD_POD_EXPLANATIONS[cloudPod.id] || '', chapter: 10 }
       : null;
   }
   const image = MICROSERVICES[podHit.imageId];
@@ -76,7 +77,7 @@ export function describeLabPod(podHit) {
     fullName: `${image.image} · ${POD_STATE_LABELS[podHit.state] || podHit.state}`,
     explanation: image.purpose,
     details: [
-      `Pide ${image.cpuMillicores} m de CPU y ${image.memoryMiB} MiB.${image.capacityMbpsPerReplica ? ` Cada réplica atiende hasta ${image.capacityMbpsPerReplica} Mbps.` : ''}`,
+      tr(`Pide ${image.cpuMillicores} m de CPU y ${image.memoryMiB} MiB.${image.capacityMbpsPerReplica ? ` Cada réplica atiende hasta ${image.capacityMbpsPerReplica} Mbps.` : ''}`, `Requests ${image.cpuMillicores} m of CPU and ${image.memoryMiB} MiB.${image.capacityMbpsPerReplica ? ` Each replica serves up to ${image.capacityMbpsPerReplica} Mbps.` : ''}`),
       ...(parameterText ? [parameterText] : [])
     ],
     chapter: 10

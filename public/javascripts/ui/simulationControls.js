@@ -1,12 +1,13 @@
 import { TRAFFIC_CLASSES } from '../shared/trafficClasses.js';
 import { DEFAULT_TRAFFIC_PROFILE } from '../shared/trafficProfile.js';
 import { MAXIMUM_AGENTS_PER_CLASS } from '../shared/simulationLimits.js';
+import { tr } from '../i18n/language.js';
 
 const DEFAULT_SEED = 42;
 const VIDEO_SHARE_STEP_PERCENT = 0.5;
 const VIDEO_SHARE_CONTROLS = [
-  { group: 'human', label: 'Vídeo en peticiones humanas', maximumPercent: 60, color: '#2F5BEA' },
-  { group: 'bot', label: 'Vídeo en peticiones de bots', maximumPercent: 30, color: '#5F6B78' }
+  { group: 'human', label: tr('Vídeo en peticiones humanas', 'Video in human requests'), maximumPercent: 60, color: '#2F5BEA' },
+  { group: 'bot', label: tr('Vídeo en peticiones de bots', 'Video in bot requests'), maximumPercent: 30, color: '#5F6B78' }
 ];
 
 export class SimulationControls {
@@ -159,6 +160,6 @@ export class SimulationControls {
   }
 
   setRunning(isRunning) {
-    this.elements.playPauseButton.textContent = isRunning ? 'Pausar' : 'Iniciar';
+    this.elements.playPauseButton.textContent = isRunning ? tr('Pausar', 'Pause') : tr('Iniciar', 'Start');
   }
 }

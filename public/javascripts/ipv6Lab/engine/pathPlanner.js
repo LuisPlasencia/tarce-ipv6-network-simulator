@@ -1,11 +1,12 @@
 import { RoutingTable } from '../../topology/routing.js';
+import { tr } from '../../i18n/language.js';
 
 const REFERENCE_BANDWIDTH_MBPS = 100000;
 const MINIMUM_IGP_COST = 1;
 
 export const ROUTING_ALGORITHMS = {
-  igp: { label: 'IGP (coste según ancho de banda)', flexAlgorithmNumber: 0 },
-  flexAlgoLatency: { label: 'Flex-Algo 128 (mínima latencia)', flexAlgorithmNumber: 128 }
+  igp: { label: tr('IGP (coste según ancho de banda)', 'IGP (cost by bandwidth)'), flexAlgorithmNumber: 0 },
+  flexAlgoLatency: { label: tr('Flex-Algo 128 (mínima latencia)', 'Flex-Algo 128 (lowest latency)'), flexAlgorithmNumber: 128 }
 };
 
 // One routing table per algorithm (IS-IS/OSPF-like cost or Flex-Algo minimum delay); tables are rebuilt after link changes

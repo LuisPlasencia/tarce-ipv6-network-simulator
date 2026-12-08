@@ -1,5 +1,6 @@
 import { SLICES, createDefaultSliceShares, hasServiceLevelAgreement } from './sliceCatalog.js';
 import { TRAFFIC_TYPES } from './trafficTypes.js';
+import { tr } from '../../i18n/language.js';
 
 export const MAXIMUM_SLICES = 8;
 export const CUSTOM_SLICE_COLORS = ['#F4A261', '#2B6CB0', '#C2185B', '#6D8B3C', '#8D6E63', '#00838F', '#5C6BC0', '#AD1457'];
@@ -7,7 +8,7 @@ export const CUSTOM_SLICE_COLORS = ['#F4A261', '#2B6CB0', '#C2185B', '#6D8B3C', 
 export const STANDARD_SLICE_SERVICE_TYPES = {
   1: 'eMBB',
   2: 'URLLC',
-  3: 'MIoT (IoT masivo)',
+  3: tr('MIoT (IoT masivo)', 'MIoT (massive IoT)'),
   4: 'V2X',
   5: 'HMTC',
   6: 'HDLLC'
@@ -67,7 +68,7 @@ export function alignSharesWithPlan(sharePercentBySlice, slicePlan) {
 // Link-layer class of a slice inside an access network; custom slices fall back to a class derived from their DSCP
 export function describeLinkLayerMarking(technology, slice) {
   const standardMarking = technology.sliceMarkingByLinkLayer[slice.id];
-  return standardMarking || `${technology.linkLayer}: clase ${slice.dscp >> 3} derivada del DSCP ${slice.dscp}`;
+  return standardMarking || tr(`${technology.linkLayer}: clase ${slice.dscp >> 3} derivada del DSCP ${slice.dscp}`, `${technology.linkLayer}: class ${slice.dscp >> 3} derived from DSCP ${slice.dscp}`);
 }
 
 export function createSliceIdentifier(label, existingIds) {

@@ -1,3 +1,5 @@
+import { tr } from '../../i18n/language.js';
+
 // SCTP (RFC 9260) as used by NGAP between a gNB and the AMF (3GPP TS 38.412: port 38412, PPID 60,
 // stream 0 for signalling not tied to a terminal, other streams for per-UE signalling)
 export const NGAP_PORT = 38412;
@@ -40,9 +42,9 @@ export const CHUNK_TYPES = {
 };
 
 export const SCTP_STREAMS = [
-  { id: 0, label: 'Stream 0 · gestión del gNB', color: '#2B6CB0' },
-  { id: 1, label: 'Stream 1 · terminal UE 1', color: '#7B4FD6' },
-  { id: 2, label: 'Stream 2 · terminal UE 2', color: '#2A9D8F' }
+  { id: 0, label: tr('Stream 0 · gestión del gNB', 'Stream 0 · gNB management'), color: '#2B6CB0' },
+  { id: 1, label: tr('Stream 1 · terminal UE 1', 'Stream 1 · terminal UE 1'), color: '#7B4FD6' },
+  { id: 2, label: tr('Stream 2 · terminal UE 2', 'Stream 2 · terminal UE 2'), color: '#2A9D8F' }
 ];
 
 export const STREAM_COLOR_BY_ID = Object.fromEntries(SCTP_STREAMS.map((stream) => [stream.id, stream.color]));

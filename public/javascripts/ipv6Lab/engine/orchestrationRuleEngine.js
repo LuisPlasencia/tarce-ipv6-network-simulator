@@ -1,5 +1,6 @@
 import { RULE_METRICS, buildRuleDeploymentName } from '../catalog/orchestrationRuleCatalog.js';
 import { DEPLOYMENT_ORIGINS, MICROSERVICES } from '../catalog/microserviceCatalog.js';
+import { tr } from '../../i18n/language.js';
 
 const RECENT_EVENT_LIMIT = 20;
 
@@ -97,24 +98,24 @@ export class OrchestrationRuleEngine {
     const image = MICROSERVICES[action.imageId];
     const node = this.networkModel.getNode(action.nodeId);
     if (!image || !node) {
-      this.addEvent(rule, `${rule.id}: la acción apunta a una imagen o un router que no existen.`, 'error');
+      this.addEvent(rule, tr(`${rule.id}: la acción apunta a una imagen o un router que no existen.`, `${rule.id}: the action points to an image or a router that does not exist.`), 'error');
       return;
     }
     const metric = RULE_METRICS[rule.condition.metric];
-    const trigger = `${rule.id} se cumple (${value.toFixed(1)} ${metric.unit})`;
+    const trigger = tr(`${rule.id} se cumple (${value.toFixed(1)} ${metric.unit})`, `${rule.id} holds (${value.toFixed(1)} ${metric.unit})`);
     const deploymentName = buildRuleDeploymentName(action.imageId, action.nodeId);
     const existing = this.cluster.getDeployments().find((deployment) => deployment.name === deploymentName);
     if (action.type === 'remove') {
       if (existing) {
-        this.cluster.deleteDeployment(deploymentName, `orden de ${rule.id}`);
-        this.addEvent(rule, `${trigger}: se retira ${image.label} de ${node.label}.`, 'success');
+        this.cluster.deleteDeployment(deploymentName, tr(`orden de ${rule.id}`, `ordered by ${rule.id}`));
+        this.addEvent(rule, tr(`${trigger}: se retira ${image.label} de ${node.label}.`, `${trigger}: ${image.label} is removed from ${node.label}.`), 'success');
       } else {
-        this.addEvent(rule, `${trigger}, pero no hay ningún ${image.label} desplegado por reglas en ${node.label}.`, 'warning');
+        this.addEvent(rule, tr(`${trigger}, pero no hay ningún ${image.label} desplegado por reglas en ${node.label}.`, `${trigger}, but there is no ${image.label} deployed by rules on ${node.label}.`), 'warning');
       }
       return;
     }
     if (action.type === 'deploy' && existing && existing.replicas >= action.replicas) {
-      this.addEvent(rule, `${trigger}, pero ${deploymentName} ya está desplegado.`, 'warning');
+      this.addEvent(rule, tr(`${trigger}, pero ${deploymentName} ya está desplegado.`, `${trigger}, but ${deploymentName} is already deployed.`), 'warning');
       return;
     }
     this.cluster.applyDeployment({
@@ -124,9 +125,9 @@ export class OrchestrationRuleEngine {
       nodeId: action.nodeId,
       replicas: action.replicas,
       origin: DEPLOYMENT_ORIGINS.RULE,
-      reason: `orden de ${rule.id}`
+      reason: tr(`orden de ${rule.id}`, `ordered by ${rule.id}`)
     });
-    this.addEvent(rule, `${trigger}: ${action.type === 'scale' ? 'escala' : 'despliega'} ${image.label} en ${node.label} a ${action.replicas} réplica(s).`, 'success');
+    this.addEvent(rule, tr(`${trigger}: ${action.type === 'scale' ? 'escala' : 'despliega'} ${image.label} en ${node.label} a ${action.replicas} réplica(s).`, `${trigger}: ${action.type === 'scale' ? 'scales' : 'deploys'} ${image.label} on ${node.label} to ${action.replicas} replica(s).`), 'success');
   }
 
   getSnapshot() {

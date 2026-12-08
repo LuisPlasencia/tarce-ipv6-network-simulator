@@ -1,15 +1,22 @@
 <header class="site-header">
-  <a class="site-brand" href="/">TARCE</a>
-  <nav class="site-nav" aria-label="Navegación principal">
-    <a href="/simulate" <%- currentPage === 'simulate' ? 'aria-current="page"' : '' %>>Internet muerta</a>
-    <a href="/slicing" <%- currentPage === 'slicing' ? 'aria-current="page"' : '' %>>Red IPv6 y slicing</a>
-    <a href="/data" <%- currentPage === 'data' ? 'aria-current="page"' : '' %>>Internet real</a>
-    <a href="/documentacion" <%- currentPage === 'documentation' ? 'aria-current="page"' : '' %>>Documentación</a>
-    <a href="/about" <%- currentPage === 'about' ? 'aria-current="page"' : '' %>>Acerca de</a>
+  <a class="site-brand" href="/">TARCE IPv6 Network Simulator</a>
+  <nav class="site-nav" aria-label="<%= tr('Navegación principal', 'Main navigation') %>">
+    <a href="/simulate" <%- currentPage === 'simulate' ? 'aria-current="page"' : '' %>><%= tr('Internet muerta', 'Dead Internet') %></a>
+    <a href="/slicing" <%- currentPage === 'slicing' ? 'aria-current="page"' : '' %>><%= tr('Red IPv6 y slicing', 'IPv6 network and slicing') %></a>
+    <a href="/data" <%- currentPage === 'data' ? 'aria-current="page"' : '' %>><%= tr('Internet real', 'Real Internet') %></a>
+    <a href="<%= tr('/documentacion', '/documentation') %>" <%- currentPage === 'documentation' ? 'aria-current="page"' : '' %>><%= tr('Documentación', 'Documentation') %></a>
+    <a href="/about" <%- currentPage === 'about' ? 'aria-current="page"' : '' %>><%= tr('Acerca de', 'About') %></a>
   </nav>
-  <label class="help-toggle" title="Subraya las siglas y términos técnicos y los explica al pasar el ratón o tocarlos">
-    <input type="checkbox" id="help-mode-toggle">
-    <span>Mostrar ayuda</span>
-  </label>
+  <div class="header-tools">
+    <label class="help-toggle" title="<%= tr('Subraya las siglas y términos técnicos y los explica al pasar el ratón o tocarlos', 'Underlines acronyms and technical terms and explains them on hover or tap') %>">
+      <input type="checkbox" id="help-mode-toggle">
+      <span><%= tr('Mostrar ayuda', 'Show help') %></span>
+    </label>
+    <div class="language-switcher" id="language-switcher" role="group" aria-label="<%= tr('Idioma', 'Language') %>" data-help-skip>
+      <button type="button" class="language-option" data-language="en" lang="en" title="English">EN</button>
+      <button type="button" class="language-option" data-language="es" lang="es" title="Español">ES</button>
+    </div>
+  </div>
   <script type="module" src="/javascripts/help/helpMode.js"></script>
+  <script type="module" src="/javascripts/i18n/languageSwitcher.js"></script>
 </header>

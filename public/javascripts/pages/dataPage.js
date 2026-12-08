@@ -9,11 +9,12 @@ import { buildIpv6CalibrationProfile } from '../ipv6Lab/calibration/ipv6Calibrat
 import { renderIpv6CalibrationPreview } from '../ipv6Lab/calibration/ipv6CalibrationPreview.js';
 import { saveIpv6CalibrationProfile, buildCalibratedIpv6LabUrl } from '../ipv6Lab/calibration/ipv6CalibrationStore.js';
 import { StatusMessage } from '../ui/statusMessage.js';
+import { tr, localeTag } from '../i18n/language.js';
 
 const DEFAULT_DATE_RANGE = '7d';
 const MOBILE_VIDEO_INDICATOR_ID = 'video-share';
 const ERROR_MESSAGES = {
-  'missing-token': 'Falta configurar el token de Cloudflare Radar en el servidor (variable CLOUDFLARE_API_TOKEN). La referencia de redes móviles sí está disponible.'
+  'missing-token': tr('Falta configurar el token de Cloudflare Radar en el servidor (variable CLOUDFLARE_API_TOKEN). La referencia de redes móviles sí está disponible.', 'The Cloudflare Radar token is not configured on the server (CLOUDFLARE_API_TOKEN variable). The mobile network reference is still available.')
 };
 
 function fillSelect(selectElement, options, selectedCode) {
@@ -60,7 +61,7 @@ async function initializeDataPage() {
     if (currentOverview) {
       sources.push(`Cloudflare Radar, ${describeLocation(currentOverview.location || '')}, ${describeDateRange(currentOverview.dateRange)}`);
     }
-    return sources.join(' y ');
+    return sources.join(tr(' y ', ' and '));
   };
 
   const updateIpv6Calibration = () => {
@@ -106,7 +107,7 @@ async function initializeDataPage() {
       elements.dashboard.hidden = false;
       dashboard.render(currentOverview);
       elements.lastUpdated.textContent = currentOverview.lastUpdated
-        ? `Datos de Radar actualizados el ${new Date(currentOverview.lastUpdated).toLocaleString('es-ES')}.`
+        ? tr(`Datos de Radar actualizados el ${new Date(currentOverview.lastUpdated).toLocaleString(localeTag())}.`, `Radar data updated on ${new Date(currentOverview.lastUpdated).toLocaleString(localeTag())}.`)
         : '';
     } catch (error) {
       currentOverview = null;
@@ -125,14 +126,14 @@ async function initializeDataPage() {
     if (currentCalibrationProfile && saveCalibrationProfile(currentCalibrationProfile)) {
       window.location.href = buildCalibratedSimulatorUrl();
     } else {
-      pageStatus.show('El navegador no permite guardar la calibración (almacenamiento local bloqueado).');
+      pageStatus.show(tr('El navegador no permite guardar la calibración (almacenamiento local bloqueado).', 'The browser does not allow the calibration to be saved (local storage blocked).'));
     }
   });
   elements.ipv6CalibrateButton.addEventListener('click', () => {
     if (currentIpv6CalibrationProfile && saveIpv6CalibrationProfile(currentIpv6CalibrationProfile)) {
       window.location.href = buildCalibratedIpv6LabUrl();
     } else {
-      pageStatus.show('El navegador no permite guardar la calibración (almacenamiento local bloqueado).');
+      pageStatus.show(tr('El navegador no permite guardar la calibración (almacenamiento local bloqueado).', 'The browser does not allow the calibration to be saved (local storage blocked).'));
     }
   });
 

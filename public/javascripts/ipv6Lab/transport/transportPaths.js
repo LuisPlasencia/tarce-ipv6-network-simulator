@@ -1,5 +1,6 @@
 import { TopologyModel } from '../../topology/topologyModel.js';
 import { RoutingTable } from '../../topology/routing.js';
+import { tr } from '../../i18n/language.js';
 
 const FALLBACK_LOSS = 0;
 
@@ -21,7 +22,7 @@ export function computeMultihomedPaths(definition, sourceNodeId, destinationNode
   return [primaryRoute, secondaryRoute]
     .filter(Boolean)
     .map((route, routeIndex) => ({
-      label: routeIndex === 0 ? 'principal' : 'secundario',
+      label: routeIndex === 0 ? tr('principal', 'primary') : tr('secundario', 'secondary'),
       nodeIds: route.nodeIds,
       linkIds: route.links.map((link) => link.id),
       isUp: !route.links.some((link) => failedLinkIds.has(link.id)),

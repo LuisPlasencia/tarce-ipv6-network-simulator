@@ -1,9 +1,11 @@
+import { tr } from '../../i18n/language.js';
+
 const STATUS_LABELS = {
-  applied: 'Aplicado · verificando',
-  verified: 'Verificado',
-  'rolled-back': 'Revertido por guardrail',
-  'not-improved': 'Sin mejora',
-  observing: 'Observando'
+  applied: tr('Aplicado · verificando', 'Applied · verifying'),
+  verified: tr('Verificado', 'Verified'),
+  'rolled-back': tr('Revertido por guardrail', 'Rolled back by guardrail'),
+  'not-improved': tr('Sin mejora', 'No improvement'),
+  observing: tr('Observando', 'Observing')
 };
 
 function createRow(term, description) {
@@ -25,11 +27,11 @@ export class AgentTimeline {
   }
 
   update(agentSnapshot, isZeroTouchEnabled) {
-    this.guardrailsElement.textContent = `${isZeroTouchEnabled ? 'Agentes activos.' : 'Agentes desactivados: la red no se reconfigura sola.'} Guardrails: ${agentSnapshot.guardrails}.`;
+    this.guardrailsElement.textContent = tr(`${isZeroTouchEnabled ? 'Agentes activos.' : 'Agentes desactivados: la red no se reconfigura sola.'} Guardrails: ${agentSnapshot.guardrails}.`, `${isZeroTouchEnabled ? 'Agents active.' : 'Agents off: the network does not reconfigure itself.'} Guardrails: ${agentSnapshot.guardrails}.`);
     if (agentSnapshot.cards.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'panel-hint';
-      empty.textContent = 'Todavía no hay decisiones. Inicia la simulación o provoca congestión.';
+      empty.textContent = tr('Todavía no hay decisiones. Inicia la simulación o provoca congestión.', 'No decisions yet. Start the simulation or cause congestion.');
       this.listElement.replaceChildren(empty);
       return;
     }
@@ -43,9 +45,9 @@ export class AgentTimeline {
         header.querySelector('.agent-status').textContent = STATUS_LABELS[card.status];
         header.querySelector('time').textContent = `${card.time.toFixed(1)} s`;
         const details = document.createElement('dl');
-        details.append(createRow('Observó', card.observation), createRow('Razonó', card.reasoning), createRow('Actuó', card.action));
+        details.append(createRow(tr('Observó', 'Observed'), card.observation), createRow(tr('Razonó', 'Reasoned'), card.reasoning), createRow(tr('Actuó', 'Acted'), card.action));
         if (card.result) {
-          details.appendChild(createRow('Resultado', card.result));
+          details.appendChild(createRow(tr('Resultado', 'Result'), card.result));
         }
         article.append(header, details);
         return article;

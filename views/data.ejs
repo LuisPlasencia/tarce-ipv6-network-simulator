@@ -1,52 +1,52 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="<%= language %>">
   <%- include('partials/head') %>
   <body>
     <%- include('partials/nav') %>
     <main class="page data-page">
-      <h1 class="page-title">Internet real</h1>
-      <p class="page-lead">Mediciones públicas del tráfico de Internet: qué parte es humana y qué parte automatizada, desde qué dispositivos llega, qué contenidos se piden y quién pide el multimedia. Con ellas puedes calibrar los dos simuladores.</p>
-      <p class="simulation-disclaimer">Cloudflare Radar cuenta peticiones HTTP que pasan por la red de Cloudflare, no bytes ni todo Internet. "Móvil" es el dispositivo que declara la petición, no la red celular. Las cifras de Ericsson sí miden bytes en redes móviles, pero no distinguen humanos de bots.</p>
+      <h1 class="page-title"><%= tr('Internet real', 'Real Internet') %></h1>
+      <p class="page-lead"><%= tr('Mediciones públicas del tráfico de Internet: qué parte es humana y qué parte automatizada, desde qué dispositivos llega, qué contenidos se piden y quién pide el multimedia. Con ellas puedes calibrar los dos simuladores.', 'Public measurements of Internet traffic: how much is human and how much automated, which devices it comes from, which content is requested and who requests multimedia. You can use them to calibrate both simulators.') %></p>
+      <p class="simulation-disclaimer"><%= tr('Cloudflare Radar cuenta peticiones HTTP que pasan por la red de Cloudflare, no bytes ni todo Internet. "Móvil" es el dispositivo que declara la petición, no la red celular. Las cifras de Ericsson sí miden bytes en redes móviles, pero no distinguen humanos de bots.', 'Cloudflare Radar counts HTTP requests that cross the Cloudflare network, not bytes and not the whole Internet. “Mobile” is the device the request declares, not the cellular network. The Ericsson figures do measure bytes in mobile networks, but they do not tell humans from bots.') %></p>
 
       <div class="data-controls">
         <label class="control-field control-field-inline">
-          <span>País</span>
+          <span><%= tr('País', 'Country') %></span>
           <select id="location-select"></select>
         </label>
         <label class="control-field control-field-inline">
-          <span>Periodo</span>
+          <span><%= tr('Periodo', 'Period') %></span>
           <select id="date-range-select"></select>
         </label>
       </div>
       <p id="data-status" class="panel-message" role="alert" hidden></p>
 
-      <section id="radar-dashboard" class="data-grid" aria-label="Datos de Cloudflare Radar">
+      <section id="radar-dashboard" class="data-grid" aria-label="<%= tr('Datos de Cloudflare Radar', 'Cloudflare Radar data') %>">
         <article id="section-human-vs-bot" class="chart-card data-card">
-          <h2 class="chart-title">Humanos frente a bots</h2>
+          <h2 class="chart-title"><%= tr('Humanos frente a bots', 'Humans versus bots') %></h2>
           <p class="section-headline"></p>
           <p class="section-error panel-hint" hidden></p>
           <div class="chart-canvas-wrapper chart-canvas-short"><canvas></canvas></div>
         </article>
         <article id="section-devices" class="chart-card data-card">
-          <h2 class="chart-title">Dispositivo según el emisor</h2>
+          <h2 class="chart-title"><%= tr('Dispositivo según el emisor', 'Device declared by the sender') %></h2>
           <p class="section-headline"></p>
           <p class="section-error panel-hint" hidden></p>
           <div class="chart-canvas-wrapper chart-canvas-short"><canvas></canvas></div>
         </article>
         <article id="section-multimedia" class="chart-card data-card">
-          <h2 class="chart-title">¿Quién pide el multimedia?</h2>
+          <h2 class="chart-title"><%= tr('¿Quién pide el multimedia?', 'Who requests multimedia?') %></h2>
           <p class="section-headline"></p>
           <p class="section-error panel-hint" hidden></p>
           <div class="chart-canvas-wrapper chart-canvas-medium"><canvas></canvas></div>
         </article>
         <article id="section-ai-crawlers" class="chart-card data-card">
-          <h2 class="chart-title">Rastreadores de IA por propósito</h2>
+          <h2 class="chart-title"><%= tr('Rastreadores de IA por propósito', 'AI crawlers by purpose') %></h2>
           <p class="section-error panel-hint" hidden></p>
           <div class="chart-canvas-wrapper chart-canvas-medium"><canvas></canvas></div>
         </article>
         <article id="section-content-types" class="chart-card data-card data-card-wide">
-          <h2 class="chart-title">Tipos de contenido de las respuestas</h2>
-          <p class="panel-hint">Porcentaje de peticiones de cada tipo dentro del tráfico total, del humano y del automatizado.</p>
+          <h2 class="chart-title"><%= tr('Tipos de contenido de las respuestas', 'Content types of the responses') %></h2>
+          <p class="panel-hint"><%= tr('Porcentaje de peticiones de cada tipo dentro del tráfico total, del humano y del automatizado.', 'Share of requests of each type within total, human and automated traffic.') %></p>
           <p class="section-error panel-hint" hidden></p>
           <div class="chart-canvas-wrapper"><canvas></canvas></div>
         </article>
@@ -54,36 +54,36 @@
       </section>
 
       <section class="data-section" aria-labelledby="mobile-reference-title">
-        <h2 id="mobile-reference-title" class="chart-title">Tráfico en redes móviles</h2>
-        <p class="panel-hint">Indicadores publicados por Ericsson a partir de mediciones en redes de operadores, en bytes.</p>
+        <h2 id="mobile-reference-title" class="chart-title"><%= tr('Tráfico en redes móviles', 'Traffic in mobile networks') %></h2>
+        <p class="panel-hint"><%= tr('Indicadores publicados por Ericsson a partir de mediciones en redes de operadores, en bytes.', 'Indicators published by Ericsson from measurements in operator networks, in bytes.') %></p>
         <div id="mobile-reference" class="stats-grid"></div>
       </section>
 
       <section class="chart-card data-section" aria-labelledby="calibration-title">
-        <h2 id="calibration-title" class="chart-title">Calibrar el simulador</h2>
-        <p class="panel-hint">Ajusta la población de agentes y el perfil de vídeo para que el simulador reproduzca las proporciones medidas. El reparto entre bots clásicos y agentes GenIA mantiene la proporción por defecto, porque Radar no lo separa.</p>
+        <h2 id="calibration-title" class="chart-title"><%= tr('Calibrar el simulador', 'Calibrate the simulator') %></h2>
+        <p class="panel-hint"><%= tr('Ajusta la población de agentes y el perfil de vídeo para que el simulador reproduzca las proporciones medidas. El reparto entre bots clásicos y agentes GenIA mantiene la proporción por defecto, porque Radar no lo separa.', 'Adjusts the agent population and the video profile so the simulator reproduces the measured proportions. The split between classic bots and GenAI agents keeps the default ratio, because Radar does not separate them.') %></p>
         <label class="control-field control-field-inline">
-          <span>Vídeo de los humanos según</span>
+          <span><%= tr('Vídeo de los humanos según', 'Human video according to') %></span>
           <select id="video-target-select">
-            <option value="radar-requests" selected>Peticiones medidas por Radar</option>
-            <option value="mobile-bytes">Bytes en redes móviles (Ericsson)</option>
+            <option value="radar-requests" selected><%= tr('Peticiones medidas por Radar', 'Requests measured by Radar') %></option>
+            <option value="mobile-bytes"><%= tr('Bytes en redes móviles (Ericsson)', 'Bytes in mobile networks (Ericsson)') %></option>
           </select>
         </label>
         <ul id="calibration-preview" class="calibration-preview"></ul>
-        <button type="button" id="calibrate-button" class="button button-primary" disabled>Calibrar y abrir el simulador</button>
+        <button type="button" id="calibrate-button" class="button button-primary" disabled><%= tr('Calibrar y abrir el simulador', 'Calibrate and open the simulator') %></button>
       </section>
 
       <section class="chart-card data-section" aria-labelledby="ipv6-calibration-title">
-        <h2 id="ipv6-calibration-title" class="chart-title">Calibrar la red IPv6 y slicing</h2>
-        <p class="panel-hint">Reparte la demanda de las redes de acceso entre vídeo, voz, IoT y JSON/texto según el vídeo medido por Ericsson en redes móviles y, si Radar responde, según la parte automatizada y móvil del tráfico. El total ofrecido no cambia.</p>
+        <h2 id="ipv6-calibration-title" class="chart-title"><%= tr('Calibrar la red IPv6 y slicing', 'Calibrate the IPv6 and slicing network') %></h2>
+        <p class="panel-hint"><%= tr('Reparte la demanda de las redes de acceso entre vídeo, voz, IoT y JSON/texto según el vídeo medido por Ericsson en redes móviles y, si Radar responde, según la parte automatizada y móvil del tráfico. El total ofrecido no cambia.', 'Splits the demand of the access networks between video, voice, IoT and JSON/text according to the video share Ericsson measures in mobile networks and, if Radar answers, the automated and mobile share of the traffic. The total offered load does not change.') %></p>
         <ul id="ipv6-calibration-preview" class="calibration-preview"></ul>
-        <button type="button" id="ipv6-calibrate-button" class="button button-primary" disabled>Calibrar y abrir la red IPv6</button>
+        <button type="button" id="ipv6-calibrate-button" class="button button-primary" disabled><%= tr('Calibrar y abrir la red IPv6', 'Calibrate and open the IPv6 network') %></button>
       </section>
 
       <section class="data-section data-sources" aria-labelledby="sources-title">
-        <h2 id="sources-title" class="chart-title">Fuentes</h2>
+        <h2 id="sources-title" class="chart-title"><%= tr('Fuentes', 'Sources') %></h2>
         <ul>
-          <li><a href="https://radar.cloudflare.com/" target="_blank" rel="noopener">Cloudflare Radar</a>, datos de la API bajo licencia CC BY-NC 4.0.</li>
+          <li><a href="https://radar.cloudflare.com/" target="_blank" rel="noopener">Cloudflare Radar</a><%= tr(', datos de la API bajo licencia CC BY-NC 4.0.', ', API data under the CC BY-NC 4.0 licence.') %></li>
           <li><a href="https://www.ericsson.com/en/reports-and-papers/mobility-report" target="_blank" rel="noopener">Ericsson Mobility Report</a>.</li>
         </ul>
       </section>

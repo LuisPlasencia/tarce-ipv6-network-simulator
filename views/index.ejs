@@ -1,18 +1,18 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="<%= language %>">
   <%- include('partials/head') %>
   <body>
     <%- include('partials/nav') %>
     <main class="hero">
       <div class="hero-content">
         <h1 class="hero-title"><%= title %></h1>
-        <p class="hero-course">Tecnologías y Arquitecturas de Redes de Comunicación Emergentes</p>
-        <p class="hero-text">Una red IP con sus redes de acceso donde conviven humanos, bots, agentes de IA generativa y sensores. Lanza la simulación para ver qué parte del tráfico y del contenido sigue siendo humana.</p>
-        <p class="hero-text">Y una red de operador IPv6 con accesos 5G, FTTH, xDSL y WiFi para experimentar con network slicing, SDN, contenedores en la nube y agentes zero-touch.</p>
+        <p class="hero-course"><%= tr('Tecnologías y Arquitecturas de Redes de Comunicación Emergentes', 'Emerging Communication Network Technologies and Architectures') %></p>
+        <p class="hero-text"><%= tr('Una red IP con sus redes de acceso donde conviven humanos, bots, agentes de IA generativa y sensores. Lanza la simulación para ver qué parte del tráfico y del contenido sigue siendo humana.', 'An IP network with its access networks where humans, bots, generative AI agents and sensors live side by side. Run the simulation to see how much of the traffic and the content is still human.') %></p>
+        <p class="hero-text"><%= tr('Y una red de operador IPv6 con accesos 5G, FTTH, xDSL y WiFi para experimentar con network slicing, SDN, contenedores en la nube y agentes zero-touch.', 'And an IPv6 operator network with 5G, FTTH, xDSL and WiFi access to experiment with network slicing, SDN, cloud containers and zero-touch agents.') %></p>
         <div class="hero-actions">
-          <a class="button button-primary" href="/simulate">Internet muerta</a>
-          <a class="button button-primary" href="/slicing">Red IPv6 y slicing</a>
-          <a class="button" href="/about">Acerca de</a>
+          <a class="button button-primary" href="/simulate"><%= tr('Internet muerta', 'Dead Internet') %></a>
+          <a class="button button-primary" href="/slicing"><%= tr('Red IPv6 y slicing', 'IPv6 network and slicing') %></a>
+          <a class="button" href="/about"><%= tr('Acerca de', 'About') %></a>
         </div>
       </div>
       <%- include('partials/network') %>

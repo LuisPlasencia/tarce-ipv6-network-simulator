@@ -33,9 +33,10 @@ import { TopologyEditor } from '../editor/topologyEditor.js';
 import { attachTopologyNodeHelp } from '../help/topologyNodeHelp.js';
 import { describeLabNode } from '../ipv6Lab/help/labElementHelp.js';
 import { attachContainerHelpHover } from '../ipv6Lab/help/containerHelpHover.js';
+import { tr } from '../i18n/language.js';
 
-const INVALID_TOPOLOGY_MESSAGE = 'La red tiene errores. Revísalos en el editor de red antes de simular.';
-const FOLLOW_BUTTON_TEXT = 'Seguir un paquete';
+const INVALID_TOPOLOGY_MESSAGE = tr('La red tiene errores. Revísalos en el editor de red antes de simular.', 'The network has errors. Check them in the network editor before simulating.');
+const FOLLOW_BUTTON_TEXT = tr('Seguir un paquete', 'Follow a packet');
 const SIDE_TAB_ELEMENT_IDS = {
   [SIDE_TABS.SIMULATION]: 'simulation',
   [SIDE_TABS.TRAFFIC]: 'traffic',
@@ -63,7 +64,7 @@ async function initializeIpv6LabPage() {
   try {
     initialTopologyDefinition = await fetchIpv6Topology(currentLevel.topologyId);
   } catch (error) {
-    byId('topology-view').textContent = 'No se ha podido cargar la red de ejemplo.';
+    byId('topology-view').textContent = tr('No se ha podido cargar la red de ejemplo.', 'The sample network could not be loaded.');
     console.error(error);
     return;
   }
@@ -179,7 +180,7 @@ async function initializeIpv6LabPage() {
         }
       }
       trafficPanel.renderDemandSliders();
-      labStatus.show(`Escenario aplicado: ${scenario.label}.`, 'info');
+      labStatus.show(tr(`Escenario aplicado: ${scenario.label}.`, `Scenario applied: ${scenario.label}.`), 'info');
     },
     onRestoreTraffic: () => {
       for (const [accessId, demands] of Object.entries(initialDemandsByAccess)) {
@@ -271,7 +272,7 @@ async function initializeIpv6LabPage() {
     onHopChange: (flowId, fromNodeId, toNodeId) => packetDissector.selectFlowHop(flowId, fromNodeId, toNodeId),
     onFinished: () => {
       followButton.disabled = false;
-      followButton.textContent = 'Seguir otro paquete';
+      followButton.textContent = tr('Seguir otro paquete', 'Follow another packet');
     }
   });
   const packetDissector = new PacketDissectorPanel({
@@ -289,7 +290,7 @@ async function initializeIpv6LabPage() {
       }
       if (packetFollower.follow(flowId)) {
         followButton.disabled = true;
-        followButton.textContent = 'Siguiendo el paquete…';
+        followButton.textContent = tr('Siguiendo el paquete…', 'Following the packet…');
         byId('lab-stage').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     }
@@ -528,7 +529,7 @@ async function initializeIpv6LabPage() {
     try {
       definition = await fetchIpv6Topology(level.topologyId);
     } catch (error) {
-      labStatus.show('No se ha podido cargar la red de este nivel.');
+      labStatus.show(tr('No se ha podido cargar la red de este nivel.', 'The network for this level could not be loaded.'));
       console.error(error);
       return;
     }
@@ -566,7 +567,7 @@ async function initializeIpv6LabPage() {
     initialDemandsByAccess = captureDemands(topologyDocument.definition);
   }
   if (restartLab() && calibrationProfile) {
-    labStatus.show(`Tráfico calibrado con datos reales: ${calibrationProfile.sourceDescription}.`, 'info');
+    labStatus.show(tr(`Tráfico calibrado con datos reales: ${calibrationProfile.sourceDescription}.`, `Traffic calibrated with real data: ${calibrationProfile.sourceDescription}.`), 'info');
   }
 }
 

@@ -1,6 +1,7 @@
 import { TRAFFIC_TYPES } from '../catalog/trafficTypes.js';
 import { getSlicePlanView } from '../catalog/slicePlan.js';
 import { AccessDetailPanel } from './accessDetailPanel.js';
+import { tr } from '../../i18n/language.js';
 
 const SLIDER_RANGE_FACTOR = 1.5;
 const MINIMUM_SLIDER_MAXIMUM_MBPS = 20;
@@ -117,9 +118,9 @@ export class TrafficPanel {
   renderLinkControls() {
     const linkId = this.elements.linkSelect.value;
     const isFailed = this.failedLinkIds.has(linkId);
-    this.elements.linkToggleButton.textContent = isFailed ? 'Restaurar enlace' : 'Cortar enlace';
+    this.elements.linkToggleButton.textContent = isFailed ? tr('Restaurar enlace', 'Restore link') : tr('Cortar enlace', 'Cut link');
     this.elements.linkToggleButton.classList.toggle('tool-button-danger', !isFailed);
     this.elements.failedLinksText.textContent =
-      this.failedLinkIds.size > 0 ? `Enlaces caídos: ${[...this.failedLinkIds].join(', ')}` : 'Todos los enlaces están activos.';
+      this.failedLinkIds.size > 0 ? tr(`Enlaces caídos: ${[...this.failedLinkIds].join(', ')}`, `Links down: ${[...this.failedLinkIds].join(', ')}`) : tr('Todos los enlaces están activos.', 'All links are up.');
   }
 }

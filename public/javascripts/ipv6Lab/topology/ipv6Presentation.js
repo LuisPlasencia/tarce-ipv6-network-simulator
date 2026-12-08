@@ -1,4 +1,5 @@
 import { ACCESS_TECHNOLOGIES } from '../catalog/accessTechnologies.js';
+import { tr } from '../../i18n/language.js';
 
 const CONTROL_CHANNEL_COLOR = '#8A97A6';
 const N2_CHANNEL_COLOR = '#E4572E';
@@ -61,7 +62,7 @@ export const IPV6_PRESENTATION = {
 
   buildNodeLabel(node, annotation) {
     if (node.type === 'cloud') {
-      return `${node.label}\nKubernetes · SDN · GenIA · 5GC`;
+      return tr(`${node.label}\nKubernetes · SDN · GenIA · 5GC`, `${node.label}\nKubernetes · SDN · GenAI · 5GC`);
     }
     if (node.type === 'router') {
       return `${node.label}\n${node.loopback || ''}`;

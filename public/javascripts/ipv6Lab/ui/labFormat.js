@@ -1,5 +1,7 @@
+import { DECIMAL_SEPARATOR } from '../../i18n/language.js';
+
 function formatDecimal(value, decimals) {
-  return value.toFixed(decimals).replace('.', ',');
+  return value.toFixed(decimals).replace('.', DECIMAL_SEPARATOR);
 }
 
 export function formatMbps(value) {

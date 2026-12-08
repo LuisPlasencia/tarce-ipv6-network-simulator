@@ -1,11 +1,12 @@
 import { CONTROL_PROTOCOLS } from '../catalog/protocolCatalog.js';
 import { CHUNK_TYPES, SCTP_STREAMS } from '../sctp/sctpCatalog.js';
+import { tr } from '../../i18n/language.js';
 
 const LINK_LEGEND = [
   { color: '#2E9E5B', label: '< 50 %' },
   { color: '#C98A12', label: '50–80 %' },
   { color: '#E4572E', label: '80–100 %' },
-  { color: '#A11D1D', label: 'saturado' }
+  { color: '#A11D1D', label: tr('saturado', 'saturated') }
 ];
 
 function createItem(swatchClass, color, text) {
@@ -31,9 +32,9 @@ function createGroup(title, items) {
 }
 
 const VISIBILITY_SWITCHES = [
-  { layer: 'user', label: 'Plano de usuario', isVisible: true },
-  { layer: 'control', label: 'Plano de control', isVisible: true, requires: 'showControlPlane' },
-  { layer: 'lanes', label: 'Carriles por slice en los enlaces', isVisible: false, requires: 'showLanes' }
+  { layer: 'user', label: tr('Plano de usuario', 'User plane'), isVisible: true },
+  { layer: 'control', label: tr('Plano de control', 'Control plane'), isVisible: true, requires: 'showControlPlane' },
+  { layer: 'lanes', label: tr('Carriles por slice en los enlaces', 'Per-slice lanes on the links'), isVisible: false, requires: 'showLanes' }
 ];
 
 // Legend of the lab canvas plus switches to show or hide each plane; only what the level shows is listed
@@ -56,33 +57,33 @@ export function renderLabLegend(containerElement, { onVisibilityChange, slices, 
   const groups = [];
   if (showSctp) {
     groups.push(
-      createGroup('Chunks DATA (●) por stream', SCTP_STREAMS.map((stream) => createItem('legend-swatch', stream.color, stream.label))),
+      createGroup(tr('Chunks DATA (●) por stream', 'DATA chunks (●) per stream'), SCTP_STREAMS.map((stream) => createItem('legend-swatch', stream.color, stream.label))),
       createGroup(
-        'Chunks de control (◆)',
+        tr('Chunks de control (◆)', 'Control chunks (◆)'),
         ['INIT', 'SACK', 'HEARTBEAT', 'SHUTDOWN'].map((type) => createItem('legend-diamond', CHUNK_TYPES[type].color, type === 'INIT' ? 'INIT / COOKIE' : CHUNK_TYPES[type].label))
       )
     );
   } else {
-    groups.push(createGroup('Paquetes de usuario (●) por slice', slices.map((slice) => createItem('legend-swatch', slice.color, slice.label))));
+    groups.push(createGroup(tr('Paquetes de usuario (●) por slice', 'User packets (●) per slice'), slices.map((slice) => createItem('legend-swatch', slice.color, slice.label))));
   }
   if (showControlPlane) {
     groups.push(
       createGroup(
-        'Mensajes de control (◆) por protocolo',
+        tr('Mensajes de control (◆) por protocolo', 'Control messages (◆) per protocol'),
         Object.values(CONTROL_PROTOCOLS).map((protocol) => createItem('legend-diamond', protocol.color, `${protocol.label} (${protocol.layer4})`))
       )
     );
   }
   if (!showSctp) {
-    groups.push(createGroup('Utilización de enlaces', LINK_LEGEND.map((entry) => createItem('legend-line', entry.color, entry.label))));
+    groups.push(createGroup(tr('Utilización de enlaces', 'Link utilisation'), LINK_LEGEND.map((entry) => createItem('legend-line', entry.color, entry.label))));
   }
   if (showContainers) {
     groups.push(
-      createGroup('Contenedores', [
-        createItem('legend-square', '#7B4FD6', 'en ejecución'),
-        createItem('legend-square is-blinking', '#7B4FD6', 'arrancando'),
-        createItem('legend-square is-dashed', 'transparent', 'pendiente'),
-        createItem('legend-square', '#C62828', 'caído')
+      createGroup(tr('Contenedores', 'Containers'), [
+        createItem('legend-square', '#7B4FD6', tr('en ejecución', 'running')),
+        createItem('legend-square is-blinking', '#7B4FD6', tr('arrancando', 'starting')),
+        createItem('legend-square is-dashed', 'transparent', tr('pendiente', 'pending')),
+        createItem('legend-square', '#C62828', tr('caído', 'crashed'))
       ])
     );
   }

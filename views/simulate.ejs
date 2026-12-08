@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="<%= language %>">
   <%- include('partials/head') %>
   <body>
     <%- include('partials/nav') %>
     <main class="page simulate-page">
-      <h1 class="page-title">Simulador de Internet muerta</h1>
-      <p class="page-lead">Cada red de acceso aloja una población de agentes que generan tráfico hacia los servidores. Ajusta la población, o modifica la red en el editor, y observa cómo cambia la proporción de tráfico y de contenido humano.</p>
-      <p class="simulation-disclaimer">Modelo abstracto de nivel 3 con latencia y pérdida por enlace. Demuestra un mecanismo, no la prevalencia real de bots en Internet.</p>
+      <h1 class="page-title"><%= tr('Simulador de Internet muerta', 'Dead Internet simulator') %></h1>
+      <p class="page-lead"><%= tr('Cada red de acceso aloja una población de agentes que generan tráfico hacia los servidores. Ajusta la población, o modifica la red en el editor, y observa cómo cambia la proporción de tráfico y de contenido humano.', 'Each access network hosts a population of agents that generate traffic towards the servers. Adjust the population, or change the network in the editor, and watch how the share of human traffic and content changes.') %></p>
+      <p class="simulation-disclaimer"><%= tr('Modelo abstracto de nivel 3 con latencia y pérdida por enlace. Demuestra un mecanismo, no la prevalencia real de bots en Internet.', 'An abstract layer-3 model with per-link latency and loss. It demonstrates a mechanism, not the real prevalence of bots on the Internet.') %></p>
 
       <div class="simulator-layout">
-        <section class="network-panel" aria-label="Topología de red">
+        <section class="network-panel" aria-label="<%= tr('Topología de red', 'Network topology') %>">
           <div class="network-stage">
             <div id="topology-view" class="topology-view"></div>
             <canvas id="packet-layer" class="packet-layer" aria-hidden="true"></canvas>
@@ -18,100 +18,100 @@
         </section>
 
         <aside class="side-panel">
-          <div class="mode-tabs" role="tablist" aria-label="Modo de trabajo">
-            <button type="button" role="tab" id="simulation-tab" class="mode-tab" aria-controls="simulation-panel" aria-selected="true">Simulación</button>
-            <button type="button" role="tab" id="editor-tab" class="mode-tab" aria-controls="editor-panel" aria-selected="false">Editor de red</button>
+          <div class="mode-tabs" role="tablist" aria-label="<%= tr('Modo de trabajo', 'Working mode') %>">
+            <button type="button" role="tab" id="simulation-tab" class="mode-tab" aria-controls="simulation-panel" aria-selected="true"><%= tr('Simulación', 'Simulation') %></button>
+            <button type="button" role="tab" id="editor-tab" class="mode-tab" aria-controls="editor-panel" aria-selected="false"><%= tr('Editor de red', 'Network editor') %></button>
           </div>
 
           <div id="simulation-panel" role="tabpanel" aria-labelledby="simulation-tab" class="control-panel">
             <p id="simulation-status" class="panel-message" role="alert" hidden></p>
             <div class="control-row">
-              <button type="button" id="play-pause-button" class="button button-primary">Iniciar</button>
-              <button type="button" id="reset-button" class="button">Reiniciar</button>
+              <button type="button" id="play-pause-button" class="button button-primary"><%= tr('Iniciar', 'Start') %></button>
+              <button type="button" id="reset-button" class="button"><%= tr('Reiniciar', 'Reset') %></button>
             </div>
             <label class="control-field">
-              <span>Velocidad</span>
+              <span><%= tr('Velocidad', 'Speed') %></span>
               <select id="speed-select">
-                <option value="0.5">x0,5</option>
+                <option value="0.5"><%= tr('x0,5', 'x0.5') %></option>
                 <option value="1" selected>x1</option>
                 <option value="2">x2</option>
                 <option value="5">x5</option>
               </select>
             </label>
             <label class="control-field">
-              <span>Semilla</span>
+              <span><%= tr('Semilla', 'Seed') %></span>
               <input type="number" id="seed-input" value="42" min="1" step="1">
             </label>
             <fieldset class="population-fieldset">
-              <legend>Población de agentes</legend>
+              <legend><%= tr('Población de agentes', 'Agent population') %></legend>
               <div id="population-controls"></div>
             </fieldset>
             <fieldset class="population-fieldset">
-              <legend>Perfil de tráfico</legend>
+              <legend><%= tr('Perfil de tráfico', 'Traffic profile') %></legend>
               <div id="traffic-profile-controls"></div>
             </fieldset>
           </div>
 
           <div id="editor-panel" role="tabpanel" aria-labelledby="editor-tab" class="control-panel editor-panel" hidden>
             <section class="editor-section">
-              <h2 class="panel-heading">Red</h2>
+              <h2 class="panel-heading"><%= tr('Red', 'Network') %></h2>
               <label class="control-field">
-                <span>Ejemplo</span>
+                <span><%= tr('Ejemplo', 'Example') %></span>
                 <select id="preset-select"></select>
               </label>
               <div class="control-row control-row-wrap">
-                <button type="button" id="load-preset-button" class="button">Cargar</button>
-                <label class="button file-button">Importar<input type="file" id="import-input" accept="application/json,.json"></label>
-                <button type="button" id="export-button" class="button">Exportar</button>
+                <button type="button" id="load-preset-button" class="button"><%= tr('Cargar', 'Load') %></button>
+                <label class="button file-button"><%= tr('Importar', 'Import') %><input type="file" id="import-input" accept="application/json,.json"></label>
+                <button type="button" id="export-button" class="button"><%= tr('Exportar', 'Export') %></button>
               </div>
             </section>
 
             <section class="editor-section">
-              <h2 class="panel-heading">Herramientas</h2>
+              <h2 class="panel-heading"><%= tr('Herramientas', 'Tools') %></h2>
               <div id="tool-grid" class="tool-grid">
-                <button type="button" class="tool-button" data-tool="select" aria-pressed="true">Seleccionar</button>
-                <button type="button" class="tool-button" data-tool="add-link" aria-pressed="false">Enlace</button>
+                <button type="button" class="tool-button" data-tool="select" aria-pressed="true"><%= tr('Seleccionar', 'Select') %></button>
+                <button type="button" class="tool-button" data-tool="add-link" aria-pressed="false"><%= tr('Enlace', 'Link') %></button>
                 <button type="button" class="tool-button" data-tool="add-router" aria-pressed="false">Router</button>
-                <button type="button" class="tool-button" data-tool="add-access" aria-pressed="false">Acceso</button>
-                <button type="button" class="tool-button" data-tool="add-server" aria-pressed="false">Servidor</button>
-                <button type="button" id="delete-button" class="tool-button tool-button-danger" disabled>Eliminar</button>
+                <button type="button" class="tool-button" data-tool="add-access" aria-pressed="false"><%= tr('Acceso', 'Access') %></button>
+                <button type="button" class="tool-button" data-tool="add-server" aria-pressed="false"><%= tr('Servidor', 'Server') %></button>
+                <button type="button" id="delete-button" class="tool-button tool-button-danger" disabled><%= tr('Eliminar', 'Delete') %></button>
               </div>
               <p id="tool-hint" class="panel-hint" aria-live="polite"></p>
             </section>
 
             <section class="editor-section">
-              <h2 class="panel-heading">Propiedades</h2>
+              <h2 class="panel-heading"><%= tr('Propiedades', 'Properties') %></h2>
               <div id="properties-panel" class="properties-panel"></div>
             </section>
 
             <section class="editor-section">
-              <h2 class="panel-heading">Validación</h2>
+              <h2 class="panel-heading"><%= tr('Validación', 'Validation') %></h2>
               <ul id="validation-list" class="validation-list" aria-live="polite"></ul>
             </section>
 
-            <button type="button" id="apply-button" class="button button-primary">Aplicar y simular</button>
+            <button type="button" id="apply-button" class="button button-primary"><%= tr('Aplicar y simular', 'Apply and simulate') %></button>
           </div>
         </aside>
       </div>
 
-      <section class="metrics-panel" aria-label="Métricas">
+      <section class="metrics-panel" aria-label="<%= tr('Métricas', 'Metrics') %>">
         <div id="stats-grid" class="stats-grid"></div>
         <div class="chart-card">
           <div class="chart-header">
-            <h2 id="chart-title" class="chart-title">Reparto del tráfico por tipo de emisor</h2>
+            <h2 id="chart-title" class="chart-title"><%= tr('Reparto del tráfico por tipo de emisor', 'Traffic share by sender type') %></h2>
             <div class="chart-options">
               <label class="control-field control-field-inline">
-                <span>Agrupar por</span>
+                <span><%= tr('Agrupar por', 'Group by') %></span>
                 <select id="grouping-select">
-                  <option value="class" selected>Emisor</option>
-                  <option value="category">Contenido</option>
+                  <option value="class" selected><%= tr('Emisor', 'Sender') %></option>
+                  <option value="category"><%= tr('Contenido', 'Content') %></option>
                 </select>
               </label>
               <label class="control-field control-field-inline">
-                <span>Unidad</span>
+                <span><%= tr('Unidad', 'Unit') %></span>
                 <select id="unit-select">
                   <option value="bytes" selected>Bytes</option>
-                  <option value="messages">Mensajes</option>
+                  <option value="messages"><%= tr('Mensajes', 'Messages') %></option>
                 </select>
               </label>
             </div>

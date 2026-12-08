@@ -1,3 +1,5 @@
+import { tr } from '../../i18n/language.js';
+
 // Puts the whole workspace (graph, side panel and observatory drawer) on the full screen
 export class ImmersiveView {
   constructor({ workspaceElement, toggleButton, observatoryToggleButton }) {
@@ -25,7 +27,7 @@ export class ImmersiveView {
     this.workspace.classList.toggle('is-immersive', isImmersive);
     document.body.classList.toggle('has-immersive-lab', isImmersive);
     this.toggleButton.setAttribute('aria-pressed', String(isImmersive));
-    this.toggleButton.textContent = isImmersive ? 'Salir de pantalla completa' : 'Pantalla completa';
+    this.toggleButton.textContent = isImmersive ? tr('Salir de pantalla completa', 'Exit full screen') : tr('Pantalla completa', 'Full screen');
     this.observatoryToggleButton.hidden = !isImmersive;
     if (isImmersive && this.workspace.requestFullscreen && !document.fullscreenElement) {
       this.workspace.requestFullscreen().catch(() => {});
@@ -40,7 +42,7 @@ export class ImmersiveView {
   setObservatoryOpen(isOpen) {
     this.workspace.classList.toggle('is-observatory-open', isOpen);
     this.observatoryToggleButton.setAttribute('aria-expanded', String(isOpen));
-    this.observatoryToggleButton.textContent = isOpen ? 'Ocultar observatorio' : 'Mostrar observatorio';
+    this.observatoryToggleButton.textContent = isOpen ? tr('Ocultar observatorio', 'Hide observatory') : tr('Mostrar observatorio', 'Show observatory');
   }
 }
 
@@ -99,7 +101,7 @@ export class FreezeControl {
     }
     this.isFrozen = isFrozen;
     this.button.setAttribute('aria-pressed', String(isFrozen));
-    this.button.textContent = isFrozen ? 'Descongelar' : 'Congelar';
+    this.button.textContent = isFrozen ? tr('Descongelar', 'Unfreeze') : tr('Congelar', 'Freeze');
     this.banner.hidden = !isFrozen;
     this.onFreezeChange(isFrozen);
   }

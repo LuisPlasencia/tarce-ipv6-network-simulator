@@ -1,5 +1,6 @@
 import { MICROSERVICES, DEPLOYABLE_IMAGE_IDS, findImageIdByReference, createDefaultImageParameters } from '../catalog/microserviceCatalog.js';
 import { parseYamlDocuments, getLineNumber, YamlSyntaxError } from './yamlSubsetParser.js';
+import { tr } from '../../i18n/language.js';
 
 export const MAXIMUM_DECLARED_REPLICAS = 6;
 const DEPLOYMENT_NAME_PATTERN = /^[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$/;
@@ -84,14 +85,14 @@ class DocumentReader {
   fail(message, path = []) {
     const { parent, key } = readPath(this.root, path);
     const lineNumber = (parent && getLineNumber(parent, key)) || this.startLine;
-    this.errors.push({ lineNumber, message: `Línea ${lineNumber}: ${message}` });
+    this.errors.push({ lineNumber, message: tr(`Línea ${lineNumber}: ${message}`, `Line ${lineNumber}: ${message}`) });
     return null;
   }
 
   require(path, description) {
     const { value } = readPath(this.root, path);
     if (value === undefined || value === null) {
-      return this.fail(`falta ${description} (${path.join('.')}).`, path.slice(0, -1));
+      return this.fail(tr(`falta ${description} (${path.join('.')}).`, `${description} is missing (${path.join('.')}).`), path.slice(0, -1));
     }
     return value;
   }
@@ -100,36 +101,36 @@ class DocumentReader {
 function decodeDocument(root, startLine, { routerIds, errors }) {
   const reader = new DocumentReader(root, startLine, errors);
   if (root === null || typeof root !== 'object' || Array.isArray(root)) {
-    return reader.fail('cada documento debe ser un objeto de Kubernetes.');
+    return reader.fail(tr('cada documento debe ser un objeto de Kubernetes.', 'each document must be a Kubernetes object.'));
   }
   if (root.apiVersion !== 'apps/v1' || root.kind !== 'Deployment') {
-    return reader.fail('solo se admiten objetos «apiVersion: apps/v1» y «kind: Deployment».', ['kind']);
+    return reader.fail(tr('solo se admiten objetos «apiVersion: apps/v1» y «kind: Deployment».', 'only “apiVersion: apps/v1” and “kind: Deployment” objects are accepted.'), ['kind']);
   }
-  const name = reader.require(['metadata', 'name'], 'el nombre');
+  const name = reader.require(['metadata', 'name'], tr('el nombre', 'the name'));
   if (name !== null && !DEPLOYMENT_NAME_PATTERN.test(String(name))) {
-    reader.fail(`el nombre «${name}» solo puede llevar minúsculas, cifras y guiones.`, ['metadata', 'name']);
+    reader.fail(tr(`el nombre «${name}» solo puede llevar minúsculas, cifras y guiones.`, `the name “${name}” may only contain lowercase letters, digits and hyphens.`), ['metadata', 'name']);
   }
-  const replicas = reader.require(['spec', 'replicas'], 'el número de réplicas');
+  const replicas = reader.require(['spec', 'replicas'], tr('el número de réplicas', 'the number of replicas'));
   if (replicas !== null && (!Number.isInteger(replicas) || replicas < 0 || replicas > MAXIMUM_DECLARED_REPLICAS)) {
-    reader.fail(`replicas debe ser un entero entre 0 y ${MAXIMUM_DECLARED_REPLICAS}.`, ['spec', 'replicas']);
+    reader.fail(tr(`replicas debe ser un entero entre 0 y ${MAXIMUM_DECLARED_REPLICAS}.`, `replicas must be an integer between 0 and ${MAXIMUM_DECLARED_REPLICAS}.`), ['spec', 'replicas']);
   }
-  const nodeId = reader.require(['spec', 'template', 'spec', 'nodeName'], 'el router donde se despliega');
+  const nodeId = reader.require(['spec', 'template', 'spec', 'nodeName'], tr('el router donde se despliega', 'the router to deploy on'));
   if (nodeId !== null && !routerIds.includes(String(nodeId))) {
-    reader.fail(`el router «${nodeId}» no existe (routers: ${routerIds.join(', ')}).`, ['spec', 'template', 'spec', 'nodeName']);
+    reader.fail(tr(`el router «${nodeId}» no existe (routers: ${routerIds.join(', ')}).`, `the router “${nodeId}” does not exist (routers: ${routerIds.join(', ')}).`), ['spec', 'template', 'spec', 'nodeName']);
   }
-  const containers = reader.require(['spec', 'template', 'spec', 'containers'], 'la lista de contenedores');
+  const containers = reader.require(['spec', 'template', 'spec', 'containers'], tr('la lista de contenedores', 'the list of containers'));
   if (containers === null) {
     return null;
   }
   if (!Array.isArray(containers) || containers.length !== 1) {
-    return reader.fail('cada Deployment de este laboratorio lleva exactamente un contenedor.', ['spec', 'template', 'spec', 'containers']);
+    return reader.fail(tr('cada Deployment de este laboratorio lleva exactamente un contenedor.', 'each Deployment in this lab has exactly one container.'), ['spec', 'template', 'spec', 'containers']);
   }
   const containerPath = ['spec', 'template', 'spec', 'containers', 0];
-  const imageReference = reader.require([...containerPath, 'image'], 'la imagen');
+  const imageReference = reader.require([...containerPath, 'image'], tr('la imagen', 'the image'));
   const imageId = imageReference === null ? null : findImageIdByReference(String(imageReference));
   if (imageReference !== null && (!imageId || !DEPLOYABLE_IMAGE_IDS.includes(imageId))) {
     reader.fail(
-      `la imagen «${imageReference}» no está en el registro (${DEPLOYABLE_IMAGE_IDS.map((id) => MICROSERVICES[id].image).join(', ')}).`,
+      tr(`la imagen «${imageReference}» no está en el registro (${DEPLOYABLE_IMAGE_IDS.map((id) => MICROSERVICES[id].image).join(', ')}).`, `the image “${imageReference}” is not in the registry (${DEPLOYABLE_IMAGE_IDS.map((id) => MICROSERVICES[id].image).join(', ')}).`),
       [...containerPath, 'image']
     );
   }
@@ -140,28 +141,28 @@ function decodeDocument(root, startLine, { routerIds, errors }) {
   const requests = readPath(root, [...containerPath, 'resources', 'requests']).value || {};
   const cpuMillicores = requests.cpu === undefined ? image.cpuMillicores : parseCpuMillicores(requests.cpu);
   if (cpuMillicores === null || cpuMillicores <= 0) {
-    reader.fail(`cpu «${requests.cpu}» no es válido (ejemplos: 500m, 1.5).`, [...containerPath, 'resources', 'requests', 'cpu']);
+    reader.fail(tr(`cpu «${requests.cpu}» no es válido (ejemplos: 500m, 1.5).`, `cpu “${requests.cpu}” is not valid (examples: 500m, 1.5).`), [...containerPath, 'resources', 'requests', 'cpu']);
   }
   const memoryMiB = requests.memory === undefined ? image.memoryMiB : parseMemoryMiB(requests.memory);
   if (memoryMiB === null || memoryMiB <= 0) {
-    reader.fail(`memory «${requests.memory}» no es válido (ejemplos: 512Mi, 4Gi).`, [...containerPath, 'resources', 'requests', 'memory']);
+    reader.fail(tr(`memory «${requests.memory}» no es válido (ejemplos: 512Mi, 4Gi).`, `memory “${requests.memory}” is not valid (examples: 512Mi, 4Gi).`), [...containerPath, 'resources', 'requests', 'memory']);
   }
   const parameters = createDefaultImageParameters(imageId);
   const environment = readPath(root, [...containerPath, 'env']).value || [];
   if (!Array.isArray(environment)) {
-    reader.fail('env debe ser una lista de «- name / value».', [...containerPath, 'env']);
+    reader.fail(tr('env debe ser una lista de «- name / value».', 'env must be a list of “- name / value”.'), [...containerPath, 'env']);
   } else {
     environment.forEach((variable, index) => {
       const variablePath = [...containerPath, 'env', index];
       const parameter = image.parameters.find((candidate) => candidate.environmentVariable === variable?.name);
       if (!parameter) {
         const known = image.parameters.map((candidate) => candidate.environmentVariable).join(', ') || 'ninguna';
-        reader.fail(`la imagen ${image.image} no usa la variable «${variable?.name}» (admite: ${known}).`, variablePath);
+        reader.fail(tr(`la imagen ${image.image} no usa la variable «${variable?.name}» (admite: ${known}).`, `the image ${image.image} does not use the variable “${variable?.name}” (it accepts: ${known}).`), variablePath);
         return;
       }
       const value = Number(variable.value);
       if (!Number.isFinite(value) || value < parameter.minimum || value > parameter.maximum) {
-        reader.fail(`${parameter.environmentVariable} debe estar entre ${parameter.minimum} y ${parameter.maximum}.`, [...variablePath, 'value']);
+        reader.fail(tr(`${parameter.environmentVariable} debe estar entre ${parameter.minimum} y ${parameter.maximum}.`, `${parameter.environmentVariable} must be between ${parameter.minimum} and ${parameter.maximum}.`), [...variablePath, 'value']);
         return;
       }
       parameters[parameter.id] = value;
@@ -191,7 +192,7 @@ export function decodeDeployments(text, { routerIds }) {
       continue;
     }
     if (seenNames.has(deployment.name)) {
-      errors.push({ lineNumber: document.startLine, message: `Línea ${document.startLine}: el nombre «${deployment.name}» se usa en dos manifiestos.` });
+      errors.push({ lineNumber: document.startLine, message: tr(`Línea ${document.startLine}: el nombre «${deployment.name}» se usa en dos manifiestos.`, `Line ${document.startLine}: the name “${deployment.name}” is used in two manifests.`) });
       continue;
     }
     seenNames.add(deployment.name);

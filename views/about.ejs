@@ -1,12 +1,18 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="<%= language %>">
   <%- include('partials/head') %>
   <body>
     <%- include('partials/nav') %>
     <main class="page">
-      <h1 class="page-title">Acerca de</h1>
-      <p>Trabajo de la asignatura Tecnologías y Arquitecturas de Redes de Comunicación Emergentes (TARCE).</p>
-      <a class="button" href="/">Volver al inicio</a>
+      <h1 class="page-title"><%= tr('Acerca de', 'About') %></h1>
+      <% if (language === 'es') { %>
+      <p><strong>TARCE IPv6 Network Simulator</strong> es el trabajo de la asignatura Tecnologías y Arquitecturas de Redes de Comunicación Emergentes (TARCE) del Máster Universitario en Ingeniería de Telecomunicación de la ULPGC.</p>
+      <% } else { %>
+      <p><strong>TARCE IPv6 Network Simulator</strong> is the coursework for Emerging Communication Network Technologies and Architectures (TARCE), part of the Master's Degree in Telecommunication Engineering at the ULPGC.</p>
+      <% } %>
+      <p><%= tr('Autor', 'Author') %>: Luis Plasencia Pulido.</p>
+      <p><a href="<%= tr('/documentacion', '/documentation') %>"><%= tr('Memoria del proyecto y guía de conceptos', 'Project report and concepts guide') %></a> · <a href="https://github.com/LuisPlasencia/tarce-ipv6-network-simulator" rel="noopener"><%= tr('Código en GitHub', 'Code on GitHub') %></a></p>
+      <a class="button" href="/"><%= tr('Volver al inicio', 'Back to home') %></a>
     </main>
     <%- include('partials/footer') %>
   </body>

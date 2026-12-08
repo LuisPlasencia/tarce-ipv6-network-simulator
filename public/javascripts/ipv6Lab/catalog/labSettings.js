@@ -1,11 +1,12 @@
 import { createDefaultSliceShares } from './sliceCatalog.js';
 import { createDefaultSlicePlan } from './slicePlan.js';
 import { createDefaultAgentConfiguration } from './agentConfiguration.js';
+import { tr } from '../../i18n/language.js';
 
 export const SLICING_MODES = {
-  none: { label: 'Sin slicing', description: 'Una única cola FIFO compartida por todo el tráfico.' },
-  diffserv: { label: 'Solo DiffServ', description: 'Colas con prioridad estricta según DSCP, sin reserva de capacidad.' },
-  slicing: { label: 'Network slicing', description: 'Capacidad reservada por slice en cada salto (reutilizable si sobra).' }
+  none: { label: tr('Sin slicing', 'No slicing'), description: tr('Una única cola FIFO compartida por todo el tráfico.', 'A single FIFO queue shared by all traffic.') },
+  diffserv: { label: tr('Solo DiffServ', 'DiffServ only'), description: tr('Colas con prioridad estricta según DSCP, sin reserva de capacidad.', 'Strict-priority queues by DSCP, with no capacity reservation.') },
+  slicing: { label: 'Network slicing', description: tr('Capacidad reservada por slice en cada salto (reutilizable si sobra).', 'Capacity reserved per slice on every hop (reusable when spare).') }
 };
 
 // What the engine simulates; each learning level switches parts off (no SDN, no containers, no agents...)

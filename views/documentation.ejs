@@ -1,37 +1,37 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="<%= language %>">
   <%- include('partials/head') %>
   <body>
     <%- include('partials/nav') %>
     <main class="page documentation-page">
-      <h1 class="page-title">Documentación</h1>
-      <p class="page-lead">La memoria del proyecto y una guía con todos los conceptos tecnológicos que aparecen en los simuladores. Puedes leerlas aquí, abrirlas en otra pestaña o descargarlas en Word.</p>
+      <h1 class="page-title"><%= tr('Documentación', 'Documentation') %></h1>
+      <p class="page-lead"><%= tr('La memoria del proyecto y una guía con todos los conceptos tecnológicos que aparecen en los simuladores. Puedes leerlas aquí, abrirlas en otra pestaña o descargarlas en Word.', 'The project report and a guide to every technology concept that appears in the simulators. You can read them here, open them in another tab or download them as Word files.') %></p>
 
       <div class="document-cards">
-        <article class="document-card" data-document="memoria">
-          <h2>Memoria del proyecto</h2>
-          <p>Objetivos, fundamentos, arquitectura, las tres partes de la aplicación, pruebas y resultados. 25 páginas.</p>
+        <article class="document-card" data-document="report">
+          <h2><%= tr('Memoria del proyecto', 'Project report') %></h2>
+          <p><%= tr('Objetivos, fundamentos, arquitectura, las tres partes de la aplicación, pruebas y resultados. 25 páginas.', 'Goals, background, architecture, the three parts of the application, testing and results. 24 pages.') %></p>
           <div class="document-actions">
-            <button type="button" class="button button-primary" data-show-document="memoria">Ver aquí</button>
-            <a class="tool-button" href="/docs/Memoria_TARCE.pdf" target="_blank" rel="noopener">Abrir PDF</a>
-            <a class="tool-button" href="/docs/Memoria_TARCE.docx" download>Descargar Word</a>
+            <button type="button" class="button button-primary" data-show-document="report"><%= tr('Ver aquí', 'View here') %></button>
+            <a class="tool-button" href="<%= tr('/docs/Memoria_TARCE.pdf', '/docs/Report_TARCE.pdf') %>" target="_blank" rel="noopener"><%= tr('Abrir PDF', 'Open PDF') %></a>
+            <a class="tool-button" href="<%= tr('/docs/Memoria_TARCE.docx', '/docs/Report_TARCE.docx') %>" download><%= tr('Descargar Word', 'Download Word') %></a>
           </div>
         </article>
-        <article class="document-card" data-document="conceptos">
-          <h2>Conceptos tecnológicos</h2>
-          <p>Qué es cada tecnología y sigla del simulador, para qué sirve y dónde se ve, con un glosario de siglas. 24 páginas.</p>
+        <article class="document-card" data-document="concepts">
+          <h2><%= tr('Conceptos tecnológicos', 'Technology concepts') %></h2>
+          <p><%= tr('Qué es cada tecnología y sigla del simulador, para qué sirve y dónde se ve, con un glosario de siglas. 24 páginas.', 'What each technology and acronym in the simulator is, what it is for and where you see it, with a glossary of acronyms. 24 pages.') %></p>
           <div class="document-actions">
-            <button type="button" class="button button-primary" data-show-document="conceptos">Ver aquí</button>
-            <a class="tool-button" href="/docs/Conceptos_TARCE.pdf" target="_blank" rel="noopener">Abrir PDF</a>
-            <a class="tool-button" href="/docs/Conceptos_TARCE.docx" download>Descargar Word</a>
+            <button type="button" class="button button-primary" data-show-document="concepts"><%= tr('Ver aquí', 'View here') %></button>
+            <a class="tool-button" href="<%= tr('/docs/Conceptos_TARCE.pdf', '/docs/Concepts_TARCE.pdf') %>" target="_blank" rel="noopener"><%= tr('Abrir PDF', 'Open PDF') %></a>
+            <a class="tool-button" href="<%= tr('/docs/Conceptos_TARCE.docx', '/docs/Concepts_TARCE.docx') %>" download><%= tr('Descargar Word', 'Download Word') %></a>
           </div>
         </article>
       </div>
 
       <section class="document-viewer-section" aria-labelledby="document-viewer-title">
-        <h2 id="document-viewer-title" class="panel-heading">Memoria del proyecto</h2>
-        <p class="panel-hint document-mobile-note">En el móvil, si el documento no se ve, usa «Abrir PDF».</p>
-        <iframe id="document-viewer" class="document-viewer" title="Memoria del proyecto"></iframe>
+        <h2 id="document-viewer-title" class="panel-heading"><%= tr('Memoria del proyecto', 'Project report') %></h2>
+        <p class="panel-hint document-mobile-note"><%= tr('En el móvil, si el documento no se ve, usa «Abrir PDF».', 'On a phone, if the document does not show, use “Open PDF”.') %></p>
+        <iframe id="document-viewer" class="document-viewer" title="<%= tr('Memoria del proyecto', 'Project report') %>"></iframe>
       </section>
     </main>
     <%- include('partials/footer') %>

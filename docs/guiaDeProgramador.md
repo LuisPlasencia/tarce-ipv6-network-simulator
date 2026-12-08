@@ -6,7 +6,7 @@ Documento de referencia para cualquier persona (o asistente de IA) que vaya a tr
 
 ## 1. Qué es la aplicación
 
-Trabajo de la asignatura **Tecnologías y Arquitecturas de Redes de Comunicación Emergentes (TARCE)**, EITE, ULPGC.
+**TARCE IPv6 Network Simulator**: trabajo de la asignatura **Tecnologías y Arquitecturas de Redes de Comunicación Emergentes (TARCE)**, EITE, ULPGC. Autor: Luis Plasencia Pulido.
 
 Es una aplicación web docente para estudiar la **teoría de la Internet muerta** (*Dead Internet Theory*, DIT): la idea de que una parte creciente del tráfico y del contenido de Internet no la generan personas, sino bots, rastreadores y agentes de IA generativa. Se trabaja con la **versión débil y técnicamente defendible** de la teoría (cambio en la composición del tráfico), no con la versión conspirativa. La interfaz lo deja claro con avisos de metodología.
 
@@ -18,8 +18,10 @@ La aplicación tiene tres partes:
 | **Internet real** | `/data` | Consulta datos públicos reales (Cloudflare Radar y Ericsson Mobility Report): reparto humano/bot, móvil/escritorio, tipos de contenido, multimedia y rastreadores de IA. Permite **calibrar los dos simuladores** con esas cifras. |
 | **Red IPv6 y slicing** | `/slicing` | Red de operador IPv6 con accesos 5G (RAN, TN y CN configurables), FTTH, xDSL y WiFi. Muestra *network slicing* con tráfico que se cambia en tiempo real (vídeo, voz, IoT y JSON/texto), contenedores que los routers piden a la nube, agentes *zero-touch* simulados, el plano de control frente al de usuario, las cabeceras IPv6 de cada salto y una comparación SCTP/TCP/UDP. Tiene su propio editor de red. |
 
-Producción: https://lab1tarce.onrender.com (Render, servicio `srv-dbtmd58ae00c73f7gun0`).
-Repositorio: https://github.com/LuisPlasencia/render_app
+Producción: https://tarce-ipv6-network-simulator.onrender.com (Render). El servicio anterior, https://lab1tarce.onrender.com, se retira.
+Repositorio: https://github.com/LuisPlasencia/tarce-ipv6-network-simulator (antes `render_app`; GitHub redirige el nombre antiguo).
+
+La interfaz está en **inglés (por defecto) y español**: el selector EN/ES de la cabecera guarda la elección. Esta guía tiene una versión en inglés, `docs/programmerGuide.md`; si cambias una, cambia también la otra.
 
 ---
 
@@ -35,6 +37,7 @@ Repositorio: https://github.com/LuisPlasencia/render_app
 | Animación de paquetes | Canvas 2D | Capa superpuesta al grafo de Cytoscape. |
 | Simulación | Web Worker (módulo) | El motor corre en un hilo aparte para no bloquear la interfaz. |
 | Datos reales | API de Cloudflare Radar | A través de un *proxy* en el servidor que guarda el token. |
+| Idiomas | Inglés (por defecto) y español | Cookie `lang` que leen el servidor (`res.locals.tr`) y los módulos (`tr` de `i18n/language.js`). |
 | Despliegue | Render | Ejecuta `npm install` y `npm start` en cada despliegue. |
 
 Las librerías de cliente se sirven desde `node_modules` (y no desde un CDN) para que sus versiones queden fijadas en `package.json`.
@@ -49,7 +52,8 @@ Las librerías de cliente se sirven desde `node_modules` (y no desde un CDN) par
 
 ### En local
 ```bash
-cd render_app
+git clone https://github.com/LuisPlasencia/tarce-ipv6-network-simulator.git
+cd tarce-ipv6-network-simulator
 npm install
 npm start            # http://localhost:5000
 ```
@@ -64,7 +68,7 @@ El puerto por defecto es 5000 (`bin/www`) y se puede cambiar con la variable `PO
 | `RADAR_API_BASE_URL` | No | Sustituye la URL base de Radar. Solo para pruebas contra una API falsa. |
 
 - **En Render**: Dashboard → servicio → *Environment* → *Add Environment Variable*.
-- **En local**: archivo `render_app/.env` con líneas `CLAVE=valor`. Lo carga `services/environmentFile.js` al arrancar (sin dependencias externas). Las variables ya definidas en el entorno tienen prioridad. El `.gitignore` excluye `.env`: **nunca subas el token a git**.
+- **En local**: archivo `.env` en la raíz del proyecto con líneas `CLAVE=valor`. Lo carga `services/environmentFile.js` al arrancar (sin dependencias externas). Las variables ya definidas en el entorno tienen prioridad. El `.gitignore` excluye `.env`: **nunca subas el token a git**.
 
 ### Despliegue
 Un `git push` a `main` dispara el despliegue en Render si el *auto-deploy* está activado.
@@ -126,28 +130,36 @@ Un `git push` a `main` dispara el despliegue en Render si el *auto-deploy* está
 ## 5. Estructura de carpetas y archivos
 
 ```
-render_app/
+tarce-ipv6-network-simulator/
 ├── app.js                        Configuración de Express: middlewares, estáticos, routers, carga de .env
 ├── bin/www                       Arranque del servidor HTTP (puerto)
 ├── package.json / package-lock.json
 ├── docs/
-│   └── guiaDeProgramador.md      Este documento
+│   ├── guiaDeProgramador.md      Este documento
+│   └── programmerGuide.md        El mismo documento en inglés
+├── README.md                     Presentación del proyecto en inglés
 ├── data/
 │   ├── topologies/               Topologías de ejemplo (JSON) que sirve /api/topologies
 │   │   ├── default.json          Red de ejemplo: 3 routers, FTTH, 5G, LPWAN, centro de datos, 4 servidores
 │   │   └── campus-wifi.json      Campus con WiFi y granja de bots
 │   ├── ipv6Topologies/           Redes de ejemplo del laboratorio IPv6 (/api/ipv6-topologies)
-│   │   ├── operador-multiacceso.json  Seis routers, nube, 5G, FTTH, xDSL, WiFi y una CDN
+│   │   ├── nivel-*.json          Redes de los niveles 1 a 5
+│   │   ├── operador-multiacceso.json  Seis routers, nube, 5G, FTTH, xDSL, WiFi y una CDN (nivel 6)
 │   │   ├── industria-5g-urllc.json    Fábrica 5G con URLLC y ciudad eMBB (muestra Flex-Algo)
 │   │   └── cuello-de-botella.json     Tres accesos que comparten un enlace de 500 Mbps (muestra el slicing)
-│   └── reference/
-│       └── mobile-traffic.json   Indicadores de Ericsson Mobility Report (con fuente y fecha)
+│   ├── reference/
+│   │   └── mobile-traffic.json   Indicadores de Ericsson Mobility Report (con fuente y fecha)
+│   └── translations/
+│       └── en.json               Textos en inglés de los datos de ejemplo (texto en español → texto en inglés)
 ├── routes/
-│   ├── index.js                  Páginas: /, /simulate, /slicing, /data, /documentacion, /about
+│   ├── index.js                  Páginas: /, /simulate, /slicing, /data, /documentation (o /documentacion), /about
 │   ├── api.js                    /api/topologies[/:name], /api/ipv6-topologies[/:name], /api/reference/mobile-traffic
 │   └── radar.js                  /api/radar/overview (proxy de Cloudflare Radar)
 ├── services/
 │   ├── environmentFile.js        Carga de .env sin dependencias
+│   ├── i18n/                     Idioma: languageSettings (idiomas, cookie, tr), languageMiddleware
+│   │                             (req.language, req.tr y las variables language/tr de las vistas) y
+│   │                             dataLocalizer (traduce los JSON de ejemplo con data/translations)
 │   ├── topologyRepository.js     createTopologyRepository(carpeta): lista y carga JSON de data/<carpeta>
 │   ├── referenceRepository.js    Lee data/reference
 │   ├── radarClient.js            Llamadas HTTP a Radar con token, timeout y reintento en minúsculas
@@ -160,17 +172,24 @@ render_app/
 │   ├── data.ejs                  Internet real
 │   ├── documentation.ejs         Documentación: visor de la memoria y de la guía de conceptos
 │   ├── about.ejs, error.ejs
-│   └── partials/                 head, nav (con la casilla «Mostrar ayuda»), footer, network (SVG de la portada)
+│   └── partials/                 head, nav (casilla «Mostrar ayuda» y selector EN/ES), footer, network (SVG de la portada)
 └── public/
     ├── stylesheets/style.css     Todos los estilos (variables CSS en :root)
-    ├── docs/                     Memoria y guía de conceptos en PDF y Word (las enlaza /documentacion)
+    ├── docs/                     Memoria y guía de conceptos en PDF y Word, en español (Memoria_TARCE,
+    │                             Conceptos_TARCE) y en inglés (Report_TARCE, Concepts_TARCE)
     ├── images/
     └── javascripts/
         ├── pages/                Punto de entrada de cada página (composición)
         │   ├── simulatePage.js
         │   ├── ipv6LabPage.js
         │   ├── dataPage.js
-        │   └── documentationPage.js  Cambia el documento del visor (?doc=memoria|conceptos)
+        │   └── documentationPage.js  Cambia el documento del visor (?doc=report|concepts; acepta memoria|conceptos)
+        ├── i18n/                 Idioma en el navegador
+        │   ├── language.js           LANGUAGE (de <html lang> o, en un Worker, de ?lang=), tr(es, en), localeTag,
+        │   │                         DECIMAL_SEPARATOR y withLanguageQuery para crear Workers
+        │   └── languageSwitcher.js   Botones EN/ES: guarda la cookie lang y recarga
+        ├── documentation/
+        │   └── documentCatalog.js    Título y archivos PDF/Word de cada documento según el idioma
         ├── help/                 Modo «Mostrar ayuda», común a todas las páginas
         │   ├── helpGlossary.js       Términos y siglas: grafías, nombre completo, explicación y capítulo de la guía
         │   ├── termMatcher.js        Busca los términos en un texto (palabra completa, la grafía más larga primero)
@@ -288,6 +307,8 @@ public/javascripts/ipv6Lab/       Laboratorio IPv6 y slicing
 │   ├── labWorker.js / labClient.js  Worker y su envoltorio para la página
 ├── inspection/                   Vistas de solo lectura sobre la instantánea
 │   ├── headerStackBuilder.js     Cabeceras de un paquete en cada salto
+│   ├── hopProcessing.js          Qué hace con el paquete el router que lo recibe
+│   ├── routerConfiguration.js    Política escrita a mano (tipo MQC) o tablas OpenFlow de un router
 │   ├── resourceOccupancyView.js  Reparto de un enlace o acceso entre slices; enlace más cargado
 │   └── packetDescription.js      Descripción de un paquete animado (usuario o control)
 ├── visualization/                Contenedores, carriles por slice (sliceLaneOverlay), colores de enlaces y leyenda
@@ -381,7 +402,7 @@ Calibrar desde `/data` abre siempre el nivel 6. Importar un experimento conserva
 - **Slices** (`sliceCatalog.js`, `slicePlan.js`): por defecto URLLC (SST 2, 5QI 82, EF), eMBB (SST 1, 5QI 9, AF41), mMTC (SST 3, AF11) y best effort (DF). El paso de 5QI a DSCP es configuración de operador; aquí se sigue RFC 4594. Traffic Class = DSCP << 2. El plan es editable (`settings.slicePlan`, hasta 8 slices): el orden es la prioridad, `isLowLatency` decide mini-slots 5G y Flex-Algo, y cada tipo de tráfico va a una slice. Dos slices con el mismo DSCP solo se aceptan con Hop-by-Hop activo.
 - **Nube** (`cloudCluster.js`): funciona con *Deployments* (nombre, imagen, router, réplicas, CPU, memoria, parámetros y origen: sistema, declarado, regla o agente) que se reconcilian con pods; si un pod no cabe se queda pendiente. Cada réplica de caché o pasarela atiende un máximo de tráfico (`capacityMbpsPerReplica`) y sus parámetros (`CACHE_HIT_RATIO`, `AGGREGATION_RATIO`) cambian el efecto en el tráfico. Los routers con CPU y memoria ejecutan pods (agente de telemetría siempre; UPF de borde, caché de vídeo y pasarela IoT cuando se declaran o un agente los pide). Ciclo: pendiente → descargando imagen (800 Mbps) → arrancando → en ejecución, más caído y terminando. La caché de vídeo sirve el 40 % de los pedidos desde el router y la pasarela IoT reduce un 60 % los bytes de IoT.
 - **Agentes zero-touch** (`zeroTouchAgents.js`), cada 2 s y en este orden de reglas: UPF de borde para URLLC, activar slicing, activar Flex-Algo, reequilibrar cuotas (si se equivoca, la verificación lo revierte), caché de vídeo, pasarela IoT y retirar contenedores sin uso. Guardrails: catálogo cerrado de acciones, cuotas entre 5 y 70 %, una acción cada 2 s, espera de 8 s por regla y reversión automática. Todos los umbrales y las reglas activas están en `settings.agentConfiguration` (`agentConfiguration.js`) y se cambian en la pestaña lateral Agentes.
-- **Reglas del orquestador** (`orchestrationRuleEngine.js`, nivel 5): se evalúan cada 2 s; una regla se dispara una vez cuando su condición se mantiene el tiempo pedido y espera su enfriamiento antes de repetir. Sus despliegues se llaman `regla-<imagen>-<router>`.
+- **Reglas del orquestador** (`orchestrationRuleEngine.js`, nivel 5): se evalúan cada 2 s; una regla se dispara una vez cuando su condición se mantiene el tiempo pedido y espera su enfriamiento antes de repetir. Sus despliegues se llaman `regla-<imagen>-<router>` (`rule-…` en inglés, `RULE_ID_PREFIX`).
 - **SCTP paso a paso** (`sctp/`, nivel 3): modelo por ticks independiente del fluido (RFC 9260): TSN/SSN, SACK con bloques de huecos, retransmisión rápida tras 3 SACK, T3-rtx con RTO que se dobla, HEARTBEAT, Path.Max.Retrans = 2 y vuelta al primario. Los paquetes se animan por los dos caminos del grafo y cada uno se puede abrir chunk a chunk.
 - **Plano de control** (`controlPlane.js`): arranque (OpenFlow HELLO/FEATURES, asociación SCTP de 4 pasos, NG SETUP, sesiones PDU con PFCP), políticas de slicing y SRv6, avisos de caída de enlace y telemetría gNMI. Cada mensaje suma las cabeceras IPv6, de transporte y, si toca, TLS.
 - **Slices bajo el grafo**: una tarjeta por slice (SST, 5QI, DSCP, cuota, SLA, ocupación en el recurso enfocado y cumplimiento en toda la red) y el reparto del recurso enfocado (el enlace más cargado, o el enlace o acceso que se pulse en el grafo) en dos barras: *reservado por configuración* y *ocupado ahora*, con la tabla de reservado, demanda, cursado, préstamo, pérdida y cola. Pulsar una tarjeta resalta los paquetes y carriles de esa slice.
@@ -396,7 +417,7 @@ Calibrar desde `/data` abre siempre el nivel 6. Importar un experimento conserva
 ### 6.6 Ayuda y documentación
 
 - **Mostrar ayuda** (casilla de la cabecera, en todas las páginas): subraya las siglas y los términos de `help/helpGlossary.js` dentro de `<main>` y los explica al pasar el ratón o al tocarlos, con un enlace al capítulo de la guía de conceptos. No se anotan botones, campos de formulario, lienzos ni lo marcado con `data-help-skip`; en enlaces, `summary` y pestañas el clic conserva su función. Los paneles se redibujan muchas veces por segundo, así que un `MutationObserver` anota el texto nuevo una vez por fotograma. Lo dibujado en lienzos se explica aparte: los nodos del grafo (`topologyNodeHelp.js` con `TopologyView.onNodeHover`) y, en el laboratorio, los contenedores (`ipv6Lab/help/containerHelpHover.js`, que pregunta a `ContainerOverlay.findPodAt`).
-- **Documentación** (`/documentacion`): muestra en un visor la memoria y la guía de conceptos (`public/docs/*.pdf`) y permite abrirlas o descargarlas en Word. Los PDF se generan a partir de los .docx; si se regeneran, hay que revisar las páginas de `conceptGuide.js`.
+- **Documentación** (`/documentation`, también `/documentacion`): muestra en un visor la memoria y la guía de conceptos en el idioma de la página (`documentation/documentCatalog.js`) y permite abrirlas o descargarlas en Word. Los PDF se generan a partir de los .docx; si se regeneran, hay que revisar las páginas de cada idioma en `conceptGuide.js`. El glosario de la ayuda tiene los textos y las grafías en los dos idiomas (por ejemplo, `GenIA` y `GenAI`).
 
 ### 6.7 Calibración de la red IPv6 (`ipv6Lab/calibration/ipv6CalibrationProfile.js`)
 
@@ -404,6 +425,14 @@ Mantiene el tráfico total ofrecido y cambia solo su reparto. Cada dato es opcio
 - **Vídeo en 5G**: el vídeo pasa a ser el X % de los bytes de cada acceso 5G (Ericsson, ≈75 %); el resto conserva sus proporciones.
 - **Automatizado** (Radar, humanos/bots): la mensajería JSON/texto se multiplica por 1/(1 − s), como máximo ×5, y se renormaliza.
 - **Móvil** (Radar, dispositivos humanos): los accesos radio (5G y WiFi) pasan a llevar esa fracción del total y los cableados (FTTH y xDSL) el resto. Es una aproximación.
+
+### 6.8 Idiomas
+
+- **Elección**: el selector EN/ES de la cabecera (`i18n/languageSwitcher.js`) guarda la cookie `lang` (un año) y recarga la página. Sin cookie, el idioma es el inglés.
+- **Servidor**: `services/i18n/languageMiddleware.js` lee la cookie y deja `req.language` y `req.tr` para las rutas (títulos, mensajes de error de `/api/radar`) y `language` y `tr` para las vistas (`<html lang="<%= language %>">`, `<%= tr('…', '…') %>`). Los párrafos largos usan `<% if (language === 'es') { %>`.
+- **Navegador**: `i18n/language.js` saca el idioma de `<html lang>` una vez y exporta `tr(textoEnEspañol, textoEnInglés)`. Como cambiar de idioma recarga la página, los catálogos pueden resolver sus textos al cargar el módulo. Los Workers reciben el idioma en la URL (`withLanguageQuery`), así que los textos que generan los motores (eventos, agentes, mensajes de control) salen ya en el idioma de la página. Los números usan `DECIMAL_SEPARATOR` (coma en español, punto en inglés).
+- **Redes de ejemplo**: los JSON de `data/` siguen en español; `/api/*` traduce `name`, `description`, `label`, `title`, `period` y `note` con `data/translations/en.json` cuando el idioma es inglés. Las redes que crea o importa el usuario conservan sus nombres.
+- **Identificadores visibles** que dependen del idioma: prefijo de las reglas (`regla-`/`rule-`), nombres de los despliegues declarados por los niveles y prefijos de los nodos nuevos del editor.
 
 ---
 
@@ -428,7 +457,7 @@ Mantiene el tráfico total ofrecido y cambia solo su reparto. Cada dato es opcio
 - `accessTechnology`: `ftth`, `5g`, `wifi`, `lpwan`, `datacenter` (ver `networkCatalog.js`).
 - `service`: `web`, `social`, `video`, `iot`.
 - Convención de direcciones: routers `10.0.0.x`, accesos `10.N.0.0/24`, servidores `10.10.0.x`. La `.1` de cada subred de acceso es la pasarela.
-- Para añadir un ejemplo basta con dejar un `.json` nuevo en `data/topologies/` (nombre en minúsculas, dígitos y guiones).
+- Para añadir un ejemplo basta con dejar un `.json` nuevo en `data/topologies/` (nombre en minúsculas, dígitos y guiones) y añadir la versión en inglés de sus textos en `data/translations/en.json`.
 
 ### 7.2 Experimento exportado
 ```json
@@ -470,7 +499,7 @@ La importación acepta también una topología suelta (sin `topology` ni `simula
   }
 }
 ```
-Valores en %. Las claves de Radar se normalizan a `snake_case` en minúsculas. Errores: 400 (parámetros no válidos), 503 `missing-token`, 502 `invalid-token` o `radar-unavailable`.
+Valores en %. Las claves de Radar se normalizan a `snake_case` en minúsculas. Errores: 400 (parámetros no válidos), 503 `missing-token`, 502 `invalid-token` o `radar-unavailable`. El `message` de cada error viene en el idioma de la petición.
 
 ### 7.5 Perfil de calibración (localStorage `tarce.calibrationProfile`)
 ```js
@@ -528,6 +557,8 @@ Se aplica al abrir `/slicing?calibracion=1`.
 | Página → Worker | `set-speed` | `simulatedSecondsPerRealSecond` |
 | Worker → Página | `ready` | `agentCountByNodeId` |
 | Worker → Página | `tick` (cada 50 ms reales) | `currentTime`, `transmissions` (máx. 120, solo para animar), `completedWindows`, `contentStatistics` |
+
+El Worker se crea con `?lang=` en su URL para que sus textos salgan en el idioma de la página.
 
 ### 8.2 Ciclo del motor (`SimulationEngine`)
 1. `agent-activation` → `agent.act(context)` → `context.sendToService(...)` → `transmit(message)`.
@@ -587,8 +618,14 @@ Con la simulación en pausa, cada cambio devuelve enseguida un `tick` con una in
 - **Parámetro de agente**: `AGENT_PARAMETERS` en `agentConfiguration.js` y su uso en `zeroTouchAgents.js` (`this.configuration.parameters`). El panel lo muestra solo.
 - **Métrica de regla**: `RULE_METRICS` y su caso en `measure` (`orchestrationRuleEngine.js`).
 
+### Añadir o cambiar un texto de la interfaz
+- En una vista: `<%= tr('Texto en español', 'English text') %>`.
+- En un módulo: `import { tr } from '…/i18n/language.js'` y `tr('Texto en español', 'English text')`; con plantillas, las dos versiones llevan las mismas `${…}`.
+- En una red de ejemplo: el texto en español en el JSON y su traducción en `data/translations/en.json`.
+- En la memoria o la guía de conceptos: hay que regenerar los dos idiomas.
+
 ### Añadir un término a la ayuda
-Una entrada en `help/helpGlossary.js` con sus grafías exactas (`terms`, distingue mayúsculas), el título, el nombre completo, una explicación corta y el capítulo de la guía de conceptos. Para un elemento dibujado en un lienzo, su texto va en el describidor de esa página (`deadInternetElementHelp.js` o `ipv6Lab/help/labElementHelp.js`).
+Una entrada en `help/helpGlossary.js` con sus grafías exactas (`terms`, distingue mayúsculas; usa `tr([...], [...])` si cambian con el idioma), el título, el nombre completo, una explicación corta en los dos idiomas y el capítulo de la guía de conceptos. Para un elemento dibujado en un lienzo, su texto va en el describidor de esa página (`deadInternetElementHelp.js` o `ipv6Lab/help/labElementHelp.js`).
 
 ### Añadir una métrica
 1. Contadores en `metricsCollector.js` (`createWindow` y `recordTransmission`).
@@ -605,7 +642,7 @@ Una entrada en `help/helpGlossary.js` con sus grafías exactas (`terms`, disting
   - Servidor (`app.js`, `routes/`, `services/`): CommonJS, `var` y `function` como en `express-generator`, con `async/await` donde haga falta.
   - Cliente (`public/javascripts/`): módulos ES, `class`, `const`/`let`, funciones flecha.
 - Constantes con nombre en `UPPER_SNAKE_CASE` al principio del archivo, en lugar de números sueltos.
-- Textos de interfaz en español; identificadores y comentarios en inglés.
+- Textos de interfaz en inglés y español (`tr`), siempre los dos; identificadores y comentarios en inglés.
 - Nada de `alert`, `confirm` ni `prompt`: los mensajes van en la página (`StatusMessage`, `ValidationPanel`).
 - Accesibilidad: etiquetas en los controles, `aria-live` en mensajes dinámicos, foco visible y respeto a `prefers-reduced-motion`.
 - Para un asistente de IA: si falta un archivo para entender el contexto, **pedirlo antes de suponer** su contenido.
@@ -623,9 +660,9 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
   engine.advanceTo(60);
   console.log(engine.drainCompletedWindows(), engine.getContentStatistics());
   ```
-  Con la misma semilla, el resultado debe ser idéntico.
+  Con la misma semilla, el resultado debe ser idéntico. En Node el idioma es el inglés.
 - **API de Radar falsa**: arrancar un servidor local que imite `/http/summary/:dimension` y `/ai/bots/summary/:dimension`, y lanzar la app con `RADAR_API_BASE_URL=http://localhost:PUERTO` y un token cualquiera.
-- **Navegador sin interfaz** (Playwright/Chrome) para recorrer los flujos: simular, editar, validar, exportar/importar y calibrar.
+- **Navegador sin interfaz** (Playwright/Chrome) para recorrer los flujos: simular, editar, validar, exportar/importar y calibrar. Para probar en español, añadir la cookie `lang=es` al contexto del navegador.
 - **Laboratorio IPv6 sin navegador**:
   ```js
   const { LabEngine } = await import('./public/javascripts/ipv6Lab/engine/labEngine.js');
@@ -638,7 +675,7 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
   console.log(engine.buildSnapshot().slices);
   ```
   Con el ejemplo "Cuello de botella", URLLC pierde ≈8 % sin slicing y ≈0,03 % con slicing.
-- Comprobaciones manuales mínimas antes de subir: `/`, `/simulate` (iniciar, editor, aplicar), `/slicing` (los seis niveles: seguir un paquete en el 1, aplicar un plan en el 2, abrir la asociación y cortar el camino en el 3, ver los pods en el 4, aplicar un YAML y una regla en el 5, cambiar un parámetro de agente en el 6; además escenario, cortar enlace y editor), `/data` (con y sin token, y los dos botones de calibrar) y la consola sin errores. El 404 de `favicon.ico` es conocido.
+- Comprobaciones manuales mínimas antes de subir: `/`, `/simulate` (iniciar, editor, aplicar), `/slicing` (los seis niveles: seguir un paquete en el 1, aplicar un plan en el 2, abrir la asociación y cortar el camino en el 3, ver los pods en el 4, aplicar un YAML y una regla en el 5, cambiar un parámetro de agente en el 6; además escenario, cortar enlace y editor), `/data` (con y sin token, y los dos botones de calibrar) y la consola sin errores, **en los dos idiomas**. El 404 de `favicon.ico` es conocido.
 
 ---
 
@@ -654,6 +691,7 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
 - La comparación de transporte usa un modelo por rondas con una pérdida inyectada a mano; no reproduce todos los temporizadores reales (RTO, Path.Max.Retrans configurables, SACK). El nivel 3 sí los modela, pero con ticks (no milisegundos) y sin control de congestión.
 - El editor YAML entiende un subconjunto: mapas y listas por sangría, escalares y comentarios; no anclas, listas entre corchetes ni textos multilínea.
 - La caché de Radar es en memoria: se pierde al reiniciar el servidor (Render reinicia los servicios gratuitos tras un rato de inactividad).
+- Los textos guardados en el navegador (descripción del perfil de calibración) conservan el idioma en que se crearon.
 
 ---
 
@@ -666,8 +704,9 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
 | 3 | Hecha | Editor de topología con validación e importación/exportación |
 | 4 | Hecha | Internet real (Radar + Ericsson), tráfico de vídeo y calibración |
 | 5 | Hecha | Red IPv6 y slicing: accesos 5G/FTTH/xDSL/WiFi, slices, SDN, contenedores, zero-touch, planos de control y usuario, SCTP/TCP/UDP y su calibración |
-| 6 | Pendiente | Métricas DIT avanzadas: hilos coloreados por autor, diversidad léxica (*model collapse*), algoritmo de recomendación por *engagement* activable |
-| 7 | Opcional | Pocos agentes "ricos" con LLM a través del backend (con caché y límites); calibración de enlaces con Ookla Open Data; serie temporal de Radar |
+| 6 | Hecha | Laboratorio en seis niveles, modo de ayuda, documentación en la aplicación e interfaz en inglés y español |
+| 7 | Pendiente | Métricas DIT avanzadas: hilos coloreados por autor, diversidad léxica (*model collapse*), algoritmo de recomendación por *engagement* activable |
+| 8 | Opcional | Pocos agentes "ricos" con LLM a través del backend (con caché y límites); calibración de enlaces con Ookla Open Data; serie temporal de Radar |
 
 ---
 
@@ -675,4 +714,4 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
 
 - Cloudflare Radar — https://radar.cloudflare.com (API bajo licencia CC BY-NC 4.0; documentación en https://developers.cloudflare.com/radar/).
 - Ericsson Mobility Report — https://www.ericsson.com/en/reports-and-papers/mobility-report (indicadores concretos y URL en `data/reference/mobile-traffic.json`).
-- Normas usadas en el laboratorio IPv6: 3GPP TS 23.501 (arquitectura 5G, S-NSSAI y 5QI), TS 38.413 (NGAP), TS 29.244 (PFCP), TS 29.281 (GTP-U); RFC 8200 (IPv6), RFC 5952 (formato de direcciones), RFC 6437 (flow label), RFC 4594 (clases DiffServ), RFC 8754 y RFC 8986 (SRv6), RFC 9350 (Flex-Algo), RFC 9260 (SCTP); OpenFlow 1.3 (ONF).
+- Normas usadas en el laboratorio IPv6: 3GPP TS 23.501 (arquitectura 5G, S-NSSAI y 5QI), TS 38.413 (NGAP), TS 29.244 (PFCP), TS 29.281 (GTP-U); RFC 8200 (IPv6), RFC 5952 (formato de direcciones), RFC 6437 (flow label), RFC 4594 (clases DiffServ), RFC 8754 y RFC 8986 (SRv6), RFC 9350 (Flex-Algo), RFC 9260 (SCTP), RFC 9000 (QUIC); OpenFlow 1.3 (ONF).

@@ -1,8 +1,10 @@
+import { tr } from '../../i18n/language.js';
+
 export const IPV6_NODE_TYPES = {
-  router: { label: 'Router IPv6' },
-  access: { label: 'Red de acceso' },
-  server: { label: 'Red de datos (DN)' },
-  cloud: { label: 'Nube (orquestación y control)' }
+  router: { label: tr('Router IPv6', 'IPv6 router') },
+  access: { label: tr('Red de acceso', 'Access network') },
+  server: { label: tr('Red de datos (DN)', 'Data network (DN)') },
+  cloud: { label: tr('Nube (orquestación y control)', 'Cloud (orchestration and control)') }
 };
 
 export const CORE_LINK_DEFAULTS = { latencyMs: 4, bandwidthMbps: 1000, lossRate: 0.0001 };

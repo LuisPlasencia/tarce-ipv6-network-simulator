@@ -1,4 +1,5 @@
 import { buildRouterConfiguration } from '../inspection/routerConfiguration.js';
+import { tr } from '../../i18n/language.js';
 
 // Shows, router by router, the configuration that the slice plan turns into: typed by hand without SDN,
 // or installed by the controller as OpenFlow entries when there is one
@@ -53,7 +54,7 @@ export class RouterConfigurationPanel {
       isControllerManaged: this.isControllerManaged
     }).join('\n');
     this.noteElement.textContent = this.isControllerManaged
-      ? 'El controlador SDN calcula estas entradas y las envía a todos los routers a la vez; nadie las escribe a mano.'
-      : 'Sin controlador, esto se escribe a mano en cada router y hay que repetirlo en todos con cada cambio.';
+      ? tr('El controlador SDN calcula estas entradas y las envía a todos los routers a la vez; nadie las escribe a mano.', 'The SDN controller computes these entries and sends them to every router at once; nobody writes them by hand.')
+      : tr('Sin controlador, esto se escribe a mano en cada router y hay que repetirlo en todos con cada cambio.', 'Without a controller, this is written by hand on each router and must be repeated on all of them with every change.');
   }
 }

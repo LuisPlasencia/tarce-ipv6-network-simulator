@@ -1,6 +1,7 @@
 import { getSlicePlanView } from '../catalog/slicePlan.js';
 import { computeGuaranteedRates } from '../engine/sliceReservation.js';
 import { formatMbps } from '../ui/labFormat.js';
+import { tr } from '../../i18n/language.js';
 
 function describeRouterLinks(router, definition) {
   const nodesById = new Map(definition.nodes.map((node) => [node.id, node]));
@@ -16,9 +17,9 @@ function className(slice) {
 
 // Vendor-neutral, MQC-like configuration that someone would type on every router when there is no controller
 function buildManualConfiguration(router, definition, settings, slices, isHopByHopEnabled) {
-  const lines = [`! ${router.label} · política de slices escrita a mano (sintaxis orientativa)`];
+  const lines = [tr(`! ${router.label} · política de slices escrita a mano (sintaxis orientativa)`, `! ${router.label} · slice policy written by hand (indicative syntax)`)];
   if (settings.slicingMode === 'none') {
-    return [...lines, '! Sin política: todo el tráfico comparte una única cola FIFO por interfaz.'];
+    return [...lines, tr('! Sin política: todo el tráfico comparte una única cola FIFO por interfaz.', '! No policy: all traffic shares a single FIFO queue per interface.')];
   }
   for (const slice of slices) {
     lines.push(`class-map ${className(slice)}`);
@@ -36,11 +37,11 @@ function buildManualConfiguration(router, definition, settings, slices, isHopByH
     }
   }
   for (const { link, neighbor } of describeRouterLinks(router, definition)) {
-    lines.push(`interface ${link.id}  ! hacia ${neighbor.label}, ${formatMbps(link.bandwidthMbps)}`);
+    lines.push(tr(`interface ${link.id}  ! hacia ${neighbor.label}, ${formatMbps(link.bandwidthMbps)}`, `interface ${link.id}  ! towards ${neighbor.label}, ${formatMbps(link.bandwidthMbps)}`));
     lines.push('  service-policy output SLICES');
     if (settings.slicingMode === 'slicing') {
       const guaranteed = computeGuaranteedRates(link.bandwidthMbps, settings.sliceSharePercent, slices);
-      lines.push(`  ! reserva: ${slices.map((slice) => `${slice.label} ${formatMbps(guaranteed[slice.id])}`).join(' · ')}`);
+      lines.push(tr(`  ! reserva: ${slices.map((slice) => `${slice.label} ${formatMbps(guaranteed[slice.id])}`).join(' · ')}`, `  ! reserved: ${slices.map((slice) => `${slice.label} ${formatMbps(guaranteed[slice.id])}`).join(' · ')}`));
     }
   }
   return lines;
@@ -48,9 +49,9 @@ function buildManualConfiguration(router, definition, settings, slices, isHopByH
 
 // What the SDN controller installs instead: OpenFlow 1.3 flow entries, queues and meters
 function buildControllerConfiguration(router, definition, settings, slices) {
-  const lines = [`# ${router.label} · tablas OpenFlow instaladas por el controlador SDN (vía FLOW_MOD y METER_MOD)`];
+  const lines = [tr(`# ${router.label} · tablas OpenFlow instaladas por el controlador SDN (vía FLOW_MOD y METER_MOD)`, `# ${router.label} · OpenFlow tables installed by the SDN controller (via FLOW_MOD and METER_MOD)`)];
   if (settings.slicingMode === 'none') {
-    return [...lines, 'table=0, priority=0, ipv6 actions=normal   # una sola cola'];
+    return [...lines, tr('table=0, priority=0, ipv6 actions=normal   # una sola cola', 'table=0, priority=0, ipv6 actions=normal   # a single queue')];
   }
   for (const slice of slices) {
     const meter = settings.slicingMode === 'slicing' ? `meter:${slice.priorityRank},` : '';
@@ -61,11 +62,11 @@ function buildControllerConfiguration(router, definition, settings, slices) {
     if (fastestLink) {
       const guaranteed = computeGuaranteedRates(fastestLink.link.bandwidthMbps, settings.sliceSharePercent, slices);
       for (const slice of slices) {
-        lines.push(`meter=${slice.priorityRank}, kbps, band=type:dscp_remark,rate=${Math.round(guaranteed[slice.id] * 1000)}   # ${slice.label} en ${fastestLink.link.id}`);
+        lines.push(tr(`meter=${slice.priorityRank}, kbps, band=type:dscp_remark,rate=${Math.round(guaranteed[slice.id] * 1000)}   # ${slice.label} en ${fastestLink.link.id}`, `meter=${slice.priorityRank}, kbps, band=type:dscp_remark,rate=${Math.round(guaranteed[slice.id] * 1000)}   # ${slice.label} on ${fastestLink.link.id}`));
       }
     }
   }
-  lines.push('table=1, priority=0 actions=output:<siguiente salto según la ruta>');
+  lines.push(tr('table=1, priority=0 actions=output:<siguiente salto según la ruta>', 'table=1, priority=0 actions=output:<next hop along the route>'));
   return lines;
 }
 

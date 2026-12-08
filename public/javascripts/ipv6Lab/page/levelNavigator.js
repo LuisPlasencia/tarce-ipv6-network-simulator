@@ -1,4 +1,5 @@
 import { LAB_LEVELS } from '../levels/labLevels.js';
+import { tr } from '../../i18n/language.js';
 
 function createElement(tagName, className, text) {
   const element = document.createElement(tagName);
@@ -37,17 +38,17 @@ export class LevelNavigator {
         button.removeAttribute('aria-current');
       }
     }
-    const heading = createElement('h2', 'lesson-title', `Nivel ${level.number} · ${level.title}`);
+    const heading = createElement('h2', 'lesson-title', tr(`Nivel ${level.number} · ${level.title}`, `Level ${level.number} · ${level.title}`));
     const summary = createElement('p', 'lesson-summary', level.lesson.summary);
     const concepts = createElement('details', 'lesson-block');
     concepts.open = true;
-    concepts.appendChild(createElement('summary', '', 'Ideas clave'));
+    concepts.appendChild(createElement('summary', '', tr('Ideas clave', 'Key ideas')));
     const conceptList = createElement('ul', 'lesson-list');
     conceptList.append(...level.lesson.concepts.map((concept) => createElement('li', '', concept)));
     concepts.appendChild(conceptList);
     const steps = createElement('details', 'lesson-block');
     steps.open = true;
-    steps.appendChild(createElement('summary', '', 'Prueba esto'));
+    steps.appendChild(createElement('summary', '', tr('Prueba esto', 'Try this')));
     const stepList = createElement('ol', 'lesson-steps');
     stepList.append(
       ...level.lesson.steps.map((step) => {

@@ -1,6 +1,8 @@
+import { withLanguageQuery } from '../i18n/language.js';
+
 export class SimulationClient {
   constructor({ onReady, onTick }) {
-    this.worker = new Worker(new URL('./simulation.worker.js', import.meta.url), { type: 'module' });
+    this.worker = new Worker(withLanguageQuery(new URL('./simulation.worker.js', import.meta.url)), { type: 'module' });
     this.worker.onmessage = (event) => {
       if (event.data.type === 'ready') {
         onReady(event.data);

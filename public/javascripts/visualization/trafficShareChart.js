@@ -1,5 +1,6 @@
 import { TRAFFIC_CLASSES } from '../shared/trafficClasses.js';
 import { CONTENT_CATEGORIES } from '../shared/contentCategories.js';
+import { tr } from '../i18n/language.js';
 
 const VISIBLE_WINDOW_COUNT = 60;
 const AREA_FILL_OPACITY_HEX = 'B3';
@@ -7,12 +8,12 @@ const ChartLibrary = globalThis.Chart;
 
 export const CHART_GROUPINGS = {
   class: {
-    title: 'Reparto del tráfico por tipo de emisor',
+    title: tr('Reparto del tráfico por tipo de emisor', 'Traffic share by sender type'),
     series: TRAFFIC_CLASSES,
     countKeyByUnit: { bytes: 'bytesByClass', messages: 'messagesByClass' }
   },
   category: {
-    title: 'Reparto del tráfico por tipo de contenido',
+    title: tr('Reparto del tráfico por tipo de contenido', 'Traffic share by content type'),
     series: CONTENT_CATEGORIES,
     countKeyByUnit: { bytes: 'bytesByCategory', messages: 'messagesByCategory' }
   }
@@ -60,7 +61,7 @@ export class TrafficShareChart {
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         scales: {
-          x: { title: { display: true, text: 'Tiempo simulado (s)' }, ticks: { maxTicksLimit: 12 } },
+          x: { title: { display: true, text: tr('Tiempo simulado (s)', 'Simulated time (s)') }, ticks: { maxTicksLimit: 12 } },
           y: { stacked: true, min: 0, max: 100, ticks: { callback: (value) => `${value} %` } }
         },
         plugins: {

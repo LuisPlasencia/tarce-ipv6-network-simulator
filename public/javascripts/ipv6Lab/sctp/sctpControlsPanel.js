@@ -1,4 +1,5 @@
 import { SCTP_STREAMS } from './sctpCatalog.js';
+import { tr } from '../../i18n/language.js';
 
 // Buttons of the SCTP level: open or close the association, send NGAP messages, provoke a loss, cut a path
 export class SctpControlsPanel {
@@ -27,12 +28,12 @@ export class SctpControlsPanel {
     const isEstablished = snapshot.state === 'established';
     this.elements.stateBadge.textContent = snapshot.stateLabel;
     this.elements.stateBadge.dataset.state = snapshot.state;
-    this.elements.openButton.textContent = isClosed ? 'Abrir asociación' : 'Cerrar asociación (SHUTDOWN)';
+    this.elements.openButton.textContent = isClosed ? tr('Abrir asociación', 'Open association') : tr('Cerrar asociación (SHUTDOWN)', 'Close association (SHUTDOWN)');
     this.elements.openButton.disabled = !isClosed && !isEstablished;
     this.elements.sendButton.disabled = !isEstablished;
     this.elements.loseButton.disabled = !isEstablished || snapshot.isLossArmed;
     this.elements.autoTrafficInput.checked = snapshot.isAutoTrafficEnabled;
-    this.elements.cutButton.textContent = isAnyLinkCut ? 'Restaurar el camino principal' : 'Cortar el camino principal';
-    this.elements.tickText.textContent = `Tick ${snapshot.tick} · RTO actual ${snapshot.retransmissionTimeoutTicks} ticks`;
+    this.elements.cutButton.textContent = isAnyLinkCut ? tr('Restaurar el camino principal', 'Restore the primary path') : tr('Cortar el camino principal', 'Cut the primary path');
+    this.elements.tickText.textContent = tr(`Tick ${snapshot.tick} · RTO actual ${snapshot.retransmissionTimeoutTicks} ticks`, `Tick ${snapshot.tick} · current RTO ${snapshot.retransmissionTimeoutTicks} ticks`);
   }
 }

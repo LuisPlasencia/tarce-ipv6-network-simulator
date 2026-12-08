@@ -3,6 +3,7 @@ import { getSlicePlanView, describeLinkLayerMarking } from '../catalog/slicePlan
 import { TRAFFIC_TYPE_BY_ID } from '../catalog/trafficTypes.js';
 import { ACCESS_TECHNOLOGIES } from '../catalog/accessTechnologies.js';
 import { buildAddressInPrefix, computeFlowLabel, formatFlowLabel } from '../addressing/ipv6Addressing.js';
+import { tr } from '../../i18n/language.js';
 
 const INITIAL_HOP_LIMIT = 64;
 const IPV6_HEADER_BYTES = 40;
@@ -42,10 +43,10 @@ export function buildFlowHops(flow, nodesById) {
   const accessNode = nodesById.get(flow.accessId);
   const hops = [];
   if (accessNode.accessTechnology === '5g') {
-    hops.push({ id: 'radio', label: 'UE → gNB (radio NR)', kind: 'radio' });
-    hops.push({ id: 'n3', label: 'gNB → UPF (N3, red de transporte)', kind: 'n3' });
+    hops.push({ id: 'radio', label: tr('UE → gNB (radio NR)', 'UE → gNB (NR radio)'), kind: 'radio' });
+    hops.push({ id: 'n3', label: tr('gNB → UPF (N3, red de transporte)', 'gNB → UPF (N3, transport network)'), kind: 'n3' });
   } else {
-    hops.push({ id: 'access', label: `Terminal → ${accessNode.label} (${ACCESS_TECHNOLOGIES[accessNode.accessTechnology].label})`, kind: 'access' });
+    hops.push({ id: 'access', label: tr(`Terminal → ${accessNode.label} (${ACCESS_TECHNOLOGIES[accessNode.accessTechnology].label})`, `Terminal → ${accessNode.label} (${ACCESS_TECHNOLOGIES[accessNode.accessTechnology].label})`), kind: 'access' });
   }
   for (let nodeIndex = 0; nodeIndex < flow.nodeIds.length - 1; nodeIndex++) {
     const fromNode = nodesById.get(flow.nodeIds[nodeIndex]);
@@ -60,14 +61,14 @@ function buildLinkLayer(hop, accessNode, slice) {
   const technology = ACCESS_TECHNOLOGIES[accessNode.accessTechnology];
   if (hop.kind === 'radio' || hop.kind === 'access') {
     return {
-      title: `Enlace · ${technology.linkLayer}`,
-      fields: [field('Marcado del slice', describeLinkLayerMarking(technology, slice), technology.isolationNote)]
+      title: tr(`Enlace · ${technology.linkLayer}`, `Link · ${technology.linkLayer}`),
+      fields: [field(tr('Marcado del slice', 'Slice marking'), describeLinkLayerMarking(technology, slice), technology.isolationNote)]
     };
   }
   return {
-    title: 'Enlace · Ethernet 802.1Q',
+    title: tr('Enlace · Ethernet 802.1Q', 'Link · Ethernet 802.1Q'),
     fields: [
-      field('PCP (802.1p)', PRIORITY_CODE_POINT_BY_SLICE[slice.id] ?? slice.dscp >> 3, 'Prioridad de capa 2 derivada del DSCP'),
+      field('PCP (802.1p)', PRIORITY_CODE_POINT_BY_SLICE[slice.id] ?? slice.dscp >> 3, tr('Prioridad de capa 2 derivada del DSCP', 'Layer-2 priority derived from the DSCP')),
       field('EtherType', '0x86DD (IPv6)')
     ]
   };
@@ -77,14 +78,14 @@ function buildIpv6Header({ title, source, destination, slice, flowLabel, payload
   return {
     title,
     fields: [
-      field('Versión', 6),
-      field('Traffic Class', `${formatTrafficClass(slice)} (DSCP ${slice.dscpName} = ${slice.dscp}, ECN 00)`, 'DSCP en los 6 bits altos; el mapeo 5QI → DSCP es de operador'),
-      field('Flow Label', formatFlowLabel(flowLabel), 'Hash del flujo: los routers lo usan para ECMP sin mirar el transporte'),
+      field(tr('Versión', 'Version'), 6),
+      field('Traffic Class', `${formatTrafficClass(slice)} (DSCP ${slice.dscpName} = ${slice.dscp}, ECN 00)`, tr('DSCP en los 6 bits altos; el mapeo 5QI → DSCP es de operador', 'DSCP in the upper 6 bits; the 5QI → DSCP mapping is up to the operator')),
+      field('Flow Label', formatFlowLabel(flowLabel), tr('Hash del flujo: los routers lo usan para ECMP sin mirar el transporte', 'Flow hash: routers use it for ECMP without looking at the transport')),
       field('Payload Length', `${payloadBytes} B`),
       field('Next Header', describeNextHeader(nextHeader)),
-      field('Hop Limit', hopLimit, 'Cada router lo reduce en 1'),
-      field('Origen', source),
-      field('Destino', destination)
+      field('Hop Limit', hopLimit, tr('Cada router lo reduce en 1', 'Each router decreases it by 1')),
+      field(tr('Origen', 'Source'), source),
+      field(tr('Destino', 'Destination'), destination)
     ]
   };
 }
@@ -116,34 +117,34 @@ export function buildHeaderStack({ flow, hop, nodesById, settings, accessSnapsho
     const upfAddress = upfPlacement === 'edge' ? edgeRouter.loopback : CENTRAL_UPF_ADDRESS;
     layers.push(
       buildIpv6Header({
-        title: 'IPv6 exterior (túnel N3)',
+        title: tr('IPv6 exterior (túnel N3)', 'Outer IPv6 (N3 tunnel)'),
         source: buildAddressInPrefix(accessNode.prefix, 1),
-        destination: `${upfAddress} (UPF ${upfPlacement === 'edge' ? 'de borde' : 'central'})`,
+        destination: tr(`${upfAddress} (UPF ${upfPlacement === 'edge' ? 'de borde' : 'central'})`, `${upfAddress} (${upfPlacement === 'edge' ? 'edge' : 'central'} UPF)`),
         slice,
         flowLabel,
         payloadBytes: innerPayloadBytes + IPV6_HEADER_BYTES + 16,
         nextHeader: NEXT_HEADER_NUMBERS.UDP,
         hopLimit: INITIAL_HOP_LIMIT
       }),
-      { title: 'UDP', fields: [field('Puerto destino', `${GTP_USER_PORT} (GTP-U)`), field('Puerto origen', GTP_USER_PORT)] },
+      { title: 'UDP', fields: [field(tr('Puerto destino', 'Destination port'), `${GTP_USER_PORT} (GTP-U)`), field(tr('Puerto origen', 'Source port'), GTP_USER_PORT)] },
       {
         title: 'GTP-U',
         fields: [
-          field('TEID', `0x${computeFlowLabel(`${flow.id}|teid`).toString(16).padStart(8, '0')}`, 'Identifica el túnel de la sesión PDU'),
-          field('QFI', slice.priorityRank, `Flujo QoS del slice; 5QI ${slice.fiveQi}`),
+          field('TEID', `0x${computeFlowLabel(`${flow.id}|teid`).toString(16).padStart(8, '0')}`, tr('Identifica el túnel de la sesión PDU', 'Identifies the tunnel of the PDU session')),
+          field('QFI', slice.priorityRank, tr(`Flujo QoS del slice; 5QI ${slice.fiveQi}`, `QoS flow of the slice; 5QI ${slice.fiveQi}`)),
           field('S-NSSAI', `SST ${slice.sst} · SD ${slice.sliceDifferentiator} (${slice.label})`)
         ]
       }
     );
   }
 
-  const innerTitle = hop.kind === 'n3' ? 'IPv6 interior (paquete del usuario)' : 'IPv6';
+  const innerTitle = hop.kind === 'n3' ? tr('IPv6 interior (paquete del usuario)', 'Inner IPv6 (user packet)') : 'IPv6';
   const firstNextHeader = usesHopByHop ? NEXT_HEADER_NUMBERS.hopByHop : usesSegmentRouting ? NEXT_HEADER_NUMBERS.routing : transportNextHeader;
   layers.push(
     buildIpv6Header({
       title: innerTitle,
       source: hostAddress,
-      destination: usesSegmentRouting && hop.kind === 'link' ? `${segmentIdentifiers[Math.min(routerHopsBefore, segmentIdentifiers.length - 1)]} (SID activo)` : serverAddress,
+      destination: usesSegmentRouting && hop.kind === 'link' ? tr(`${segmentIdentifiers[Math.min(routerHopsBefore, segmentIdentifiers.length - 1)]} (SID activo)`, `${segmentIdentifiers[Math.min(routerHopsBefore, segmentIdentifiers.length - 1)]} (active SID)`) : serverAddress,
       slice,
       flowLabel,
       payloadBytes: innerPayloadBytes + extensionBytes,
@@ -153,24 +154,24 @@ export function buildHeaderStack({ flow, hop, nodesById, settings, accessSnapsho
   );
   if (usesHopByHop) {
     layers.push({
-      title: 'Extensión Hop-by-Hop',
+      title: tr('Extensión Hop-by-Hop', 'Hop-by-Hop extension'),
       fields: [
         field('Next Header', describeNextHeader(usesSegmentRouting ? NEXT_HEADER_NUMBERS.routing : transportNextHeader)),
-        field('Opción VTN / slice ID', `SST ${slice.sst} · SD ${slice.sliceDifferentiator}`, 'Propuesta en borrador del IETF: cada router puede leer el slice sin inspeccionar más'),
-        field('Tamaño', '8 B')
+        field(tr('Opción VTN / slice ID', 'VTN / slice ID option'), `SST ${slice.sst} · SD ${slice.sliceDifferentiator}`, tr('Propuesta en borrador del IETF: cada router puede leer el slice sin inspeccionar más', 'Proposed in an IETF draft: each router can read the slice without inspecting further')),
+        field(tr('Tamaño', 'Size'), '8 B')
       ]
     });
   }
   if (usesSegmentRouting) {
     const segmentsLeft = hop.kind === 'link' ? Math.max(0, segmentIdentifiers.length - 1 - routerHopsBefore) : segmentIdentifiers.length - 1;
     layers.push({
-      title: 'Extensión Routing · SRH (SRv6)',
+      title: tr('Extensión Routing · SRH (SRv6)', 'Routing extension · SRH (SRv6)'),
       fields: [
         field('Next Header', describeNextHeader(transportNextHeader)),
         field('Routing Type', '4 (Segment Routing)'),
         field('Segments Left', segmentsLeft),
-        field('Lista de SID', [...segmentIdentifiers].reverse().join(', '), 'Se guarda en orden inverso; Flex-Algo 128 eligió la ruta de mínima latencia'),
-        field('Destino final', serverAddress)
+        field(tr('Lista de SID', 'SID list'), [...segmentIdentifiers].reverse().join(', '), tr('Se guarda en orden inverso; Flex-Algo 128 eligió la ruta de mínima latencia', 'Stored in reverse order; Flex-Algo 128 chose the lowest-latency route')),
+        field(tr('Destino final', 'Final destination'), serverAddress)
       ]
     });
   }
@@ -178,12 +179,12 @@ export function buildHeaderStack({ flow, hop, nodesById, settings, accessSnapsho
   layers.push({
     title: `${trafficType.transport.layer4} · ${trafficType.transport.name}`,
     fields: [
-      field('Puerto origen', sourcePort),
-      field('Puerto destino', trafficType.transport.port),
-      ...(trafficType.transport.layer4 === 'TCP' ? [field('Flags', 'ACK, PSH'), field('Ventana', '65 535')] : [field('Longitud', `${innerPayloadBytes} B`)])
+      field(tr('Puerto origen', 'Source port'), sourcePort),
+      field(tr('Puerto destino', 'Destination port'), trafficType.transport.port),
+      ...(trafficType.transport.layer4 === 'TCP' ? [field('Flags', 'ACK, PSH'), field(tr('Ventana', 'Window'), '65 535')] : [field(tr('Longitud', 'Length'), `${innerPayloadBytes} B`)])
     ]
   });
-  layers.push({ title: `Aplicación · ${trafficType.application}`, fields: [field('Contenido', trafficType.samplePayload)] });
+  layers.push({ title: tr(`Aplicación · ${trafficType.application}`, `Application · ${trafficType.application}`), fields: [field(tr('Contenido', 'Content'), trafficType.samplePayload)] });
   return layers;
 }
 

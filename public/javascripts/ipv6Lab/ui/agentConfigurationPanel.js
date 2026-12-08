@@ -1,7 +1,8 @@
 import { AGENT_RULES, AGENT_PARAMETER_GROUPS, AGENT_PARAMETERS, createDefaultAgentConfiguration, describeGuardrails } from '../catalog/agentConfiguration.js';
 import { createElement, createNumberInput, clampNumber } from './domElements.js';
+import { tr } from '../../i18n/language.js';
 
-const AGENT_LABELS = { orchestration: 'Agente de orquestación', qos: 'Agente de slicing y QoS', trafficEngineering: 'Agente de encaminamiento' };
+const AGENT_LABELS = { orchestration: tr('Agente de orquestación', 'Orchestration agent'), qos: tr('Agente de slicing y QoS', 'Slicing and QoS agent'), trafficEngineering: tr('Agente de encaminamiento', 'Routing agent') };
 
 // Shows how the zero-touch agents are configured (which rules they may use and every threshold) and lets people change it
 export class AgentConfigurationPanel {
@@ -83,7 +84,7 @@ export class AgentConfigurationPanel {
     range.value = String(value);
     range.setAttribute('aria-label', parameter.label);
     const numberInput = createNumberInput(value, parameter);
-    const defaultNote = createElement('small', 'plan-field-hint', `${parameter.description} (por defecto ${parameter.defaultValue} ${parameter.unit})`);
+    const defaultNote = createElement('small', 'plan-field-hint', tr(`${parameter.description} (por defecto ${parameter.defaultValue} ${parameter.unit})`, `${parameter.description} (default ${parameter.defaultValue} ${parameter.unit})`));
     const setValue = (rawValue) => {
       const clampedValue = clampNumber(Number(rawValue), parameter.minimum, parameter.maximum);
       if (!Number.isFinite(clampedValue)) {

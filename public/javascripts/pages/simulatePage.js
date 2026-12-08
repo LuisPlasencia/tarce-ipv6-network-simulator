@@ -18,9 +18,10 @@ import { TRAFFIC_CLASS_BY_ID } from '../shared/trafficClasses.js';
 import { takeRequestedCalibrationProfile } from '../calibration/calibrationStore.js';
 import { attachTopologyNodeHelp } from '../help/topologyNodeHelp.js';
 import { describeDeadInternetNode } from '../help/deadInternetElementHelp.js';
+import { tr } from '../i18n/language.js';
 
 const DEFAULT_TOPOLOGY_ID = 'default';
-const INVALID_TOPOLOGY_MESSAGE = 'La red tiene errores. Revísalos en el editor de red antes de simular.';
+const INVALID_TOPOLOGY_MESSAGE = tr('La red tiene errores. Revísalos en el editor de red antes de simular.', 'The network has errors. Check them in the network editor before simulating.');
 
 async function initializeSimulatePage() {
   const topologyContainer = document.getElementById('topology-view');
@@ -28,7 +29,7 @@ async function initializeSimulatePage() {
   try {
     initialTopologyDefinition = await fetchTopology(DEFAULT_TOPOLOGY_ID);
   } catch (error) {
-    topologyContainer.textContent = 'No se ha podido cargar la topología de red.';
+    topologyContainer.textContent = tr('No se ha podido cargar la topología de red.', 'The network topology could not be loaded.');
     console.error(error);
     return;
   }
@@ -245,7 +246,7 @@ async function initializeSimulatePage() {
     topologyEditor.revalidate();
   }
   if (restartSimulation() && calibrationProfile) {
-    simulationStatus.show(`Simulador calibrado con datos reales: ${calibrationProfile.sourceDescription}.`, 'info');
+    simulationStatus.show(tr(`Simulador calibrado con datos reales: ${calibrationProfile.sourceDescription}.`, `Simulator calibrated with real data: ${calibrationProfile.sourceDescription}.`), 'info');
   }
 }
 
