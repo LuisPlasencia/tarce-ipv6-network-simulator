@@ -176,6 +176,7 @@ a:focus-visible {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px 24px;
+  margin-left: auto;
 }
 
 .site-nav a {
@@ -2703,4 +2704,165 @@ body.has-immersive-lab {
 .transport-toolbar select {
   min-width: 0;
   max-width: 100%;
+}
+
+/* Help mode: explained terms and their card */
+.help-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid #C5CFDA;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.help-mode .help-toggle {
+  border-color: var(--signal);
+  background: #E8EEFD;
+}
+
+.help-term {
+  text-decoration: underline dotted var(--signal);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
+.help-term:hover {
+  background: #E8EEFD;
+}
+
+.help-tooltip {
+  position: fixed;
+  z-index: 1000;
+  max-width: 340px;
+  padding: 10px 12px;
+  border: 1px solid #C5CFDA;
+  border-left: 4px solid var(--signal);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 8px 22px rgba(27, 42, 58, 0.2);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.help-tooltip[hidden] {
+  display: none;
+}
+
+.help-tooltip-title {
+  display: block;
+  font-size: 0.9375rem;
+}
+
+.help-tooltip-name {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.help-tooltip p {
+  max-width: none;
+  margin: 6px 0 0;
+}
+
+.help-tooltip .help-tooltip-detail {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.help-tooltip a {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--signal);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Documentation page */
+.document-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.document-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid #D5DDE6;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.document-card.is-current {
+  border-color: var(--signal);
+  box-shadow: inset 4px 0 0 var(--signal);
+}
+
+.document-card h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.page .document-card p {
+  margin: 0;
+}
+
+.document-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.document-actions .button {
+  padding: 8px 16px;
+}
+
+.document-actions .tool-button {
+  padding: 8px 12px;
+  text-decoration: none;
+}
+
+.document-viewer {
+  display: block;
+  width: 100%;
+  height: 85vh;
+  min-height: 480px;
+  border: 1px solid #C5CFDA;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.document-mobile-note {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .document-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .document-mobile-note {
+    display: block;
+  }
+
+  .document-viewer {
+    height: 70vh;
+  }
+
+  .site-nav {
+    margin-left: 0;
+  }
 }

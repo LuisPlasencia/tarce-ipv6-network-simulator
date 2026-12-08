@@ -32,6 +32,7 @@ export class ContainerOverlay {
     this.simulatedSecondsPerRealSecond = 1;
     this.isRunning = false;
     this.drawingScale = 1;
+    this.hitRegions = [];
     this.resizeObserver = new ResizeObserver(() => this.resizeCanvas());
     this.resizeObserver.observe(canvasElement.parentElement);
     this.resizeCanvas();
@@ -76,6 +77,7 @@ export class ContainerOverlay {
     const { clientWidth, clientHeight } = this.canvas.parentElement;
     this.context.clearRect(0, 0, clientWidth, clientHeight);
     this.drawingScale = Math.min(MAXIMUM_DRAWING_SCALE, Math.max(MINIMUM_DRAWING_SCALE, this.topologyView.getZoom()));
+    this.hitRegions = [];
     if (this.clusterSnapshot) {
       this.drawCloudPods();
       for (const node of this.clusterSnapshot.nodes) {
@@ -103,6 +105,7 @@ export class ContainerOverlay {
       roundedRectangle(this.context, x, y, this.scaled(CLOUD_CHIP_WIDTH_PX), this.scaled(CONTAINER_SIZE_PX), this.scaled(3));
       this.context.fill();
       this.drawCenteredText(pod.shortLabel, x + this.scaled(CLOUD_CHIP_WIDTH_PX) / 2, y + this.scaled(CONTAINER_SIZE_PX) / 2, '#FFFFFF');
+      this.hitRegions.push({ x, y, width: this.scaled(CLOUD_CHIP_WIDTH_PX), height: this.scaled(CONTAINER_SIZE_PX), pod: { cloudPodId: pod.id } });
     });
   }
 
@@ -123,6 +126,7 @@ export class ContainerOverlay {
         return;
       }
       this.drawContainer(image, pod, slotX, slotY, timestamp);
+      this.hitRegions.push({ x: slotX, y: slotY, width: this.scaled(CONTAINER_SIZE_PX), height: this.scaled(CONTAINER_SIZE_PX), pod });
     });
   }
 
@@ -169,6 +173,15 @@ export class ContainerOverlay {
       this.drawCenteredText(image.shortLabel.slice(0, 3), x + this.scaled(CONTAINER_SIZE_PX) / 2, y + this.scaled(CONTAINER_SIZE_PX) / 2, '#FFFFFF', 7);
     }
     context.restore();
+  }
+
+  // The pod drawn under a pointer position given in client coordinates, or null
+  findPodAt(clientX, clientY) {
+    const bounds = this.canvas.getBoundingClientRect();
+    const x = clientX - bounds.left;
+    const y = clientY - bounds.top;
+    const region = this.hitRegions.find((candidate) => x >= candidate.x && x <= candidate.x + candidate.width && y >= candidate.y && y <= candidate.y + candidate.height);
+    return region ? region.pod : null;
   }
 
   drawCenteredText(text, x, y, color, fontSize = 9) {

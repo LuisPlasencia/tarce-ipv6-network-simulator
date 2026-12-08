@@ -320,6 +320,7 @@ export class CloudCluster {
       imageId: pod.imageId,
       state: pod.state,
       reason: pod.reason,
+      parameters: pod.parameters,
       progress: pod.stateDurationSeconds > 0 ? Math.min(1, (now - pod.stateSince) / pod.stateDurationSeconds) : 1
     });
     return {

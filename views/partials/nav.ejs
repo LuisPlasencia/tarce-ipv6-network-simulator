@@ -4,6 +4,12 @@
     <a href="/simulate" <%- currentPage === 'simulate' ? 'aria-current="page"' : '' %>>Internet muerta</a>
     <a href="/slicing" <%- currentPage === 'slicing' ? 'aria-current="page"' : '' %>>Red IPv6 y slicing</a>
     <a href="/data" <%- currentPage === 'data' ? 'aria-current="page"' : '' %>>Internet real</a>
+    <a href="/documentacion" <%- currentPage === 'documentation' ? 'aria-current="page"' : '' %>>Documentación</a>
     <a href="/about" <%- currentPage === 'about' ? 'aria-current="page"' : '' %>>Acerca de</a>
   </nav>
+  <label class="help-toggle" title="Subraya las siglas y términos técnicos y los explica al pasar el ratón o tocarlos">
+    <input type="checkbox" id="help-mode-toggle">
+    <span>Mostrar ayuda</span>
+  </label>
+  <script type="module" src="/javascripts/help/helpMode.js"></script>
 </header>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+  <%- include('partials/head') %>
+  <body>
+    <%- include('partials/nav') %>
+    <main class="page documentation-page">
+      <h1 class="page-title">Documentación</h1>
+      <p class="page-lead">La memoria del proyecto y una guía con todos los conceptos tecnológicos que aparecen en los simuladores. Puedes leerlas aquí, abrirlas en otra pestaña o descargarlas en Word.</p>
+
+      <div class="document-cards">
+        <article class="document-card" data-document="memoria">
+          <h2>Memoria del proyecto</h2>
+          <p>Objetivos, fundamentos, arquitectura, las tres partes de la aplicación, pruebas y resultados. 25 páginas.</p>
+          <div class="document-actions">
+            <button type="button" class="button button-primary" data-show-document="memoria">Ver aquí</button>
+            <a class="tool-button" href="/docs/Memoria_TARCE.pdf" target="_blank" rel="noopener">Abrir PDF</a>
+            <a class="tool-button" href="/docs/Memoria_TARCE.docx" download>Descargar Word</a>
+          </div>
+        </article>
+        <article class="document-card" data-document="conceptos">
+          <h2>Conceptos tecnológicos</h2>
+          <p>Qué es cada tecnología y sigla del simulador, para qué sirve y dónde se ve, con un glosario de siglas. 24 páginas.</p>
+          <div class="document-actions">
+            <button type="button" class="button button-primary" data-show-document="conceptos">Ver aquí</button>
+            <a class="tool-button" href="/docs/Conceptos_TARCE.pdf" target="_blank" rel="noopener">Abrir PDF</a>
+            <a class="tool-button" href="/docs/Conceptos_TARCE.docx" download>Descargar Word</a>
+          </div>
+        </article>
+      </div>
+
+      <section class="document-viewer-section" aria-labelledby="document-viewer-title">
+        <h2 id="document-viewer-title" class="panel-heading">Memoria del proyecto</h2>
+        <p class="panel-hint document-mobile-note">En el móvil, si el documento no se ve, usa «Abrir PDF».</p>
+        <iframe id="document-viewer" class="document-viewer" title="Memoria del proyecto"></iframe>
+      </section>
+    </main>
+    <%- include('partials/footer') %>
+    <script type="module" src="/javascripts/pages/documentationPage.js"></script>
+  </body>
+</html>

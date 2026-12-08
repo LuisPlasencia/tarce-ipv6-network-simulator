@@ -143,7 +143,7 @@ render_app/
 │   └── reference/
 │       └── mobile-traffic.json   Indicadores de Ericsson Mobility Report (con fuente y fecha)
 ├── routes/
-│   ├── index.js                  Páginas: /, /simulate, /slicing, /data, /about
+│   ├── index.js                  Páginas: /, /simulate, /slicing, /data, /documentacion, /about
 │   ├── api.js                    /api/topologies[/:name], /api/ipv6-topologies[/:name], /api/reference/mobile-traffic
 │   └── radar.js                  /api/radar/overview (proxy de Cloudflare Radar)
 ├── services/
@@ -158,16 +158,29 @@ render_app/
 │   ├── simulate.ejs              Simulador de Internet muerta + editor de red
 │   ├── slicing.ejs               Laboratorio IPv6 y slicing (escenario, pestañas laterales y observatorio)
 │   ├── data.ejs                  Internet real
+│   ├── documentation.ejs         Documentación: visor de la memoria y de la guía de conceptos
 │   ├── about.ejs, error.ejs
-│   └── partials/                 head, nav, footer, network (SVG decorativo de la portada)
+│   └── partials/                 head, nav (con la casilla «Mostrar ayuda»), footer, network (SVG de la portada)
 └── public/
     ├── stylesheets/style.css     Todos los estilos (variables CSS en :root)
+    ├── docs/                     Memoria y guía de conceptos en PDF y Word (las enlaza /documentacion)
     ├── images/
     └── javascripts/
         ├── pages/                Punto de entrada de cada página (composición)
         │   ├── simulatePage.js
         │   ├── ipv6LabPage.js
-        │   └── dataPage.js
+        │   ├── dataPage.js
+        │   └── documentationPage.js  Cambia el documento del visor (?doc=memoria|conceptos)
+        ├── help/                 Modo «Mostrar ayuda», común a todas las páginas
+        │   ├── helpGlossary.js       Términos y siglas: grafías, nombre completo, explicación y capítulo de la guía
+        │   ├── termMatcher.js        Busca los términos en un texto (palabra completa, la grafía más larga primero)
+        │   ├── termAnnotator.js      Subraya los términos de <main> y vigila con MutationObserver el texto nuevo
+        │   ├── helpTooltip.js        Tarjeta flotante con la explicación y el enlace a la guía en PDF
+        │   ├── helpMode.js           Punto de entrada (lo carga nav.ejs): casilla, eventos y API showHelp/hideHelp
+        │   ├── helpPreference.js     Guarda la casilla en localStorage (tarce.helpMode)
+        │   ├── conceptGuide.js       URL de la guía y página donde empieza cada capítulo
+        │   ├── topologyNodeHelp.js   Explicación al pasar por un nodo del grafo
+        │   └── deadInternetElementHelp.js  Textos de los nodos de Internet muerta
         ├── shared/               Constantes y utilidades comunes a cliente y Worker
         │   ├── trafficClasses.js     Clases de emisor (id, etiqueta, color, humano o no, población por defecto)
         │   ├── contentCategories.js  Categorías de contenido (web, red social, vídeo, telemetría)
@@ -239,6 +252,8 @@ render_app/
 
 public/javascripts/ipv6Lab/       Laboratorio IPv6 y slicing
 ├── levels/labLevels.js           Los seis niveles: red, capacidades del motor, pestañas, opciones y lección
+├── help/                         Ayuda del laboratorio: textos de nodos y contenedores (labElementHelp) y
+│                                 explicación del contenedor bajo el puntero (containerHelpHover)
 ├── page/                         Piezas de la página: sesión (labSession), escenario (labStage), niveles
 │                                 (levelNavigator, levelVisibility, levelSettings, levelUrl), seguir un paquete
 │                                 (packetFollower) y pestañas laterales (slicesTab, containersTab, sliceInsightController)
@@ -378,7 +393,12 @@ Calibrar desde `/data` abre siempre el nivel 6. Importar un experimento conserva
 - **Transporte** (`transport/`): modelo por rondas (RTT) independiente del fluido, con tres flujos (señalización, voz y vídeo) y dos caminos calculados sobre la red. Compara SCTP, TCP, QUIC y UDP: el bloqueo de cabeza de línea de TCP frente a los streams independientes de SCTP y QUIC, la pérdida sin recuperación de UDP, la ventana de congestión, los RTT antes de enviar datos, el *failover* de SCTP tras 3 retransmisiones (vuelve al principal cuando responde el HEARTBEAT), la migración de QUIC tras 2 PTO con PATH_CHALLENGE/PATH_RESPONSE y ventana reiniciada (se queda en el camino nuevo) y los 4 RTT que tarda el IGP en reconverger para TCP y UDP. El comportamiento de cada protocolo se declara en `transportProtocols.js` (`isReliable`, `hasIndependentStreams`, `pathRecovery`). Los cortes de enlace se comparten con la simulación principal.
 - **Editor**: el mismo `TopologyEditor` con `IPV6_EDITOR_PROFILE`. Valida una única nube sin enlaces de datos, loopbacks y localizadores SRv6 únicos, prefijos sin solapes, cada acceso conectado a un router, recursos de los routers, suma de PRB (aviso) y conectividad del plano de datos.
 
-### 6.6 Calibración de la red IPv6 (`ipv6Lab/calibration/ipv6CalibrationProfile.js`)
+### 6.6 Ayuda y documentación
+
+- **Mostrar ayuda** (casilla de la cabecera, en todas las páginas): subraya las siglas y los términos de `help/helpGlossary.js` dentro de `<main>` y los explica al pasar el ratón o al tocarlos, con un enlace al capítulo de la guía de conceptos. No se anotan botones, campos de formulario, lienzos ni lo marcado con `data-help-skip`; en enlaces, `summary` y pestañas el clic conserva su función. Los paneles se redibujan muchas veces por segundo, así que un `MutationObserver` anota el texto nuevo una vez por fotograma. Lo dibujado en lienzos se explica aparte: los nodos del grafo (`topologyNodeHelp.js` con `TopologyView.onNodeHover`) y, en el laboratorio, los contenedores (`ipv6Lab/help/containerHelpHover.js`, que pregunta a `ContainerOverlay.findPodAt`).
+- **Documentación** (`/documentacion`): muestra en un visor la memoria y la guía de conceptos (`public/docs/*.pdf`) y permite abrirlas o descargarlas en Word. Los PDF se generan a partir de los .docx; si se regeneran, hay que revisar las páginas de `conceptGuide.js`.
+
+### 6.7 Calibración de la red IPv6 (`ipv6Lab/calibration/ipv6CalibrationProfile.js`)
 
 Mantiene el tráfico total ofrecido y cambia solo su reparto. Cada dato es opcional:
 - **Vídeo en 5G**: el vídeo pasa a ser el X % de los bytes de cada acceso 5G (Ericsson, ≈75 %); el resto conserva sus proporciones.
@@ -566,6 +586,9 @@ Con la simulación en pausa, cada cambio devuelve enseguida un `tick` con una in
 - **Nivel**: una entrada en `LAB_LEVELS` (red, capacidades, ajustes, pestañas, opciones, `features` y lección) y su red en `data/ipv6Topologies/`. Un elemento nuevo de la página que dependa del nivel lleva `data-lab-feature` con un valor de `LEVEL_FEATURES`.
 - **Parámetro de agente**: `AGENT_PARAMETERS` en `agentConfiguration.js` y su uso en `zeroTouchAgents.js` (`this.configuration.parameters`). El panel lo muestra solo.
 - **Métrica de regla**: `RULE_METRICS` y su caso en `measure` (`orchestrationRuleEngine.js`).
+
+### Añadir un término a la ayuda
+Una entrada en `help/helpGlossary.js` con sus grafías exactas (`terms`, distingue mayúsculas), el título, el nombre completo, una explicación corta y el capítulo de la guía de conceptos. Para un elemento dibujado en un lienzo, su texto va en el describidor de esa página (`deadInternetElementHelp.js` o `ipv6Lab/help/labElementHelp.js`).
 
 ### Añadir una métrica
 1. Contadores en `metricsCollector.js` (`createWindow` y `recordTransmission`).

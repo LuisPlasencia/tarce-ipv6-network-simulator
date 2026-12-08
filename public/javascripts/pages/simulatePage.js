@@ -16,6 +16,8 @@ import { DEAD_INTERNET_TOPOLOGY_PROFILE } from '../topology/deadInternetTopology
 import { DEAD_INTERNET_PRESENTATION } from '../topology/deadInternetPresentation.js';
 import { TRAFFIC_CLASS_BY_ID } from '../shared/trafficClasses.js';
 import { takeRequestedCalibrationProfile } from '../calibration/calibrationStore.js';
+import { attachTopologyNodeHelp } from '../help/topologyNodeHelp.js';
+import { describeDeadInternetNode } from '../help/deadInternetElementHelp.js';
 
 const DEFAULT_TOPOLOGY_ID = 'default';
 const INVALID_TOPOLOGY_MESSAGE = 'La red tiene errores. Revísalos en el editor de red antes de simular.';
@@ -33,6 +35,7 @@ async function initializeSimulatePage() {
 
   const topologyDocument = new TopologyDocument(initialTopologyDefinition, DEAD_INTERNET_TOPOLOGY_PROFILE);
   const topologyView = new TopologyView(topologyContainer, topologyDocument.definition, DEAD_INTERNET_PRESENTATION);
+  attachTopologyNodeHelp({ topologyView, getNode: (nodeId) => topologyDocument.getNode(nodeId), describeNode: describeDeadInternetNode });
   // Registered before the editor so the graph is already updated when the editor reacts to the same change
   topologyDocument.onChange((changeType) => {
     if (changeType !== CHANGE_TYPES.POSITION) {

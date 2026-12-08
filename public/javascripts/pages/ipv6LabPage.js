@@ -30,6 +30,9 @@ import { takeRequestedIpv6CalibrationProfile } from '../ipv6Lab/calibration/ipv6
 import { ModeTabs } from '../ui/modeTabs.js';
 import { StatusMessage } from '../ui/statusMessage.js';
 import { TopologyEditor } from '../editor/topologyEditor.js';
+import { attachTopologyNodeHelp } from '../help/topologyNodeHelp.js';
+import { describeLabNode } from '../ipv6Lab/help/labElementHelp.js';
+import { attachContainerHelpHover } from '../ipv6Lab/help/containerHelpHover.js';
 
 const INVALID_TOPOLOGY_MESSAGE = 'La red tiene errores. Revísalos en el editor de red antes de simular.';
 const FOLLOW_BUTTON_TEXT = 'Seguir un paquete';
@@ -111,6 +114,9 @@ async function initializeIpv6LabPage() {
     onShowPacketDetails: (description) => showPacketDetails(description),
     isFloatingAllowed: () => currentSideMode !== SIDE_TABS.EDITOR
   });
+
+  attachTopologyNodeHelp({ topologyView: stage.topologyView, getNode: (nodeId) => topologyDocument.getNode(nodeId), describeNode: describeLabNode });
+  attachContainerHelpHover({ stageElement: byId('lab-stage'), containerOverlay: stage.containerOverlay });
 
   const sliceInsight = new SliceInsightController({
     cardsContainer: byId('slice-cards'),

@@ -149,6 +149,15 @@ export class TopologyView {
     this.cy.on('tap', 'node', (event) => listener(event.target.id()));
   }
 
+  // enterListener(nodeId, { x, y }) gets the pointer position in client coordinates
+  onNodeHover(enterListener, leaveListener) {
+    this.cy.on('mouseover', 'node', (event) => {
+      const pointer = event.originalEvent;
+      enterListener(event.target.id(), { x: pointer ? pointer.clientX : 0, y: pointer ? pointer.clientY : 0 });
+    });
+    this.cy.on('mouseout', 'node', () => leaveListener());
+  }
+
   onLinkTap(listener) {
     this.cy.on('tap', 'edge', (event) => {
       if (!event.target.hasClass('view-extra')) {
