@@ -1,11 +1,15 @@
-const STORAGE_KEY = 'tarce.helpMode';
+// Help starts on for new visitors; only an explicit choice of the user is stored. The key changed when the
+// default became "on", because the old key also stored the automatic "off" of every earlier visit
+const STORAGE_KEY = 'tarce.showHelp';
+const DEFAULT_IS_ENABLED = true;
 
 // Browser storage can be unavailable (private mode, blocked cookies): the preference then lasts for the page only
 export function readHelpPreference() {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === 'on';
+    const storedValue = window.localStorage.getItem(STORAGE_KEY);
+    return storedValue === null ? DEFAULT_IS_ENABLED : storedValue === 'on';
   } catch (error) {
-    return false;
+    return DEFAULT_IS_ENABLED;
   }
 }
 

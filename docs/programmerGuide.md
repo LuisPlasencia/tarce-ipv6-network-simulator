@@ -197,7 +197,7 @@ tarce-ipv6-network-simulator/
         │   ├── termAnnotator.js      Underlines the terms in <main> and watches new text with a MutationObserver
         │   ├── helpTooltip.js        Floating card with the explanation and the link to the PDF guide
         │   ├── helpMode.js           Entry point (loaded by nav.ejs): checkbox, events and showHelp/hideHelp API
-        │   ├── helpPreference.js     Stores the checkbox in localStorage (tarce.helpMode)
+        │   ├── helpPreference.js     Stores the user's choice in localStorage (tarce.showHelp); on by default
         │   ├── conceptGuide.js       Guide URL and page where each chapter starts, per language
         │   ├── topologyNodeHelp.js   Explanation when hovering a node of the graph
         │   └── deadInternetElementHelp.js  Texts for the Dead Internet nodes
@@ -417,7 +417,7 @@ Calibrating from `/data` always opens level 6. Importing an experiment keeps the
 
 ### 6.6 Help and documentation
 
-- **Show help** (header checkbox, on every page): underlines the acronyms and terms of `help/helpGlossary.js` inside `<main>` and explains them on hover or tap, with a link to the chapter of the concepts guide. Buttons, form fields, canvases and anything marked with `data-help-skip` are not annotated; on links, `summary` and tabs the click keeps its function. Panels are redrawn many times per second, so a `MutationObserver` annotates new text once per frame. What is drawn on canvases is explained separately: graph nodes (`topologyNodeHelp.js` with `TopologyView.onNodeHover`) and, in the lab, containers (`ipv6Lab/help/containerHelpHover.js`, which asks `ContainerOverlay.findPodAt`).
+- **Show help** (header checkbox, on every page, on by default): underlines the acronyms and terms of `help/helpGlossary.js` inside `<main>` and explains them on hover or tap, with a link to the chapter of the concepts guide. Buttons, form fields, canvases and anything marked with `data-help-skip` are not annotated; on links, `summary` and tabs the click keeps its function. Panels are redrawn many times per second, so a `MutationObserver` annotates new text once per frame. What is drawn on canvases is explained separately: graph nodes (`topologyNodeHelp.js` with `TopologyView.onNodeHover`) and, in the lab, containers (`ipv6Lab/help/containerHelpHover.js`, which asks `ContainerOverlay.findPodAt`).
 - **Documentation** (`/documentation`, also `/documentacion`): shows the report and the concepts guide in a viewer, in the page's language (`documentation/documentCatalog.js`), and lets the user open them or download them as Word. The PDFs are generated from the .docx files; if they are regenerated, the pages per language in `conceptGuide.js` must be checked. The help glossary has its texts and spellings in both languages (for example `GenIA` and `GenAI`).
 
 ### 6.7 Calibration of the IPv6 network (`ipv6Lab/calibration/ipv6CalibrationProfile.js`)

@@ -18,7 +18,10 @@ class HelpMode {
     this.tooltip = new HelpTooltip();
     this.annotator = new TermAnnotator({ root, matcher: this.matcher });
     this.toggleInput = toggleInput;
-    toggleInput.addEventListener('change', () => this.setEnabled(toggleInput.checked));
+    toggleInput.addEventListener('change', () => {
+      writeHelpPreference(toggleInput.checked);
+      this.setEnabled(toggleInput.checked);
+    });
     this.bindTermEvents(root);
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
@@ -72,7 +75,6 @@ class HelpMode {
     this.isEnabled = isEnabled;
     this.toggleInput.checked = isEnabled;
     document.body.classList.toggle('help-mode', isEnabled);
-    writeHelpPreference(isEnabled);
     if (isEnabled) {
       this.annotator.start();
     } else {

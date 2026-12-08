@@ -196,7 +196,7 @@ tarce-ipv6-network-simulator/
         │   ├── termAnnotator.js      Subraya los términos de <main> y vigila con MutationObserver el texto nuevo
         │   ├── helpTooltip.js        Tarjeta flotante con la explicación y el enlace a la guía en PDF
         │   ├── helpMode.js           Punto de entrada (lo carga nav.ejs): casilla, eventos y API showHelp/hideHelp
-        │   ├── helpPreference.js     Guarda la casilla en localStorage (tarce.helpMode)
+        │   ├── helpPreference.js     Guarda la elección del usuario en localStorage (tarce.showHelp); activada por defecto
         │   ├── conceptGuide.js       URL de la guía y página donde empieza cada capítulo
         │   ├── topologyNodeHelp.js   Explicación al pasar por un nodo del grafo
         │   └── deadInternetElementHelp.js  Textos de los nodos de Internet muerta
@@ -416,7 +416,7 @@ Calibrar desde `/data` abre siempre el nivel 6. Importar un experimento conserva
 
 ### 6.6 Ayuda y documentación
 
-- **Mostrar ayuda** (casilla de la cabecera, en todas las páginas): subraya las siglas y los términos de `help/helpGlossary.js` dentro de `<main>` y los explica al pasar el ratón o al tocarlos, con un enlace al capítulo de la guía de conceptos. No se anotan botones, campos de formulario, lienzos ni lo marcado con `data-help-skip`; en enlaces, `summary` y pestañas el clic conserva su función. Los paneles se redibujan muchas veces por segundo, así que un `MutationObserver` anota el texto nuevo una vez por fotograma. Lo dibujado en lienzos se explica aparte: los nodos del grafo (`topologyNodeHelp.js` con `TopologyView.onNodeHover`) y, en el laboratorio, los contenedores (`ipv6Lab/help/containerHelpHover.js`, que pregunta a `ContainerOverlay.findPodAt`).
+- **Mostrar ayuda** (casilla de la cabecera, en todas las páginas, activada por defecto): subraya las siglas y los términos de `help/helpGlossary.js` dentro de `<main>` y los explica al pasar el ratón o al tocarlos, con un enlace al capítulo de la guía de conceptos. No se anotan botones, campos de formulario, lienzos ni lo marcado con `data-help-skip`; en enlaces, `summary` y pestañas el clic conserva su función. Los paneles se redibujan muchas veces por segundo, así que un `MutationObserver` anota el texto nuevo una vez por fotograma. Lo dibujado en lienzos se explica aparte: los nodos del grafo (`topologyNodeHelp.js` con `TopologyView.onNodeHover`) y, en el laboratorio, los contenedores (`ipv6Lab/help/containerHelpHover.js`, que pregunta a `ContainerOverlay.findPodAt`).
 - **Documentación** (`/documentation`, también `/documentacion`): muestra en un visor la memoria y la guía de conceptos en el idioma de la página (`documentation/documentCatalog.js`) y permite abrirlas o descargarlas en Word. Los PDF se generan a partir de los .docx; si se regeneran, hay que revisar las páginas de cada idioma en `conceptGuide.js`. El glosario de la ayuda tiene los textos y las grafías en los dos idiomas (por ejemplo, `GenIA` y `GenAI`).
 
 ### 6.7 Calibración de la red IPv6 (`ipv6Lab/calibration/ipv6CalibrationProfile.js`)
