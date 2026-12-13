@@ -21,6 +21,11 @@ import { ForksView } from '../blockchain/ui/forksView.js';
 import { AttackPanel } from '../blockchain/ui/attackPanel.js';
 import { AttackView } from '../blockchain/ui/attackView.js';
 import { TabGroup } from '../blockchain/ui/tabGroup.js';
+import { BlockchainStageControls } from '../blockchain/page/stageControls.js';
+import { NarratorView } from '../blockchain/ui/narratorView.js';
+import { BlockBuilderView } from '../blockchain/ui/blockBuilderView.js';
+import { ChallengePanel } from '../blockchain/ui/challengePanel.js';
+import { BLOCKCHAIN_CHALLENGES } from '../blockchain/levels/blockchainChallenges.js';
 import { CATEGORY_LABELS, CATEGORY_COLORS } from '../blockchain/network/messageCatalog.js';
 import { formatSimulatedTime } from '../blockchain/ui/blockchainFormat.js';
 import { StatusMessage } from '../ui/statusMessage.js';
@@ -70,6 +75,43 @@ async function initializeBlockchainPage() {
     topologyDefinition,
     onNodeSelected: (peerId) => selectPeer(peerId)
   });
+  const narrator = new NarratorView(byId('narrator'));
+  const blockBuilder = new BlockBuilderView(byId('block-builder'));
+  const challengePanel = new ChallengePanel(byId('level-challenges'));
+  const recordAction = (action) => challengePanel.recordAction(action, session.snapshot);
+  let wasRunningBeforeFreeze = false;
+  const stageControls = new BlockchainStageControls({
+    elements: {
+      workspace: byId('blockchain-workspace'),
+      stageSlot: byId('stage-slot'),
+      stage: byId('blockchain-stage'),
+      graph: byId('blockchain-graph'),
+      viewButtons: [...document.querySelectorAll('[data-stage-view]')],
+      freezeButton: byId('freeze-button'),
+      freezeBanner: byId('freeze-banner'),
+      packetTooltip: byId('packet-tooltip'),
+      packetCard: byId('packet-card'),
+      fullscreenButton: byId('fullscreen-button'),
+      observatoryToggle: byId('observatory-toggle'),
+      floatingReturnButton: byId('floating-return-button'),
+      floatingCloseButton: byId('floating-close-button')
+    },
+    packetRenderer: stage.renderer,
+    onFreezeChange: (isFrozen) => {
+      if (isFrozen) {
+        wasRunningBeforeFreeze = session.isRunning;
+        setRunning(false);
+      } else if (wasRunningBeforeFreeze) {
+        setRunning(true);
+      }
+    },
+    onShowMessage: (messageId) => {
+      observatoryTabs.select('messages');
+      client.inspectMessage(messageId);
+      byId('messages-observatory-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    onInspect: () => recordAction('freeze-inspect')
+  });
   const ringView = new ChordRingView({ containerElement: byId('chord-ring'), onPeerSelected: (peerId) => selectPeer(peerId) });
   const peerDetail = new PeerDetailPanel(byId('peer-detail'));
   const peersPanel = new PeersPanel({
@@ -77,7 +119,10 @@ async function initializeBlockchainPage() {
     churnRateInput: byId('churn-rate'),
     churnRateOutput: byId('churn-rate-output'),
     churnFailureInput: byId('churn-failures'),
-    onCommand: (command) => client.sendCommand(command),
+    onCommand: (command) => {
+      recordAction(command.action === 'churn' ? (command.churn?.eventsPerMinute > 0 ? 'churn' : 'churn-off') : command.action);
+      client.sendCommand(command);
+    },
     onPeerSelected: (peerId) => selectPeer(peerId)
   });
   const lookupPanel = new LookupPanel({
@@ -86,6 +131,7 @@ async function initializeBlockchainPage() {
     button: byId('lookup-button'),
     resultsElement: byId('lookup-results'),
     onLookup: (peerId, keyText) => {
+      recordAction('lookup');
       client.sendCommand({ action: 'lookup', peerId, keyText });
       observatoryTabs.select('ring');
     }
@@ -98,7 +144,10 @@ async function initializeBlockchainPage() {
   });
   const metricsPanel = new RingMetricsPanel({ tilesElement: byId('ring-metric-tiles'), trafficElement: byId('overlay-traffic'), eventsElement: byId('ring-events') });
   const ledgerMetricsPanel = new LedgerMetricsPanel(byId('ledger-metric-tiles'));
-  const sendCommand = (command) => client.sendCommand(command);
+  const sendCommand = (command) => {
+    if (command.action === 'set-hashrate') recordAction('hashrate');
+    client.sendCommand(command);
+  };
   const walletPanel = new WalletPanel({
     fromSelect: byId('wallet-from'),
     toSelect: byId('wallet-to'),
@@ -125,7 +174,7 @@ async function initializeBlockchainPage() {
     conflictsElement: byId('conflicts-list'),
     propagationElement: byId('transaction-propagation')
   });
-  const blockDetail = new BlockDetailPanel(byId('block-detail'));
+  const blockDetail = new BlockDetailPanel(byId('block-detail'), { onProofShown: () => recordAction('merkle-proof') });
   const chainView = new ChainView({ summaryElement: byId('chain-summary'), treeElement: byId('chain-tree'), onBlockSelected: (hash) => client.inspect('block', hash) });
   const miningView = new MiningView({ observedElement: byId('observed-miner'), tilesElement: byId('mining-tiles'), recentBlocksElement: byId('recent-blocks') });
   const forksView = new ForksView({ tilesElement: byId('fork-tiles'), histogramElement: byId('interval-histogram') });
@@ -209,8 +258,12 @@ async function initializeBlockchainPage() {
     session.level = level;
     session.snapshot = null;
     session.selectedPeerId = level.settings.initialPeerIds[0];
+    stageControls.setFrozen(false);
     setRunning(false);
     stage.clear();
+    narrator.reset();
+    blockBuilder.reset();
+    challengePanel.reset(BLOCKCHAIN_CHALLENGES[level.id]);
     levelNavigator.show(level);
     writeBlockchainLevelToUrl(level);
     applyLevelFeatures(level);
@@ -228,10 +281,25 @@ async function initializeBlockchainPage() {
   function handleTick(message) {
     byId('blockchain-time').textContent = formatSimulatedTime(message.currentTime);
     stage.addTransmissions(message.transmissions);
+    if (message.stepMessages) {
+      narrator.showStep(message.stepMessages, message.stepEvents);
+    }
     if (message.snapshot) {
       session.snapshot = message.snapshot;
+      if (!message.stepMessages) narrator.showEvents(message.snapshot.events);
+      challengePanel.update(message.snapshot);
       renderSnapshot();
     }
+  }
+
+  function step() {
+    if (stageControls.isFrozen) {
+      wasRunningBeforeFreeze = false;
+      stageControls.setFrozen(false);
+    }
+    setRunning(false);
+    recordAction('step');
+    client.step();
   }
 
   function renderSnapshot() {
@@ -253,6 +321,9 @@ async function initializeBlockchainPage() {
     }
     stage.render(snapshot, { selectedPeerId: session.selectedPeerId, minerPeerIds, attackerPeerIds });
     ringView.render({ peers: snapshot.peers, selectedPeerId: session.selectedPeerId, lookup: latestLookup, minerPeerIds, attackerPeerIds });
+    if (ledger && session.level.features.includes('block-builder')) {
+      blockBuilder.render(snapshot);
+    }
     if (ledger) {
       walletPanel.render(snapshot);
       if (ledger.hasMining) miningPanel.render(snapshot);
@@ -275,9 +346,16 @@ async function initializeBlockchainPage() {
   }
 
   for (const button of playButtons) {
-    button.addEventListener('click', () => setRunning(!session.isRunning));
+    button.addEventListener('click', () => {
+      if (stageControls.isFrozen) {
+        wasRunningBeforeFreeze = false;
+        stageControls.setFrozen(false);
+      }
+      setRunning(!session.isRunning);
+    });
   }
   byId('reset-button').addEventListener('click', () => loadLevel(session.level));
+  byId('step-button').addEventListener('click', step);
   byId('speed-select').addEventListener('change', (event) => {
     session.speed = Number(event.target.value);
     client.setSpeed(session.speed);

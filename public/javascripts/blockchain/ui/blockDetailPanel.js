@@ -33,8 +33,9 @@ function describeFieldValue(name, header) {
 
 // A block opened from the chain view: its 80-byte header, proof of work, transactions and Merkle tree
 export class BlockDetailPanel {
-  constructor(containerElement) {
+  constructor(containerElement, { onProofShown = () => {} } = {}) {
     this.containerElement = containerElement;
+    this.onProofShown = onProofShown;
     this.selectedTransactionIndex = null;
   }
 
@@ -94,6 +95,7 @@ export class BlockDetailPanel {
 
   selectTransaction(index) {
     this.selectedTransactionIndex = index;
+    this.onProofShown();
     this.render(this.detail, this.coin);
   }
 

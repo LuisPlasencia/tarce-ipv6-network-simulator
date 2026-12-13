@@ -2912,29 +2912,108 @@ body.has-immersive-lab {
 
 /* Blockchain page */
 .blockchain-stage {
+  display: flex;
+  flex-direction: column;
+  height: 720px;
+  padding-top: 46px;
+}
+
+.blockchain-stage-views {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  border-bottom: 1px solid #E3E8EE;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  border-top: 1px solid #E3E8EE;
+}
+
+.blockchain-stage.view-graph .blockchain-stage-views,
+.blockchain-stage.view-ring .blockchain-stage-views {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.blockchain-stage.view-graph .ring-pane,
+.blockchain-stage.view-ring .blockchain-graph {
+  display: none;
 }
 
 .blockchain-graph {
-  height: 500px;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
   border-right: 1px solid #E3E8EE;
 }
 
-.ring-panel {
+.blockchain-graph .topology-view {
+  position: absolute;
+  inset: 0;
+}
+
+.ring-pane {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px;
+}
+
+.chord-ring {
+  width: 100%;
+  height: 100%;
 }
 
 .chord-ring-svg {
   display: block;
   width: 100%;
-  max-width: 400px;
-  margin: 0 auto;
+  height: 100%;
 }
+
+.stage-view-switch {
+  display: inline-flex;
+}
+
+.stage-view-switch .stage-button {
+  border-radius: 0;
+}
+
+.stage-view-switch .stage-button:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.stage-view-switch .stage-button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.stage-view-switch .stage-button + .stage-button {
+  margin-left: -1px;
+}
+
+.stage-view-switch .stage-button[aria-pressed="true"] {
+  border-color: var(--signal);
+  background: var(--signal);
+  color: #fff;
+}
+
+.blockchain-stage.is-floating .ring-pane,
+.blockchain-stage.is-floating .narrator,
+.blockchain-stage.is-floating .stage-view-switch,
+.blockchain-stage.is-floating #step-button {
+  display: none;
+}
+
+.blockchain-stage.is-floating .blockchain-stage-views {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.blockchain-stage.is-floating .blockchain-graph {
+  display: block;
+}
+
+.stage-ring-legend {
+  padding: 8px 14px 0;
+}
+
+.legend-miner { background: #E0A100; }
 
 .ring-tick-label,
 .ring-center-sub {
@@ -2967,8 +3046,13 @@ body.has-immersive-lab {
   font-weight: 600;
 }
 
-.ring-peer-label.is-offline {
-  fill: #B8C2CC;
+.ring-peer-label.is-selected {
+  fill: #B07A00;
+}
+
+.ring-peer-id {
+  fill: var(--muted);
+  font-size: 9.5px;
   font-weight: 400;
 }
 
@@ -3448,13 +3532,409 @@ body.has-immersive-lab {
   background: #FFF6DD;
 }
 
+.narrator {
+  flex: 0 0 auto;
+  min-height: 74px;
+  max-height: 112px;
+  overflow: hidden;
+  padding: 8px 14px;
+  border-top: 1px solid #E3E8EE;
+  background: #FBFCFD;
+}
+
+.narrator-line {
+  margin: 0 0 3px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.narrator-line.is-latest {
+  color: var(--ink);
+  font-size: 0.9875rem;
+  font-weight: 600;
+}
+
+.narrator-time {
+  display: inline-block;
+  min-width: 58px;
+  margin-right: 8px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.narrator-placeholder {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.level-challenges {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid #D5DDE6;
+  border-left: 4px solid var(--signal);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.level-challenges.is-complete {
+  border-left-color: #1E9E6A;
+}
+
+.level-challenges.just-updated {
+  animation: challenge-pulse 1.2s ease-out;
+}
+
+@keyframes challenge-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(30, 158, 106, 0.55); }
+  100% { box-shadow: 0 0 0 12px rgba(30, 158, 106, 0); }
+}
+
+.challenges-title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.challenge-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.challenge-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.9375rem;
+}
+
+.challenge-mark {
+  flex: 0 0 18px;
+  height: 18px;
+  border: 2px solid #9AA9BA;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
+.challenge-item.is-done .challenge-mark {
+  border-color: #1E9E6A;
+  background: #1E9E6A;
+}
+
+.challenge-item.is-done .challenge-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* The stage takes the whole width; controls sit beside the block builder underneath */
+.blockchain-workspace .simulator-layout {
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+}
+
+.blockchain-workspace .network-panel {
+  grid-column: 1 / -1;
+}
+
+.block-builder {
+  grid-column: 1;
+  padding: 14px 16px 16px;
+  border: 1px solid #D5DDE6;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.block-builder[hidden] + .side-panel {
+  grid-column: 1 / -1;
+}
+
+.blockchain-workspace.is-immersive .network-panel {
+  grid-column: 1;
+  padding-bottom: 58px;
+}
+
+.blockchain-workspace.is-immersive .blockchain-stage {
+  height: calc(100vh - 200px);
+}
+
+.blockchain-workspace.is-immersive .block-builder {
+  display: none;
+}
+
+.blockchain-workspace.is-immersive .side-panel {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.builder-heading .panel-hint {
+  margin-top: 2px;
+}
+
+.builder-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr);
+  align-items: start;
+  gap: 10px;
+}
+
+/* The chain gets its own full-width row below the mempool and the candidate block */
+.builder-grid > .builder-arrow:nth-child(4) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  transform: rotate(90deg);
+}
+
+.builder-chain {
+  grid-column: 1 / -1;
+}
+
+.builder-arrow {
+  align-self: center;
+  color: #9AA9BA;
+  font-size: 1.6rem;
+}
+
+.builder-title {
+  margin: 0 0 6px;
+  font-size: 0.9375rem;
+}
+
+.tx-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tx-chip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid #D5DDE6;
+  border-left: 4px solid #E0A100;
+  border-radius: 4px;
+  background: #fff;
+  font-size: 0.8125rem;
+}
+
+.tx-chip.in-template {
+  background: #FFF6DD;
+}
+
+.tx-chip-route {
+  font-weight: 600;
+}
+
+.tx-chip-fee {
+  color: var(--muted);
+}
+
+.tx-chip.is-new,
+.chain-card.is-new {
+  animation: builder-enter 0.9s ease-out;
+}
+
+@keyframes builder-enter {
+  0% { opacity: 0; transform: translateX(-14px); box-shadow: 0 0 0 3px rgba(242, 169, 0, 0.7); }
+  100% { opacity: 1; transform: none; box-shadow: 0 0 0 0 rgba(242, 169, 0, 0); }
+}
+
+.coinbase-chip {
+  display: block;
+  margin-bottom: 4px;
+  border-left-color: #1E9E6A;
+  font-weight: 600;
+}
+
+.candidate-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 2px dashed #E0A100;
+  border-radius: 8px;
+  background: #FFFDF6;
+  transition: border-color 0.3s, background 0.3s;
+}
+
+.candidate-block.is-sealed {
+  border-style: solid;
+  border-color: #1E9E6A;
+  background: #EAF7F0;
+  animation: builder-seal 0.8s ease-out;
+}
+
+.candidate-block.is-lost {
+  border-color: #C62828;
+  background: #FCEBEB;
+}
+
+@keyframes builder-seal {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+.candidate-header {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+}
+
+.candidate-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.candidate-field-label {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.candidate-field-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.candidate-nonce .candidate-field-value {
+  color: #B07A00;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.candidate-transactions .tx-chip {
+  border-left-color: #2F5BEA;
+}
+
+.candidate-hash {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.candidate-status {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.chain-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.chain-column {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chain-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 104px;
+  padding: 6px 8px;
+  border: 2px solid #E0A100;
+  border-radius: 6px;
+  background: #FFF6DD;
+  font-size: 0.75rem;
+}
+
+.chain-column + .chain-column .chain-card.is-main::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -20px;
+  width: 18px;
+  border-top: 2px solid #9AA9BA;
+}
+
+.chain-card.is-stale {
+  border-style: dashed;
+  border-color: #9AA9BA;
+  background: #F2F4F7;
+  opacity: 0.85;
+}
+
+.chain-card-height {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.chain-card-hash {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted);
+}
+
+.chain-card-bar {
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: #E3E8EE;
+  overflow: hidden;
+}
+
+.chain-card-bar-fill {
+  display: block;
+  height: 100%;
+  background: #1E9E6A;
+  transition: width 0.4s;
+}
+
 @media (max-width: 1100px) {
+  .blockchain-workspace .simulator-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .block-builder {
+    grid-column: 1 / -1;
+  }
+
+  .builder-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .builder-arrow {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+}
+
+@media (max-width: 1100px) {
+  .blockchain-stage.view-both {
+    height: 980px;
+  }
+
   .blockchain-stage {
-    grid-template-columns: 1fr;
+    height: 560px;
+  }
+
+  .blockchain-stage.view-both .blockchain-stage-views {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .blockchain-graph {
-    height: 420px;
     border-right: 0;
     border-bottom: 1px solid #E3E8EE;
   }

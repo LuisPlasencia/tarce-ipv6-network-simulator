@@ -2,6 +2,7 @@ import { AttackerMiner } from './attackerMiner.js';
 import { HonestStrategy, SelfishStrategy, DoubleSpendStrategy } from './attackStrategies.js';
 import { EclipseAttack } from './eclipseAttack.js';
 import { computeCatchUpProbability, computeSelfishThreshold, computeSelfishRevenueShare } from './attackTheory.js';
+import { describeMinedBlock } from './minedBlockEvent.js';
 
 const MAXIMUM_HISTORY = 12;
 
@@ -24,7 +25,7 @@ export class AttackCoordinator {
       random: engine.random,
       tracker: ledger.tracker,
       blockRelay: ledger.blockRelay,
-      onBlockMined: (peerId, block) => engine.recordEvent('block', { peerId, height: block.height })
+      onBlockMined: (peerId, block) => engine.recordEvent('block', describeMinedBlock(peerId, block))
     });
     this.eclipse = new EclipseAttack({
       peerNetwork: engine.peerNetwork,

@@ -125,8 +125,13 @@ function describeForks(ledger, bestTip) {
 function describeMining(ledger, bestTip) {
   const mining = ledger.mining.describe();
   const miners = ledger.attack ? [...mining.miners, ledger.attack.describeMiner()] : mining.miners;
+  const terminalOf = (address) => ledger.wallets.terminalOf(address);
+  const observed = mining.observed?.transactions
+    ? { ...mining.observed, transactions: mining.observed.transactions.map((transaction) => ({ ...transaction, fromTerminalId: terminalOf(transaction.from), toTerminalId: terminalOf(transaction.to) })) }
+    : mining.observed;
   return {
     ...mining,
+    observed,
     miners,
     networkHashrate: miners.filter((miner) => miner.isActive).reduce((total, miner) => total + miner.hashrate, 0),
     difficulty: describeDifficulty(ledger, bestTip)

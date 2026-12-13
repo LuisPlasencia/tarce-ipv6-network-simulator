@@ -10,8 +10,9 @@ const DEFAULT_REFUSAL_STATUS = 422;
 
 // Terminals that do not run a peer hand their transactions to a nearby peer with an HTTP/3 POST /tx
 export class LightClientGateway {
-  constructor({ peerNetwork, relay, tracker }) {
+  constructor({ peerNetwork, relay, tracker, onResponse = () => {} }) {
     this.peerNetwork = peerNetwork;
+    this.onResponse = onResponse;
     this.relay = relay;
     this.tracker = tracker;
     peerNetwork.registerHandler('HTTP_POST_TX', (delivery) => this.handlePost(delivery));
@@ -40,7 +41,8 @@ export class LightClientGateway {
     });
   }
 
-  handleResponse({ payload }) {
+  handleResponse({ fromPeerId, toPeerId, payload }) {
     this.tracker.recordHttpStatus(payload.txid, payload.status);
+    this.onResponse({ fromPeerId, toPeerId, status: payload.status, verdict: payload.verdict });
   }
 }

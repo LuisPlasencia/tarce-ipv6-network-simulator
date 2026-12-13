@@ -187,6 +187,7 @@ tarce-ipv6-network-simulator/
 │   ├── about.ejs, error.ejs
 │   └── partials/                 head, nav ("Show help" checkbox and EN/ES switch), footer, network (home SVG)
 └── public/
+    ├── favicon.svg, favicon.ico, apple-touch-icon.png  Site icon (router network with a packet)
     ├── stylesheets/style.css     All styles (CSS variables in :root)
     ├── docs/                     Report and concepts guide as PDF and Word, in Spanish (Memoria_TARCE,
     │                             Conceptos_TARCE) and in English (Report_TARCE, Concepts_TARCE)
@@ -365,10 +366,13 @@ public/javascripts/blockchain/    PoW blockchain over a Chord P2P network (/bloc
 │   ├── propagationTracker.js, ledgerSnapshot.js  Propagation metrics and the ledger part of the snapshot
 │   └── blockchainWorker.js / blockchainClient.js  Worker and its wrapper for the page
 ├── levels/blockchainLevels.js    The six levels: settings, tabs, features and lesson
+├── levels/blockchainChallenges.js  Challenges of each level, checked against the snapshot and the user's actions
 ├── help/blockchainElementHelp.js Tooltips of the graph nodes
-├── page/                         Stage (graph + packets) and ?nivel= in the address
+├── page/                         Stage (graph + packets), stage controls (view switch, freeze, full screen,
+│                                 floating thumbnail), description of a frozen packet and ?nivel= in the address
 └── ui/                           Ring, peers, lookups, messages, metrics, wallet, mining, mempool, chain,
-                                  block detail with Merkle proof, forks with histogram and attacks
+                                  block detail with Merkle proof, forks with histogram and attacks, narrator,
+                                  block builder (mempool → candidate block → chain) and challenge panel
 ```
 
 ---
@@ -506,6 +510,8 @@ The document that inspired it proposed studying proof of work on top of the IPv6
 - **Hybrid mining**: each miner draws its next success from an exponential with mean D / hash rate and draws again whenever its tip changes (memoryless). When it fires, the nonce is searched for real (≈ 60 000 SHA-256d), so every block carries a valid proof. The **observed miner** (ET3) really hashes between simulation events (`beforeEvent` hook of the scheduler) and its blocks appear when a hash falls below the target.
 - **Propagation**: transactions by El-Ansary (each finger in (n, limit) takes the arc up to the next finger: N − 1 messages) or gossip to 3 random neighbours; blocks by INV to every overlay neighbour, GETDATA to the first announcer and BLOCK. Terminals that are not peers are light clients: POST /tx over HTTP/3 to the peer with the lowest RTT (202, 400, 409 or 422).
 - **Attacks** (`attackCoordinator.js`): ET16 mines with the chosen share of the total. *Double spend*: pays 400 TRC to ET12 in public and mines a secret branch where they go to ET15; it publishes when the merchant has z confirmations and the branch is longer, and gives up 5 blocks behind. *Selfish mining*: Eyal–Sirer state machine (reveal on a tie, win by one, keep the lead). *Eclipse*: tries addresses of its /64 until H(IPv6 ‖ port) lands at the 3 positions before the victim and at its finger starts; the Sybils are virtual peers on ET16 (`PeerNetwork.addVirtualPeer`) that forward nothing. With `idFromPrefixOnly` every address gives the same ID and repeated IDs are refused.
+
+**Stage**: the graph and the ring side by side (switch Network / Both / Ring), with the controls of the IPv6 lab reused from `ipv6Lab/ui/stageViewModes.js`: **Freeze** (a click on a packet opens its card and "See its layers" opens it in the Messages tab), **Full screen** and the floating thumbnail. **Step** advances the simulation until something visible happens and the **narrator** explains it in one sentence (`messageNarration.js`); while running, the narrator tells mined blocks, full propagation, finished lookups and refused transactions. From level 3 the **block builder** shows the mempool of the chosen peer, the candidate block of the observed miner with its nonce and latest hash, and the last heights of the chain with stale blocks underneath. Each level has 3–4 **challenges** that tick themselves.
 
 **Observatory**: lookups, peer (finger table against the ideal), accounts and mempool, chain (block tree of the chosen peer and block detail with the 80 bytes and the Merkle proof), mining (live nonces and hashes), forks, attack, messages (every message with its IPv6, UDP, QUIC, HTTP/3 or P2P layers) and metrics.
 ---
@@ -685,7 +691,9 @@ With the simulation paused, each change immediately returns a `tick` with a reco
 | Page → Worker | `set-view` | `showMaintenance` (Chord maintenance messages are not animated unless asked) |
 | Page → Worker | `command` | `{ action, … }`: `join`, `leave`, `fail`, `lookup`, `churn`, `set-latency-scale`, `focus`, `send-transaction`, `double-spend`, `set-broadcast-mode`, `set-transaction-rate`, `set-hashrate`, `set-attacker-share`, `launch-double-spend`, `set-selfish`, `launch-eclipse` |
 | Page → Worker | `inspect-message` / `inspect` | `messageId` / `kind: 'block'`, `identifier` (hash) |
+| Page → Worker | `step` | — (pauses and advances in 0.01 s increments, at most 30 s, until a visible message or event appears) |
 | Worker → Page | `tick` (every 50 real ms) | `currentTime`, `transmissions` (max. 70), `snapshot` every 0.25 simulated s |
+| Worker → Page | `tick` after `step` | also `stepMessages` (up to 4 log entries) and `stepEvents` |
 | Worker → Page | `message-detail` / `inspection` | full log entry / block detail (header bytes, target, transactions, Merkle levels) |
 
 The engine is extended through `extensions`: factories `(engine) => ({ beforeEvent, handleCommand, extendSnapshot, inspect })`. The ledger is one; level 1 and 2 run without it.
@@ -796,7 +804,7 @@ There is no test framework. What has been used so far:
   console.log(engine.buildSnapshot().ledger.bestHeight);
   ```
   Checks used during development: signatures verified by Node's `crypto` (`ieee-p1363`), lookups that end at the ideal owner after churn, balances that add up to 16 × 1000 + 50 × height, a miner's share of blocks close to its share of hash rate, stale blocks close to 1 − e^(−τ/T) and the victim of an eclipse stuck at its height.
-- Minimum manual checks before pushing: `/`, `/simulate` (start, editor, apply), `/slicing` (the six levels: follow a packet in 1, apply a plan in 2, open the association and cut the path in 3, see the pods in 4, apply a YAML and a rule in 5, change an agent parameter in 6; plus scenario, cut link and editor), `/data` (with and without token, and both calibrate buttons) and a console without errors, **in both languages**. The `favicon.ico` 404 is known. For `/blockchain`, also go through the six levels: a lookup in 1, a failure in 2, a payment, a tampered transaction and a double spend in 3, open a block in 4, latency ×20 in 5 and the three attacks, with and without the mitigation, in 6.
+- Minimum manual checks before pushing: `/`, `/simulate` (start, editor, apply), `/slicing` (the six levels: follow a packet in 1, apply a plan in 2, open the association and cut the path in 3, see the pods in 4, apply a YAML and a rule in 5, change an agent parameter in 6; plus scenario, cut link and editor), `/data` (with and without token, and both calibrate buttons) and a console without errors, **in both languages**. For `/blockchain`, also go through the six levels: a lookup in 1, a failure in 2, a payment, a tampered transaction and a double spend in 3, open a block in 4, latency ×20 in 5 and the three attacks, with and without the mitigation, in 6.
 
 ---
 

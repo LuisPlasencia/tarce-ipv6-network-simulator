@@ -6,6 +6,8 @@ const VIEW_SIZE = 400;
 const CENTER = VIEW_SIZE / 2;
 const RING_RADIUS = 150;
 const PEER_RADIUS = 9;
+const CROWDED_GAP = 10;
+const LABEL_RADII = [RING_RADIUS - 26, RING_RADIUS - 50, RING_RADIUS - 74];
 const COLORS = {
   ring: '#C5CFDA', tick: '#9AA9BA', peer: '#1E9E6A', peerJoining: '#7B3FB8', ghost: '#D5DDE6', selected: '#F2A900',
   finger: '#2F5BEA', successor: '#1E9E6A', predecessor: '#7B3FB8', lookup: '#E4572E', key: '#E4572E', miner: '#E0A100', attacker: '#C62828'
@@ -71,9 +73,24 @@ export class ChordRingView {
     if (lookup) {
       this.drawLookup(lookup);
     }
+    const labelRadiusById = this.placeLabels(peers);
     for (const peer of peers) {
-      this.drawPeer(peer, peer.peerId === selectedPeerId, minerPeerIds.has(peer.peerId), attackerPeerIds.has(peer.peerId));
+      this.drawPeer(peer, peer.peerId === selectedPeerId, minerPeerIds.has(peer.peerId), attackerPeerIds.has(peer.peerId), labelRadiusById.get(peer.peerId));
     }
+  }
+
+  // Peers that sit close together on the ring get their labels at staggered depths so they do not overlap
+  placeLabels(peers) {
+    const online = peers.filter((peer) => peer.isOnline).sort((first, second) => first.chordId - second.chordId);
+    const radiusById = new Map();
+    let previous = null;
+    let level = 0;
+    for (const peer of online) {
+      level = previous && peer.chordId - previous.chordId < CROWDED_GAP ? (level + 1) % LABEL_RADII.length : 0;
+      radiusById.set(peer.peerId, LABEL_RADII[level]);
+      previous = peer;
+    }
+    return radiusById;
   }
 
   drawRelations(peer) {
@@ -131,7 +148,7 @@ export class ChordRingView {
     });
   }
 
-  drawPeer(peer, isSelected, isMiner, isAttacker = false) {
+  drawPeer(peer, isSelected, isMiner, isAttacker = false, labelRadius = LABEL_RADII[0]) {
     const point = ringPoint(peer.chordId);
     const isJoined = peer.isOnline && peer.state?.isJoined;
     const honestFill = isMiner ? COLORS.miner : COLORS.peer;
@@ -141,8 +158,13 @@ export class ChordRingView {
       cx: point.x, cy: point.y, r: isSelected ? PEER_RADIUS + 3 : PEER_RADIUS, fill,
       stroke: isSelected ? COLORS.selected : '#FFFFFF', 'stroke-width': isSelected ? 4 : 2
     }));
-    const labelPoint = ringPoint(peer.chordId, RING_RADIUS - 28);
-    group.appendChild(createSvgElement('text', { x: labelPoint.x, y: labelPoint.y + 4, class: `ring-peer-label${peer.isOnline ? '' : ' is-offline'}`, 'text-anchor': 'middle' }, peer.chordId));
+    if (peer.isOnline) {
+      const labelPoint = ringPoint(peer.chordId, labelRadius);
+      const label = createSvgElement('text', { x: labelPoint.x, y: labelPoint.y - 1, class: `ring-peer-label${isSelected ? ' is-selected' : ''}`, 'text-anchor': 'middle' });
+      label.appendChild(createSvgElement('tspan', { x: labelPoint.x }, peer.peerId));
+      label.appendChild(createSvgElement('tspan', { x: labelPoint.x, dy: 11, class: 'ring-peer-id' }, `#${peer.chordId}`));
+      group.appendChild(label);
+    }
     group.appendChild(createSvgElement('title', {}, `${peer.peerId} · ID ${peer.chordId}${peer.isOnline ? '' : ` · ${tr('desconectado', 'offline')}`}`));
     if (peer.isOnline) {
       group.addEventListener('click', () => this.onPeerSelected(peer.peerId));

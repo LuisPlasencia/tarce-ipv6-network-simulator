@@ -64,11 +64,12 @@ export class PacketInspector {
       this.onClose();
     });
     const content = [closeButton, buildHeading(description), buildRows(description.rows)];
-    if (description.flowId || description.sctpPacketId) {
+    if (description.flowId || description.sctpPacketId || description.detailsLabel) {
       const headersButton = document.createElement('button');
       headersButton.type = 'button';
       headersButton.className = 'tool-button';
-      headersButton.textContent = description.sctpPacketId ? tr('Ver sus chunks campo a campo', 'See its chunks field by field') : tr('Ver sus cabeceras IPv6 en este tramo', 'See its IPv6 headers on this segment');
+      headersButton.textContent = description.detailsLabel
+        || (description.sctpPacketId ? tr('Ver sus chunks campo a campo', 'See its chunks field by field') : tr('Ver sus cabeceras IPv6 en este tramo', 'See its IPv6 headers on this segment'));
       headersButton.addEventListener('click', () => this.onShowHeaders(description));
       content.push(headersButton);
     }

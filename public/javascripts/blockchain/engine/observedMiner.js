@@ -93,6 +93,8 @@ export class ObservedMiner {
       height: this.template.height,
       header: this.template.header,
       transactionCount: this.template.transactions.length,
+      transactions: this.template.transactions.map(({ txid, from, to, amount, fee, nonce }) => ({ txid, from, to, amount, fee, nonce })),
+      coinbaseAmount: this.template.coinbase.amount,
       fees: this.template.fees,
       targetHex: targetToHex(this.target),
       targetZeroBits: countLeadingZeroBits(this.targetBytes),

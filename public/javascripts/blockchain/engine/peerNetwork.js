@@ -218,6 +218,7 @@ export class PeerNetwork {
       trace.completedAt = this.scheduler.now();
       trace.hopCount = answer.hopCount;
       trace.idealOwnerPeerId = idealOwnerOfKey(this.joinedNodes(), trace.key)?.peerId ?? null;
+      this.onLookupFinished?.(trace);
     }
   }
 
@@ -358,6 +359,9 @@ export class PeerNetwork {
       messageId: entry.messageId,
       type: entry.type,
       category: entry.category,
+      fromPeerId: entry.fromPeerId,
+      toPeerId: entry.toPeerId,
+      bytes: entry.bytes,
       nodePath: entry.nodePath,
       hopDelaysMs: entry.hopDelaysMs,
       dropped: entry.lost,

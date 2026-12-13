@@ -15,8 +15,10 @@ import { MiningController } from './miningController.js';
 import { buildLedgerSnapshot, describeBlockInDetail } from './ledgerSnapshot.js';
 import { listOverlayNeighbours } from '../chord/overlayNeighbours.js';
 import { AttackCoordinator } from './attackCoordinator.js';
+import { describeMinedBlock } from './minedBlockEvent.js';
 
 const SYNC_DELAY_SECONDS = 1;
+
 
 // BLKacademica on top of the Chord ring: wallets, mempools, block relay and mining, plugged into the engine
 class LedgerExtension {
@@ -43,8 +45,8 @@ class LedgerExtension {
     this.tracker = new PropagationTracker();
     this.ledgerPeers = new LedgerPeerDirectory(this.blockStore, (peerId, tipChange) => this.handleTipChanged(peerId, tipChange));
     this.relay = new TransactionRelay({ peerNetwork, ledgerPeers: this.ledgerPeers, verifier: this.verifier, tracker: this.tracker, random, scheduler });
-    this.blockRelay = new BlockRelay({ peerNetwork, ledgerPeers: this.ledgerPeers, blockStore: this.blockStore, tracker: this.tracker, scheduler, onBlockConnected: () => {} });
-    this.gateway = new LightClientGateway({ peerNetwork, relay: this.relay, tracker: this.tracker });
+    this.blockRelay = new BlockRelay({ peerNetwork, ledgerPeers: this.ledgerPeers, blockStore: this.blockStore, tracker: this.tracker, scheduler, onBlockConnected: (peerId, entry) => this.handleBlockConnected(entry) });
+    this.gateway = new LightClientGateway({ peerNetwork, relay: this.relay, tracker: this.tracker, onResponse: (response) => this.handleGatewayResponse(response) });
     this.walletService = new WalletService({ wallets: this.wallets, peerNetwork, ledgerPeers: this.ledgerPeers, relay: this.relay, gateway: this.gateway, tracker: this.tracker, scheduler });
     this.generator = new TransactionGenerator({
       scheduler, random, walletService: this.walletService, wallets: this.wallets, terminalIds, referenceState: () => this.referenceState(),
@@ -52,7 +54,7 @@ class LedgerExtension {
     });
     this.mining = new MiningController({
       peerNetwork, ledgerPeers: this.ledgerPeers, blockStore: this.blockStore, wallets: this.wallets, scheduler, random, tracker: this.tracker, blockRelay: this.blockRelay,
-      onBlockMined: (peerId, block) => engine.recordEvent('block', { peerId, height: block.height })
+      onBlockMined: (peerId, block) => engine.recordEvent('block', describeMinedBlock(peerId, block))
     });
     this.onlinePeerIds = new Set();
     peerNetwork.onMembershipChange(() => this.handleMembershipChange());
@@ -64,6 +66,21 @@ class LedgerExtension {
       this.blockRelay.isBlackHole = (peerId) => this.attack.isBlackHole(peerId);
     }
     this.generator.configure(settings.transactionsPerMinute || 0);
+  }
+
+  // Narration: a block that every active peer now has, and transactions a gateway refused
+  handleBlockConnected(entry) {
+    const trace = this.tracker.blockTraceByHash.get(entry.block.hash);
+    const onlinePeers = [...this.peerNetwork.onlinePeerIds].filter((peerId) => !this.attack?.isBlackHole(peerId));
+    if (!trace || trace.hasReachedEveryone || !onlinePeers.every((peerId) => trace.arrivals.has(peerId))) return;
+    trace.hasReachedEveryone = true;
+    this.engine.recordEvent('block-everywhere', { peerId: trace.minerPeerId, height: entry.height, peerCount: onlinePeers.length, milliseconds: (this.engine.now() - trace.foundAt) * 1000 });
+  }
+
+  handleGatewayResponse({ fromPeerId, toPeerId, status, verdict }) {
+    if (status >= 400) {
+      this.engine.recordEvent('tx-refused', { peerId: fromPeerId, clientId: toPeerId, status, verdict });
+    }
   }
 
   referenceState() {

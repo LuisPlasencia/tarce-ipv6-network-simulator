@@ -41,6 +41,10 @@ export class BlockchainClient {
     this.worker.postMessage({ type: 'command', command });
   }
 
+  step() {
+    this.worker.postMessage({ type: 'step' });
+  }
+
   inspect(kind, identifier) {
     this.worker.postMessage({ type: 'inspect', kind, identifier });
   }

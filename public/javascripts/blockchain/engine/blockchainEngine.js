@@ -33,6 +33,9 @@ export class BlockchainEngine {
     if (settings.latencyScale) {
       this.peerNetwork.transport.setLatencyScale(settings.latencyScale);
     }
+    this.peerNetwork.onLookupFinished = (trace) => this.recordEvent('lookup-done', {
+      peerId: trace.originPeerId, key: trace.key, keyLabel: trace.keyLabel, ownerPeerId: trace.ownerPeerId, hopCount: trace.hopCount, isCorrect: trace.ownerPeerId === trace.idealOwnerPeerId
+    });
     this.extensions = extensions.map((createExtension) => createExtension(this));
     this.peerNetwork.startIdealRing(settings.initialPeerIds);
     if (settings.churn) {
@@ -45,6 +48,7 @@ export class BlockchainEngine {
   }
 
   recordEvent(kind, details) {
+    this.eventCount = (this.eventCount || 0) + 1;
     this.events.push({ time: this.now(), kind, ...details });
     if (this.events.length > MAXIMUM_EVENT_LOG) {
       this.events.shift();
