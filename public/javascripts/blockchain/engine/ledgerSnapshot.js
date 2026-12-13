@@ -5,6 +5,7 @@ import { buildMerkleLevels } from '../crypto/merkleTree.js';
 import { transactionIdsOf } from '../ledger/blockFactory.js';
 
 const VISIBLE_HEIGHTS = 12;
+const MAXIMUM_INTERVALS = 80;
 const AVERAGE_WINDOW_BLOCKS = 10;
 
 function bestTipEntry(ledger) {
@@ -96,6 +97,42 @@ function describeTransactions(ledger, focusPeerId) {
   });
 }
 
+// Blocks off the best chain are stale ("orphan" in everyday speech); with propagation delay τ and block time T,
+// a block is found while the previous one is still travelling with probability ≈ 1 − e^(−τ/T)
+function describeForks(ledger, bestTip) {
+  const intervals = [];
+  let cursor = bestTip;
+  while (cursor && cursor.parentHash && intervals.length < MAXIMUM_INTERVALS) {
+    const parent = ledger.blockStore.get(cursor.parentHash);
+    intervals.push(cursor.block.foundAt - parent.block.foundAt);
+    cursor = parent;
+  }
+  const minedBlocks = ledger.blockStore.entryByHash.size - 1;
+  const meanBlockSeconds = intervals.length > 0 ? intervals.reduce((total, interval) => total + interval, 0) / intervals.length : null;
+  const meanDelaySeconds = ledger.tracker.meanBlockDelaySeconds();
+  return {
+    minedBlocks,
+    staleBlocks: Math.max(0, minedBlocks - bestTip.height),
+    intervals: intervals.reverse(),
+    meanBlockSeconds,
+    meanDelaySeconds,
+    expectedStaleShare: meanBlockSeconds && meanDelaySeconds !== null ? 1 - Math.exp(-meanDelaySeconds / meanBlockSeconds) : null,
+    reorgCount: ledger.reorgCount,
+    deepestReorg: ledger.deepestReorg
+  };
+}
+
+function describeMining(ledger, bestTip) {
+  const mining = ledger.mining.describe();
+  const miners = ledger.attack ? [...mining.miners, ledger.attack.describeMiner()] : mining.miners;
+  return {
+    ...mining,
+    miners,
+    networkHashrate: miners.filter((miner) => miner.isActive).reduce((total, miner) => total + miner.hashrate, 0),
+    difficulty: describeDifficulty(ledger, bestTip)
+  };
+}
+
 export function buildLedgerSnapshot(ledger) {
   const focusPeerId = ledger.focusPeerId && ledger.peerNetwork.isOnline(ledger.focusPeerId) ? ledger.focusPeerId : null;
   const bestTip = bestTipEntry(ledger);
@@ -116,8 +153,10 @@ export function buildLedgerSnapshot(ledger) {
     }),
     transactions: describeTransactions(ledger, focusPeerId),
     blockPropagation: ledger.tracker.describeBlocks(),
-    mining: { ...ledger.mining.describe(), difficulty: describeDifficulty(ledger, bestTip) },
+    mining: describeMining(ledger, bestTip),
     lastSigned: ledger.walletService.lastSigned,
+    forks: describeForks(ledger, bestTip),
+    attack: ledger.attack ? ledger.attack.describe(bestTip) : null,
     counters: { ...ledger.tracker.counters, signatureVerifications: ledger.verifier.verificationCount }
   };
 }

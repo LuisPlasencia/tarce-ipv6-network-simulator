@@ -18,6 +18,8 @@ export class PropagationTracker {
   constructor() {
     this.transactionTraceById = new Map();
     this.blockTraceByHash = new Map();
+    this.blockDelayTotalSeconds = 0;
+    this.blockDelaySamples = 0;
     this.counters = { transactionMessages: 0, duplicateTransactions: 0, inventoryMessages: 0, redundantInventory: 0, blockMessages: 0, conflicts: 0, invalidSignatures: 0 };
   }
 
@@ -71,7 +73,16 @@ export class PropagationTracker {
 
   recordBlockArrival(hash, peerId, time) {
     const trace = this.blockTraceByHash.get(hash);
-    if (trace && !trace.arrivals.has(peerId)) trace.arrivals.set(peerId, time);
+    if (trace && !trace.arrivals.has(peerId)) {
+      trace.arrivals.set(peerId, time);
+      this.blockDelayTotalSeconds += time - trace.foundAt;
+      this.blockDelaySamples += 1;
+    }
+  }
+
+  // τ: mean time from a block being found to a peer having it
+  meanBlockDelaySeconds() {
+    return this.blockDelaySamples > 0 ? this.blockDelayTotalSeconds / this.blockDelaySamples : null;
   }
 
   recordInventory(isRedundant) {

@@ -28,10 +28,12 @@ export class MiningPanel {
     const totalBlocks = mining.miners.reduce((total, miner) => total + miner.blocksFound, 0);
     for (const miner of mining.miners) {
       const cells = this.cellsByPeerId.get(miner.peerId);
-      if (document.activeElement !== cells.select) cells.select.value = String(miner.hashrate);
+      if (miner.isAttacker) cells.select.textContent = `${formatInteger(miner.hashrate)} H/s`;
+      else if (document.activeElement !== cells.select) cells.select.value = String(miner.hashrate);
       cells.share.textContent = mining.networkHashrate > 0 && miner.isActive ? formatPercent(miner.hashrate / mining.networkHashrate) : '—';
       cells.blocks.textContent = totalBlocks > 0 ? `${miner.blocksFound} (${formatPercent(miner.blocksFound / totalBlocks)})` : '0';
-      cells.status.textContent = miner.isActive ? (miner.isObserved ? tr('hash real', 'real hashing') : tr('minando', 'mining')) : tr('parado', 'stopped');
+      const activeLabel = miner.isAttacker ? tr('atacante', 'attacker') : miner.isObserved ? tr('hash real', 'real hashing') : tr('minando', 'mining');
+      cells.status.textContent = miner.isActive ? activeLabel : tr('parado', 'stopped');
     }
     const difficulty = mining.difficulty;
     const expectedSeconds = mining.networkHashrate > 0 ? difficulty.difficulty / mining.networkHashrate : null;
@@ -48,6 +50,11 @@ export class MiningPanel {
   buildTable(miners) {
     this.cellsByPeerId.clear();
     const rows = miners.map((miner) => {
+      if (miner.isAttacker) {
+        const cells = { select: createElement('span'), share: createElement('span'), blocks: createElement('span'), status: createElement('span') };
+        this.cellsByPeerId.set(miner.peerId, cells);
+        return [`${miner.peerId} ⚠`, cells.select, cells.share, cells.blocks, cells.status];
+      }
       const select = document.createElement('select');
       select.setAttribute('aria-label', tr(`Hash rate de ${miner.peerId}`, `Hash rate of ${miner.peerId}`));
       const choices = HASHRATE_CHOICES.includes(miner.hashrate) ? HASHRATE_CHOICES : [...HASHRATE_CHOICES, miner.hashrate].sort((first, second) => first - second);
@@ -60,7 +67,8 @@ export class MiningPanel {
     });
     this.tableElement.replaceChildren(
       createTable([tr('Minero', 'Miner'), 'Hash rate', tr('Cuota', 'Share'), tr('Bloques', 'Blocks'), tr('Estado', 'Status')], rows),
-      createElement('p', 'panel-hint', tr('★ hashea de verdad (SHA-256 real en este navegador); los demás sortean cuándo aciertan y luego buscan su nonce real.', '★ really hashes (real SHA-256 in this browser); the others draw when they succeed and then search for their real nonce.'))
+      createElement('p', 'panel-hint', tr('★ hashea de verdad (SHA-256 real en este navegador); los demás sortean cuándo aciertan y luego buscan su nonce real.', '★ really hashes (real SHA-256 in this browser); the others draw when they succeed and then search for their real nonce.')),
+      ...(miners.some((miner) => miner.isAttacker) ? [createElement('p', 'panel-hint', tr('⚠ El atacante se controla desde la pestaña «Ataques».', '⚠ The attacker is controlled from the “Attacks” tab.'))] : [])
     );
   }
 }

@@ -1,6 +1,6 @@
 import { tr } from '../../i18n/language.js';
 
-export const PEER_COLORS = { online: '#1E9E6A', offline: '#B8C2CC', selected: '#F2A900', miner: '#E0A100' };
+export const PEER_COLORS = { online: '#1E9E6A', offline: '#B8C2CC', selected: '#F2A900', miner: '#E0A100', attacker: '#C62828' };
 
 // Routers in the operator's blue; terminals as rounded boxes whose border says whether their peer is online
 export const BLOCKCHAIN_PRESENTATION = {
@@ -15,6 +15,7 @@ export const BLOCKCHAIN_PRESENTATION = {
     },
     { selector: 'node[type = "terminal"].peer-online', style: { 'border-color': PEER_COLORS.online, 'background-color': '#E6F5EE' } },
     { selector: 'node[type = "terminal"].peer-miner', style: { 'border-color': PEER_COLORS.miner, 'background-color': '#FFF6DD' } },
+    { selector: 'node[type = "terminal"].peer-attacker', style: { 'border-color': PEER_COLORS.attacker, 'background-color': '#FCEBEB' } },
     { selector: 'node[type = "terminal"].peer-focus', style: { 'border-color': PEER_COLORS.selected, 'border-width': 4 } }
   ],
   extraStyles: [],

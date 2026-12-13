@@ -27,6 +27,7 @@ export class TransactionRelay {
     this.random = random;
     this.scheduler = scheduler;
     this.mode = BROADCAST_MODES.CHORD;
+    this.isBlackHole = () => false;
     peerNetwork.registerHandler('TX', (delivery) => this.handleTransaction(delivery));
   }
 
@@ -50,8 +51,9 @@ export class TransactionRelay {
     return verdict;
   }
 
+  // A malicious peer (black hole) takes the transaction and passes it to nobody
   handleTransaction({ fromPeerId, toPeerId, payload }) {
-    if (this.judge(toPeerId, payload.transaction) === 'accepted') {
+    if (this.judge(toPeerId, payload.transaction) === 'accepted' && !this.isBlackHole(toPeerId)) {
       this.forward(toPeerId, payload.transaction, { limit: payload.limit, receivedFrom: fromPeerId });
     }
   }

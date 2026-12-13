@@ -5,7 +5,7 @@ import { BLOCKCHAIN_PRESENTATION } from '../network/blockchainPresentation.js';
 import { attachTopologyNodeHelp } from '../../help/topologyNodeHelp.js';
 import { describeBlockchainNode } from '../help/blockchainElementHelp.js';
 
-const PEER_STATE_CLASSES = ['peer-online', 'peer-miner', 'peer-focus'];
+const PEER_STATE_CLASSES = ['peer-online', 'peer-miner', 'peer-attacker', 'peer-focus'];
 const MAXIMUM_START_DELAY_MS = 2000;
 const CONTROL_CATEGORIES = new Set(['maintenance', 'lookup', 'membership', 'transport']);
 
@@ -62,14 +62,16 @@ export class BlockchainStage {
     this.renderer.clear();
   }
 
-  render(snapshot, { selectedPeerId, minerPeerIds = new Set() }) {
+  // Peers hosted on another terminal (Sybils) have no node of their own: they show up on the ring only
+  render(snapshot, { selectedPeerId, minerPeerIds = new Set(), attackerPeerIds = new Set() }) {
     this.peerById = new Map(snapshot.peers.map((peer) => [peer.peerId, peer]));
     const classesByNodeId = {};
     const annotations = {};
-    for (const peer of snapshot.peers) {
+    for (const peer of snapshot.peers.filter((candidate) => !candidate.hostId)) {
       const classes = [];
       if (peer.isOnline) classes.push('peer-online');
       if (peer.isOnline && minerPeerIds.has(peer.peerId)) classes.push('peer-miner');
+      if (attackerPeerIds.has(peer.peerId)) classes.push('peer-attacker');
       if (peer.peerId === selectedPeerId) classes.push('peer-focus');
       classesByNodeId[peer.peerId] = classes;
       annotations[peer.peerId] = peer.chordId;

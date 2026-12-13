@@ -12,6 +12,12 @@ export class IpTransport {
       canTransit: (nodeId) => this.topology.getNode(nodeId)?.type === 'router'
     });
     this.pathCache = new Map();
+    this.latencyScale = 1;
+  }
+
+  // Multiplies the propagation delay of every link (routes do not change, since all links scale alike)
+  setLatencyScale(latencyScale) {
+    this.latencyScale = latencyScale;
   }
 
   getPath(fromNodeId, toNodeId) {
@@ -29,7 +35,7 @@ export class IpTransport {
       return null;
     }
     const hopDelaysMs = path.links.map(
-      (link) => link.latencyMs + (bytes * BITS_PER_BYTE) / (link.bandwidthMbps * 1000) + ROUTER_PROCESSING_MS
+      (link) => link.latencyMs * this.latencyScale + (bytes * BITS_PER_BYTE) / (link.bandwidthMbps * 1000) + ROUTER_PROCESSING_MS
     );
     return {
       nodePath: path.nodeIds,

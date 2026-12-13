@@ -17,6 +17,9 @@ import { MempoolView } from '../blockchain/ui/mempoolView.js';
 import { ChainView } from '../blockchain/ui/chainView.js';
 import { BlockDetailPanel } from '../blockchain/ui/blockDetailPanel.js';
 import { MiningView } from '../blockchain/ui/miningView.js';
+import { ForksView } from '../blockchain/ui/forksView.js';
+import { AttackPanel } from '../blockchain/ui/attackPanel.js';
+import { AttackView } from '../blockchain/ui/attackView.js';
 import { TabGroup } from '../blockchain/ui/tabGroup.js';
 import { CATEGORY_LABELS, CATEGORY_COLORS } from '../blockchain/network/messageCatalog.js';
 import { formatSimulatedTime } from '../blockchain/ui/blockchainFormat.js';
@@ -50,7 +53,7 @@ async function initializeBlockchainPage() {
     return;
   }
 
-  const session = { level: null, snapshot: null, selectedPeerId: null, isRunning: false, speed: 1 };
+  const session = { level: null, snapshot: null, selectedPeerId: null, isRunning: false, speed: 1, settingsOverride: {} };
   const addressOf = (peerId) => topologyDefinition.nodes.find((node) => node.id === peerId)?.address || peerId;
   const playButtons = [byId('play-pause-button'), byId('stage-play-button')];
 
@@ -125,18 +128,41 @@ async function initializeBlockchainPage() {
   const blockDetail = new BlockDetailPanel(byId('block-detail'));
   const chainView = new ChainView({ summaryElement: byId('chain-summary'), treeElement: byId('chain-tree'), onBlockSelected: (hash) => client.inspect('block', hash) });
   const miningView = new MiningView({ observedElement: byId('observed-miner'), tilesElement: byId('mining-tiles'), recentBlocksElement: byId('recent-blocks') });
+  const forksView = new ForksView({ tilesElement: byId('fork-tiles'), histogramElement: byId('interval-histogram') });
+  const attackPanel = new AttackPanel({
+    shareInput: byId('attacker-share'),
+    shareOutput: byId('attacker-share-output'),
+    confirmationsSelect: byId('attack-confirmations'),
+    doubleSpendButton: byId('launch-double-spend'),
+    selfishInput: byId('selfish-mining'),
+    victimSelect: byId('eclipse-victim'),
+    eclipseButton: byId('launch-eclipse'),
+    mitigationInput: byId('id-from-prefix'),
+    onCommand: (command) => {
+      sendCommand(command);
+      if (command.action !== 'set-attacker-share') observatoryTabs.select('attack-view');
+    },
+    onMitigationChange: (isEnabled) => loadLevel(session.level, { idFromPrefixOnly: isEnabled })
+  });
+  const attackView = new AttackView({
+    hashrateElement: byId('attack-hashrate'),
+    doubleSpendElement: byId('attack-double-spend'),
+    selfishElement: byId('attack-selfish'),
+    eclipseElement: byId('attack-eclipse')
+  });
   const sideTabs = new TabGroup({
-    tabButtonsById: { simulation: byId('simulation-tab'), wallet: byId('wallet-tab'), mining: byId('mining-tab'), peers: byId('peers-tab') },
-    panelsById: { simulation: byId('simulation-panel'), wallet: byId('wallet-panel'), mining: byId('mining-panel'), peers: byId('peers-panel') }
+    tabButtonsById: { simulation: byId('simulation-tab'), wallet: byId('wallet-tab'), mining: byId('mining-tab'), attacks: byId('attacks-tab'), peers: byId('peers-tab') },
+    panelsById: { simulation: byId('simulation-panel'), wallet: byId('wallet-panel'), mining: byId('mining-panel'), attacks: byId('attacks-panel'), peers: byId('peers-panel') }
   });
   const observatoryTabs = new TabGroup({
     tabButtonsById: {
       ring: byId('ring-tab'), peer: byId('peer-tab'), mempool: byId('mempool-tab'), chain: byId('chain-tab'),
-      'mining-view': byId('mining-view-tab'), messages: byId('messages-tab'), metrics: byId('metrics-tab')
+      'mining-view': byId('mining-view-tab'), forks: byId('forks-tab'), 'attack-view': byId('attack-view-tab'), messages: byId('messages-tab'), metrics: byId('metrics-tab')
     },
     panelsById: {
       ring: byId('ring-observatory-panel'), peer: byId('peer-observatory-panel'), mempool: byId('mempool-observatory-panel'), chain: byId('chain-observatory-panel'),
-      'mining-view': byId('mining-observatory-panel'), messages: byId('messages-observatory-panel'), metrics: byId('metrics-observatory-panel')
+      'mining-view': byId('mining-observatory-panel'), forks: byId('forks-observatory-panel'), 'attack-view': byId('attack-observatory-panel'),
+      messages: byId('messages-observatory-panel'), metrics: byId('metrics-observatory-panel')
     },
     onSelected: () => renderSnapshot()
   });
@@ -161,7 +187,7 @@ async function initializeBlockchainPage() {
     session.selectedPeerId = peerId;
     client.sendCommand({ action: 'focus', peerId });
     renderSnapshot();
-    const ledgerTabs = ['mempool', 'chain', 'mining-view'];
+    const ledgerTabs = ['mempool', 'chain', 'mining-view', 'forks', 'attack-view'];
     if (observatoryTabs.selectedTabId !== 'peer' && !ledgerTabs.includes(observatoryTabs.selectedTabId)) {
       observatoryTabs.select('peer');
     }
@@ -177,7 +203,9 @@ async function initializeBlockchainPage() {
     observatoryTabs.select(level.observatoryTabs[0]);
   }
 
-  function loadLevel(level) {
+  // settingsOverride survives a reset of the same level (the eclipse mitigation), not a change of level
+  function loadLevel(level, settingsOverride = null) {
+    session.settingsOverride = settingsOverride ?? (session.level === level ? session.settingsOverride : {});
     session.level = level;
     session.snapshot = null;
     session.selectedPeerId = level.settings.initialPeerIds[0];
@@ -187,10 +215,13 @@ async function initializeBlockchainPage() {
     writeBlockchainLevelToUrl(level);
     applyLevelFeatures(level);
     peersPanel.resetChurnControls();
-    walletPanel.reset(level.settings.ledger || {});
+    const settings = { ...structuredClone(level.settings), ...session.settingsOverride };
+    walletPanel.reset(settings.ledger || {});
     miningPanel.reset();
+    attackPanel.reset(settings.ledger?.attack, settings);
+    byId('latency-scale').value = String(settings.latencyScale || 1);
     blockDetail.clear();
-    client.configure(topologyDefinition, structuredClone(level.settings));
+    client.configure(topologyDefinition, settings);
     client.sendCommand({ action: 'focus', peerId: session.selectedPeerId });
   }
 
@@ -215,14 +246,17 @@ async function initializeBlockchainPage() {
     const latestLookup = snapshot.lookups[snapshot.lookups.length - 1] || null;
     const ledger = snapshot.ledger;
     const minerPeerIds = new Set(ledger ? ledger.mining.miners.filter((miner) => miner.isActive).map((miner) => miner.peerId) : []);
+    const attack = ledger?.attack;
+    const attackerPeerIds = new Set(attack ? [attack.attackerPeerId, ...(attack.eclipse?.sybils || []).filter((sybil) => sybil.hasJoined).map((sybil) => sybil.peerId)] : []);
     if (ledger && ledger.focus?.peerId !== session.selectedPeerId && session.selectedPeerId) {
       client.sendCommand({ action: 'focus', peerId: session.selectedPeerId });
     }
-    stage.render(snapshot, { selectedPeerId: session.selectedPeerId, minerPeerIds });
-    ringView.render({ peers: snapshot.peers, selectedPeerId: session.selectedPeerId, lookup: latestLookup, minerPeerIds });
+    stage.render(snapshot, { selectedPeerId: session.selectedPeerId, minerPeerIds, attackerPeerIds });
+    ringView.render({ peers: snapshot.peers, selectedPeerId: session.selectedPeerId, lookup: latestLookup, minerPeerIds, attackerPeerIds });
     if (ledger) {
       walletPanel.render(snapshot);
       if (ledger.hasMining) miningPanel.render(snapshot);
+      if (attack) attackPanel.render(snapshot);
     }
     peersPanel.render(snapshot, { allowMembership: session.level.features.includes('membership') });
     lookupPanel.renderOrigins(snapshot);
@@ -234,6 +268,8 @@ async function initializeBlockchainPage() {
       case 'mempool': if (ledger) mempoolView.render(snapshot); break;
       case 'chain': if (ledger) chainView.render(snapshot); break;
       case 'mining-view': if (ledger?.hasMining) miningView.render(snapshot); break;
+      case 'forks': if (ledger?.hasMining) forksView.render(snapshot); break;
+      case 'attack-view': if (attack) attackView.render(snapshot, { selectedConfirmations: Number(byId('attack-confirmations').value) }); break;
       default: break;
     }
   }
@@ -247,6 +283,7 @@ async function initializeBlockchainPage() {
     client.setSpeed(session.speed);
     stage.setSpeed(session.speed);
   });
+  byId('latency-scale').addEventListener('change', (event) => client.sendCommand({ action: 'set-latency-scale', latencyScale: Number(event.target.value) }));
   byId('show-maintenance').addEventListener('change', (event) => client.setView({ showMaintenance: event.target.checked }));
 
   loadLevel(readBlockchainLevelFromUrl());

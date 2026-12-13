@@ -8,7 +8,7 @@ const RING_RADIUS = 150;
 const PEER_RADIUS = 9;
 const COLORS = {
   ring: '#C5CFDA', tick: '#9AA9BA', peer: '#1E9E6A', peerJoining: '#7B3FB8', ghost: '#D5DDE6', selected: '#F2A900',
-  finger: '#2F5BEA', successor: '#1E9E6A', predecessor: '#7B3FB8', lookup: '#E4572E', key: '#E4572E', miner: '#E0A100'
+  finger: '#2F5BEA', successor: '#1E9E6A', predecessor: '#7B3FB8', lookup: '#E4572E', key: '#E4572E', miner: '#E0A100', attacker: '#C62828'
 };
 
 function createSvgElement(tagName, attributes = {}, text) {
@@ -59,7 +59,7 @@ export class ChordRingView {
     this.staticLayer.appendChild(createSvgElement('text', { x: CENTER, y: CENTER + 14, class: 'ring-center-sub', 'text-anchor': 'middle' }, tr(`${RING_SIZE} posiciones`, `${RING_SIZE} positions`)));
   }
 
-  render({ peers, selectedPeerId, lookup, minerPeerIds = new Set() }) {
+  render({ peers, selectedPeerId, lookup, minerPeerIds = new Set(), attackerPeerIds = new Set() }) {
     this.relationLayer.replaceChildren();
     this.lookupLayer.replaceChildren();
     this.peerLayer.replaceChildren();
@@ -72,7 +72,7 @@ export class ChordRingView {
       this.drawLookup(lookup);
     }
     for (const peer of peers) {
-      this.drawPeer(peer, peer.peerId === selectedPeerId, minerPeerIds.has(peer.peerId));
+      this.drawPeer(peer, peer.peerId === selectedPeerId, minerPeerIds.has(peer.peerId), attackerPeerIds.has(peer.peerId));
     }
   }
 
@@ -131,10 +131,11 @@ export class ChordRingView {
     });
   }
 
-  drawPeer(peer, isSelected, isMiner) {
+  drawPeer(peer, isSelected, isMiner, isAttacker = false) {
     const point = ringPoint(peer.chordId);
     const isJoined = peer.isOnline && peer.state?.isJoined;
-    const fill = !peer.isOnline ? COLORS.ghost : isJoined ? (isMiner ? COLORS.miner : COLORS.peer) : COLORS.peerJoining;
+    const honestFill = isMiner ? COLORS.miner : COLORS.peer;
+    const fill = !peer.isOnline ? COLORS.ghost : isJoined ? (isAttacker ? COLORS.attacker : honestFill) : COLORS.peerJoining;
     const group = createSvgElement('g', { class: `ring-peer${peer.isOnline ? '' : ' is-offline'}`, tabindex: peer.isOnline ? 0 : -1 });
     group.appendChild(createSvgElement('circle', {
       cx: point.x, cy: point.y, r: isSelected ? PEER_RADIUS + 3 : PEER_RADIUS, fill,

@@ -2,12 +2,13 @@ const MINIMUM_BALANCE_TO_SPEND = 40;
 
 // Background activity: random payments between terminals at a configurable rate (Poisson arrivals)
 export class TransactionGenerator {
-  constructor({ scheduler, random, walletService, wallets, terminalIds, referenceState }) {
+  constructor({ scheduler, random, walletService, wallets, terminalIds, referenceState, reservedTerminalIds = [] }) {
     this.scheduler = scheduler;
     this.random = random;
     this.walletService = walletService;
     this.wallets = wallets;
     this.terminalIds = terminalIds;
+    this.reservedTerminalIds = new Set(reservedTerminalIds);
     this.referenceState = referenceState;
     this.transactionsPerMinute = 0;
     this.generation = 0;
@@ -30,7 +31,7 @@ export class TransactionGenerator {
 
   createRandomPayment() {
     const state = this.referenceState();
-    const senders = this.terminalIds.filter((terminalId) => state.get(this.wallets.walletOf(terminalId).address).balance >= MINIMUM_BALANCE_TO_SPEND);
+    const senders = this.terminalIds.filter((terminalId) => !this.reservedTerminalIds.has(terminalId) && state.get(this.wallets.walletOf(terminalId).address).balance >= MINIMUM_BALANCE_TO_SPEND);
     if (senders.length === 0) return;
     const fromTerminalId = this.random.pick(senders);
     const toTerminalId = this.random.pick(this.terminalIds.filter((terminalId) => terminalId !== fromTerminalId));

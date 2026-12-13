@@ -13,6 +13,7 @@ export class BlockRelay {
     this.scheduler = scheduler;
     this.onBlockConnected = onBlockConnected;
     this.requestedHashesByPeer = new Map();
+    this.isBlackHole = () => false;
     peerNetwork.registerHandler('INV', (delivery) => this.handleInventory(delivery));
     peerNetwork.registerHandler('GETDATA', (delivery) => this.handleGetData(delivery));
     peerNetwork.registerHandler('BLOCK', (delivery) => this.handleBlock(delivery));
@@ -26,7 +27,7 @@ export class BlockRelay {
   // A miner (or a peer that has just validated a block) tells its neighbours
   announce(peerId, entry, exceptPeerId = null) {
     const node = this.peerNetwork.chordNodes.get(peerId);
-    if (!node || !this.peerNetwork.isOnline(peerId)) return;
+    if (!node || !this.peerNetwork.isOnline(peerId) || this.isBlackHole(peerId)) return;
     for (const neighbour of listOverlayNeighbours(node)) {
       if (neighbour.peerId !== exceptPeerId) {
         this.sendInventory(peerId, neighbour.peerId, entry);
@@ -61,7 +62,7 @@ export class BlockRelay {
 
   handleGetData({ fromPeerId, toPeerId, payload }) {
     const entry = this.blockStore.get(payload.hash);
-    if (!entry || !this.ledgerPeers.get(toPeerId).chainView.knownHashes.has(payload.hash)) return;
+    if (!entry || this.isBlackHole(toPeerId) || !this.ledgerPeers.get(toPeerId).chainView.knownHashes.has(payload.hash)) return;
     const block = entry.block;
     this.tracker.recordBlockMessage();
     this.peerNetwork.send(toPeerId, fromPeerId, 'BLOCK', { block }, {

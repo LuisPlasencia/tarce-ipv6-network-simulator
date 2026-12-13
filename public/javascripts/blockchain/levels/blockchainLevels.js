@@ -17,11 +17,20 @@ export const OBSERVATORY_TABS = {
   MEMPOOL: 'mempool',
   CHAIN: 'chain',
   MINING: 'mining-view',
+  FORKS: 'forks',
+  ATTACK: 'attack-view',
   MESSAGES: 'messages',
   METRICS: 'metrics'
 };
 
 const BASE_PEERS = ['ET1', 'ET2', 'ET3', 'ET5', 'ET6', 'ET8', 'ET9', 'ET11', 'ET12', 'ET14'];
+
+const STANDARD_MINERS = [
+  { peerId: 'ET3', hashrate: 1500, isObserved: true },
+  { peerId: 'ET6', hashrate: 2000 },
+  { peerId: 'ET11', hashrate: 1500 },
+  { peerId: 'ET14', hashrate: 1000 }
+];
 
 export const BLOCKCHAIN_LEVELS = [
   {
@@ -129,12 +138,7 @@ export const BLOCKCHAIN_LEVELS = [
       ledger: {
         broadcastMode: 'chord',
         transactionsPerMinute: 8,
-        miners: [
-          { peerId: 'ET3', hashrate: 1500, isObserved: true },
-          { peerId: 'ET6', hashrate: 2000 },
-          { peerId: 'ET11', hashrate: 1500 },
-          { peerId: 'ET14', hashrate: 1000 }
-        ]
+        miners: STANDARD_MINERS
       }
     },
     sideTabs: [BLOCKCHAIN_TABS.MINING, BLOCKCHAIN_TABS.WALLET, BLOCKCHAIN_TABS.SIMULATION, BLOCKCHAIN_TABS.PEERS],
@@ -159,6 +163,85 @@ export const BLOCKCHAIN_LEVELS = [
         tr('Sube ET6 a 8000 H/s: los bloques llegan más rápido hasta el reajuste del siguiente múltiplo de 10.', 'Raise ET6 to 8000 H/s: blocks come faster until the retarget at the next multiple of 10.'),
         tr('Haz un doble gasto y mira cuál de las dos transacciones confirma el siguiente bloque: la otra desaparece de todas las mempools.', 'Make a double spend and see which of the two transactions the next block confirms: the other one disappears from every mempool.'),
         tr('Pon todos los mineros a 0: no hay bloques y las transacciones esperan en la mempool.', 'Set every miner to 0: there are no blocks and transactions wait in the mempool.')
+      ]
+    }
+  },
+  {
+    id: 'forks',
+    number: 5,
+    title: tr('Forks, latencia y dificultad', 'Forks, latency and difficulty'),
+    settings: {
+      seed: 59,
+      initialPeerIds: BASE_PEERS,
+      capabilities: { ledger: true },
+      maintenancePeriodScale: 1,
+      latencyScale: 1,
+      ledger: { broadcastMode: 'chord', transactionsPerMinute: 6, miners: STANDARD_MINERS }
+    },
+    sideTabs: [BLOCKCHAIN_TABS.SIMULATION, BLOCKCHAIN_TABS.MINING, BLOCKCHAIN_TABS.WALLET, BLOCKCHAIN_TABS.PEERS],
+    observatoryTabs: [OBSERVATORY_TABS.FORKS, OBSERVATORY_TABS.CHAIN, OBSERVATORY_TABS.MINING, OBSERVATORY_TABS.MEMPOOL, OBSERVATORY_TABS.MESSAGES, OBSERVATORY_TABS.METRICS],
+    features: ['lookup', 'membership', 'tx-generator', 'broadcast-mode', 'latency'],
+    lesson: {
+      summary: tr(
+        'Los bloques tardan en cruzar la red. Si otro minero encuentra un bloque antes de que le llegue el anterior, hay dos bloques a la misma altura: un fork. Cada peer se queda con el primero que ve y cambia si la otra rama acumula más trabajo; el bloque perdedor queda huérfano y sus transacciones vuelven a la mempool.',
+        'Blocks take time to cross the network. If another miner finds a block before the previous one reaches it, there are two blocks at the same height: a fork. Each peer keeps the first one it sees and switches if the other branch accumulates more work; the losing block becomes stale and its transactions go back to the mempool.'
+      ),
+      concepts: [
+        tr('Proporción de bloques huérfanos ≈ 1 − e^(−τ/T), con τ el retardo de propagación y T el tiempo entre bloques. Bitcoin: τ de segundos y T = 600 s, menos del 1 %. Aquí T = 10 s y τ ≈ 0,1 s.', 'Share of stale blocks ≈ 1 − e^(−τ/T), with τ the propagation delay and T the time between blocks. Bitcoin: τ of seconds and T = 600 s, under 1 %. Here T = 10 s and τ ≈ 0.1 s.'),
+        tr('Regla de la cadena con más trabajo acumulado (no la que tiene más bloques, aunque coinciden si la dificultad no cambia). En un empate gana el primero que llegó.', 'Rule of the chain with the most accumulated work (not the one with most blocks, although they match while difficulty does not change). In a tie the first one to arrive wins.'),
+        tr('Reorganización: los bloques de la rama abandonada se desconectan y sus transacciones vuelven a la mempool si la nueva cadena no las incluye. Esperar confirmaciones protege de esto.', 'Reorganization: the blocks of the abandoned branch are disconnected and their transactions return to the mempool if the new chain does not include them. Waiting for confirmations protects against this.'),
+        tr('El tiempo entre bloques es exponencial: muchos intervalos cortos y algunos muy largos. Por eso hay forks aunque la media sea holgada.', 'The time between blocks is exponential: many short intervals and a few very long ones. That is why forks happen even when the average is comfortable.'),
+        tr('El reajuste de dificultad absorbe los cambios de hash rate: tras 10 bloques el tiempo vuelve a rondar el objetivo.', 'Difficulty retargeting absorbs changes in hash rate: after 10 blocks the time is back around the target.'),
+        tr('Con bloques más frecuentes hay más huérfanos: Ethereum, con 13 s, recompensaba los bloques tío (GHOST) para no castigar a los mineros lejanos.', 'With more frequent blocks there are more stale blocks: Ethereum, with 13 s, rewarded uncle blocks (GHOST) so as not to punish distant miners.')
+      ],
+      steps: [
+        tr('Ponlo a x10 y mira «Forks»: proporción de huérfanos frente a la predicción con latencia x1.', 'Run it at x10 and look at “Forks”: share of stale blocks against the prediction with latency x1.'),
+        tr('Sube la latencia de los enlaces a x20: τ pasa a rondar 1,5 s. Mira las ramas descartadas en «Cadena» y las reorganizaciones.', 'Raise the link latency to x20: τ rises to about 1.5 s. Look at the discarded branches in “Chain” and at the reorganizations.'),
+        tr('Compara la proporción medida con 1 − e^(−τ/T).', 'Compare the measured share with 1 − e^(−τ/T).'),
+        tr('Mira el histograma: ¿se parece a la curva exponencial?', 'Look at the histogram: does it resemble the exponential curve?'),
+        tr('En «Minería» sube ET6 a 8000 H/s: los bloques se aceleran y, tras el reajuste, T vuelve cerca de 10 s.', 'In “Mining” raise ET6 to 8000 H/s: blocks speed up and, after the retarget, T comes back close to 10 s.')
+      ]
+    }
+  },
+  {
+    id: 'attacks',
+    number: 6,
+    title: tr('Ataques al consenso', 'Attacks on consensus'),
+    settings: {
+      seed: 67,
+      initialPeerIds: [...BASE_PEERS, 'ET16'],
+      capabilities: { ledger: true },
+      maintenancePeriodScale: 1,
+      idFromPrefixOnly: false,
+      ledger: {
+        broadcastMode: 'chord',
+        transactionsPerMinute: 4,
+        miners: STANDARD_MINERS,
+        attack: { attackerPeerId: 'ET16', attackerShare: 0.3, merchantPeerId: 'ET12', accompliceTerminalId: 'ET15', attackAmount: 400, referenceHashrate: 6000 }
+      }
+    },
+    sideTabs: [BLOCKCHAIN_TABS.ATTACKS, BLOCKCHAIN_TABS.SIMULATION, BLOCKCHAIN_TABS.MINING, BLOCKCHAIN_TABS.WALLET, BLOCKCHAIN_TABS.PEERS],
+    observatoryTabs: [OBSERVATORY_TABS.ATTACK, OBSERVATORY_TABS.CHAIN, OBSERVATORY_TABS.RING, OBSERVATORY_TABS.PEER, OBSERVATORY_TABS.FORKS, OBSERVATORY_TABS.MEMPOOL, OBSERVATORY_TABS.MESSAGES],
+    features: ['lookup', 'tx-generator', 'attacks'],
+    lesson: {
+      summary: tr(
+        'ET16 es un atacante. Con suficiente hash rate puede reescribir la historia reciente (doble gasto del 51 %) o cobrar más de lo que le toca reteniendo bloques (minería egoísta). Sin minar, puede aislar a un peer rodeándolo de identidades Sybil en el anillo Chord (eclipse).',
+        'ET16 is an attacker. With enough hash rate it can rewrite recent history (51 % double spend) or earn more than its share by withholding blocks (selfish mining). Without mining, it can isolate a peer by surrounding it with Sybil identities on the Chord ring (eclipse).'
+      ),
+      concepts: [
+        tr('Doble gasto contra un comerciante: paga en público y mina en secreto una rama con una transacción en conflicto. Cuando el comerciante entrega tras z confirmaciones, si la rama secreta es más larga la publica y la reorganización borra el pago.', 'Double spend against a merchant: it pays in public and secretly mines a branch with a conflicting transaction. When the merchant delivers after z confirmations, if the secret branch is longer it publishes it and the reorganization erases the payment.'),
+        tr('Nakamoto: con una cuota q < 50 %, la probabilidad de alcanzar desde z bloques atrás cae exponencialmente con z; con q ≥ 50 % siempre alcanza (el «ataque del 51 %»). Las confirmaciones son la defensa del comerciante.', 'Nakamoto: with a share q < 50 %, the chance of catching up from z blocks behind falls exponentially with z; with q ≥ 50 % it always catches up (the “51 % attack”). Confirmations are the merchant\'s defence.'),
+        tr('Minería egoísta (Eyal y Sirer, 2014): retener los bloques encontrados y revelarlos cuando los honestos encuentran uno, para que su trabajo se pierda. Compensa por encima de ≈ 1/3 del hash rate, o de menos si gana los empates.', 'Selfish mining (Eyal and Sirer, 2014): withhold found blocks and reveal them when honest miners find one, so their work is wasted. It pays off above ≈ 1/3 of the hash rate, or less if it wins ties.'),
+        tr('Eclipse: el atacante controla todas las conexiones de una víctima. En Chord los vecinos dependen del ID; si ID = H(IPv6 ‖ puerto), quien tiene un /64 (2^64 direcciones) puede fabricar IDs para rodear a cualquiera casi sin coste.', 'Eclipse: the attacker controls all of a victim\'s connections. In Chord neighbours depend on the ID; if ID = H(IPv6 ‖ port), whoever owns a /64 (2^64 addresses) can manufacture IDs to surround anyone at almost no cost.'),
+        tr('Mitigación: sacar el ID del prefijo /64 (una posición por sitio) o de algo costoso. Las redes reales además limitan los peers por prefijo y eligen parte de sus vecinos al azar.', 'Mitigation: derive the ID from the /64 prefix (one position per site) or from something costly. Real networks also limit peers per prefix and pick some of their neighbours at random.'),
+        tr('Bitcoin no usa Chord, pero también sufre eclipses (Heilman et al., 2015): el atacante llena las tablas de direcciones de la víctima.', 'Bitcoin does not use Chord, but it also suffers eclipses (Heilman et al., 2015): the attacker fills the victim\'s address tables.')
+      ],
+      steps: [
+        tr('Con un 30 % de cuota, lanza un doble gasto con z = 1 y después con z = 4: compara los resultados con la tabla de la fórmula.', 'With a 30 % share, launch a double spend with z = 1 and then with z = 4: compare the outcomes with the formula\'s table.'),
+        tr('Sube la cuota al 55 % y repite con z = 6: el atacante acaba alcanzando.', 'Raise the share to 55 % and repeat with z = 6: the attacker ends up catching up.'),
+        tr('Pon un 40 % y activa la minería egoísta un rato a x10: compara su parte de bloques en la cadena con su 40 % de hash rate. Repite con un 20 %.', 'Set 40 % and turn on selfish mining for a while at x10: compare its share of blocks on the chain with its 40 % of hash rate. Repeat with 20 %.'),
+        tr('Lanza un eclipse contra ET9: mira cómo aparecen los Sybils (en rojo) a su alrededor en el anillo y cómo se detiene su altura.', 'Launch an eclipse against ET9: watch the Sybils (in red) appear around it on the ring and its height stop.'),
+        tr('Activa la mitigación (el nivel se reinicia) y lanza otra vez el eclipse: todos los Sybils caen en la misma posición y son rechazados.', 'Turn on the mitigation (the level restarts) and launch the eclipse again: all the Sybils land on the same position and are refused.')
       ]
     }
   }

@@ -2,6 +2,7 @@ import { ChordNode, CHORD_MESSAGES, LOOKUP_PURPOSES, MAINTENANCE_PERIODS, SUCCES
 import { computePeerChordId, P2P_PORT } from '../chord/chordIdentifiers.js';
 import { buildIdealRing, computeIdealState, idealOwnerOfKey } from '../chord/ringInspector.js';
 import { IpTransport } from '../network/ipTransport.js';
+import { HostAwareTransport } from '../network/hostAwareTransport.js';
 import { QuicSessions } from '../network/quicSessions.js';
 import { categorizeMessage, payloadBytes, MESSAGE_TYPES, TRANSPORT_OVERHEAD_BYTES, LONG_HEADER_OVERHEAD_BYTES } from '../network/messageCatalog.js';
 import { MessageLog } from './messageLog.js';
@@ -24,7 +25,7 @@ export class PeerNetwork {
     this.scheduler = scheduler;
     this.random = random;
     this.settings = settings;
-    this.transport = new IpTransport(topologyDefinition);
+    this.transport = new HostAwareTransport(new IpTransport(topologyDefinition), (peerId) => this.hostOf(peerId));
     this.quic = new QuicSessions();
     this.log = new MessageLog();
     this.terminals = topologyDefinition.nodes.filter((node) => node.type === 'terminal');
@@ -50,6 +51,22 @@ export class PeerNetwork {
 
   terminalOf(peerId) {
     return this.terminals.find((terminal) => terminal.id === peerId);
+  }
+
+  hostOf(peerId) {
+    return this.terminalOf(peerId)?.hostId || peerId;
+  }
+
+  // An extra peer that runs on an existing terminal with another IPv6 address of the same /64
+  addVirtualPeer({ id, hostId, address, prefix }) {
+    if (!this.terminalOf(id)) {
+      this.terminals.push({ id, type: 'terminal', label: id, hostId, address, prefix, isVirtual: true });
+    }
+  }
+
+  // Two peers cannot share an identifier: the second one is refused when it tries to join
+  isChordIdTaken(chordId, exceptPeerId) {
+    return [...this.onlinePeerIds].some((peerId) => peerId !== exceptPeerId && this.chordNodes.get(peerId)?.chordId === chordId);
   }
 
   chordIdOf(terminal) {
@@ -89,7 +106,7 @@ export class PeerNetwork {
   }
 
   join(peerId) {
-    if (this.isOnline(peerId)) {
+    if (this.isOnline(peerId) || this.isChordIdTaken(this.chordIdOf(this.terminalOf(peerId)), peerId)) {
       return false;
     }
     const bootstrapCandidates = this.joinedNodes();
@@ -334,7 +351,7 @@ export class PeerNetwork {
   }
 
   queueTransmission(entry, startDelaySeconds) {
-    if (this.pendingTransmissions.length >= MAXIMUM_PENDING_TRANSMISSIONS) {
+    if (this.pendingTransmissions.length >= MAXIMUM_PENDING_TRANSMISSIONS || entry.nodePath.length < 2) {
       return;
     }
     this.pendingTransmissions.push({

@@ -3370,6 +3370,84 @@ body.has-immersive-lab {
   background: #E0A100;
 }
 
+.legend-attacker { background: #C62828; }
+
+.interval-histogram-wrapper {
+  max-width: 640px;
+}
+
+.interval-histogram {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.histogram-grid {
+  stroke: #E3E8EE;
+  stroke-width: 1;
+}
+
+.histogram-baseline {
+  stroke: #9AA9BA;
+  stroke-width: 1;
+}
+
+.histogram-axis-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.histogram-hit {
+  fill: transparent;
+}
+
+.histogram-bin:hover .histogram-hit {
+  fill: rgba(47, 91, 234, 0.06);
+}
+
+.histogram-table {
+  margin-top: 6px;
+}
+
+.race-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.race-label {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.race-blocks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.race-block {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+.race-block.is-public { background: #2F5BEA; }
+.race-block.is-private { background: #C62828; }
+
+.race-count {
+  margin-left: 6px;
+  font-weight: 700;
+}
+
+.data-table tr.is-selected {
+  background: #FFF6DD;
+}
+
 @media (max-width: 1100px) {
   .blockchain-stage {
     grid-template-columns: 1fr;

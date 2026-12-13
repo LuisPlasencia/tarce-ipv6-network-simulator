@@ -30,6 +30,9 @@ export class BlockchainEngine {
       peerNetwork: this.peerNetwork,
       onChurn: ({ kind, peerId }) => this.recordEvent(kind, { peerId })
     });
+    if (settings.latencyScale) {
+      this.peerNetwork.transport.setLatencyScale(settings.latencyScale);
+    }
     this.extensions = extensions.map((createExtension) => createExtension(this));
     this.peerNetwork.startIdealRing(settings.initialPeerIds);
     if (settings.churn) {
@@ -88,6 +91,7 @@ export class BlockchainEngine {
       case 'fail': this.failPeer(command.peerId); break;
       case 'lookup': this.lookupKey(command.peerId, command.keyText); break;
       case 'churn': this.configureChurn(command.churn); break;
+      case 'set-latency-scale': this.peerNetwork.transport.setLatencyScale(command.latencyScale); break;
       default:
         for (const extension of this.extensions) {
           extension.handleCommand?.(command);
@@ -122,6 +126,7 @@ export class BlockchainEngine {
         const isOnline = network.isOnline(terminal.id);
         return {
           peerId: terminal.id,
+          hostId: terminal.hostId || null,
           address: terminal.address,
           prefix: terminal.prefix,
           chordId: network.chordIdOf(terminal),
@@ -133,6 +138,7 @@ export class BlockchainEngine {
       lookups: network.lookupTraces.slice(),
       counters: network.counters,
       quicConnections: network.quic.count(),
+      latencyScale: network.transport.latencyScale,
       messages: network.log.recent(120).map(({ payload, ...entry }) => entry),
       events: this.events.slice()
     };

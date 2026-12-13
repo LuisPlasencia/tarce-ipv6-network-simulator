@@ -32,8 +32,8 @@ export class ChurnController {
   }
 
   runOneEvent() {
-    const online = this.peerNetwork.terminals.filter((terminal) => this.peerNetwork.isOnline(terminal.id));
-    const offline = this.peerNetwork.terminals.filter((terminal) => !this.peerNetwork.isOnline(terminal.id));
+    const online = this.peerNetwork.terminals.filter((terminal) => !terminal.isVirtual && this.peerNetwork.isOnline(terminal.id));
+    const offline = this.peerNetwork.terminals.filter((terminal) => !terminal.isVirtual && !this.peerNetwork.isOnline(terminal.id));
     const shouldDepart = online.length > MINIMUM_ONLINE_PEERS && (offline.length === 0 || this.random.chance(0.5));
     if (shouldDepart) {
       const peer = this.random.pick(online);

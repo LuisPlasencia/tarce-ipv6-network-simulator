@@ -14,6 +14,7 @@ import { TransactionGenerator } from './transactionGenerator.js';
 import { MiningController } from './miningController.js';
 import { buildLedgerSnapshot, describeBlockInDetail } from './ledgerSnapshot.js';
 import { listOverlayNeighbours } from '../chord/overlayNeighbours.js';
+import { AttackCoordinator } from './attackCoordinator.js';
 
 const SYNC_DELAY_SECONDS = 1;
 
@@ -24,10 +25,13 @@ class LedgerExtension {
     const peerNetwork = engine.peerNetwork;
     const scheduler = engine.scheduler;
     const random = engine.random;
-    const terminalIds = peerNetwork.terminals.map((terminal) => terminal.id);
+    const terminalIds = peerNetwork.terminals.filter((terminal) => !terminal.isVirtual).map((terminal) => terminal.id);
     this.engine = engine;
     this.peerNetwork = peerNetwork;
     this.focusPeerId = null;
+    this.reorgCount = 0;
+    this.deepestReorg = 0;
+    this.attack = null;
     this.wallets = new WalletDirectory(terminalIds, engine.settings.seed);
     this.verifier = new SignatureVerifier();
     const genesisBits = encodeCompactTarget(targetFromDifficulty(settings.initialDifficulty || INITIAL_DIFFICULTY));
@@ -42,7 +46,10 @@ class LedgerExtension {
     this.blockRelay = new BlockRelay({ peerNetwork, ledgerPeers: this.ledgerPeers, blockStore: this.blockStore, tracker: this.tracker, scheduler, onBlockConnected: () => {} });
     this.gateway = new LightClientGateway({ peerNetwork, relay: this.relay, tracker: this.tracker });
     this.walletService = new WalletService({ wallets: this.wallets, peerNetwork, ledgerPeers: this.ledgerPeers, relay: this.relay, gateway: this.gateway, tracker: this.tracker, scheduler });
-    this.generator = new TransactionGenerator({ scheduler, random, walletService: this.walletService, wallets: this.wallets, terminalIds, referenceState: () => this.referenceState() });
+    this.generator = new TransactionGenerator({
+      scheduler, random, walletService: this.walletService, wallets: this.wallets, terminalIds, referenceState: () => this.referenceState(),
+      reservedTerminalIds: settings.attack ? [settings.attack.attackerPeerId, settings.attack.accompliceTerminalId] : []
+    });
     this.mining = new MiningController({
       peerNetwork, ledgerPeers: this.ledgerPeers, blockStore: this.blockStore, wallets: this.wallets, scheduler, random, tracker: this.tracker, blockRelay: this.blockRelay,
       onBlockMined: (peerId, block) => engine.recordEvent('block', { peerId, height: block.height })
@@ -51,6 +58,11 @@ class LedgerExtension {
     peerNetwork.onMembershipChange(() => this.handleMembershipChange());
     this.relay.setMode(settings.broadcastMode || BROADCAST_MODES.CHORD);
     this.mining.configure(settings.miners || []);
+    if (settings.attack) {
+      this.attack = new AttackCoordinator({ engine, ledger: this, settings: settings.attack });
+      this.relay.isBlackHole = (peerId) => this.attack.isBlackHole(peerId);
+      this.blockRelay.isBlackHole = (peerId) => this.attack.isBlackHole(peerId);
+    }
     this.generator.configure(settings.transactionsPerMinute || 0);
   }
 
@@ -61,7 +73,10 @@ class LedgerExtension {
 
   handleTipChanged(peerId, tipChange) {
     this.mining.onTipChanged(peerId);
+    this.attack?.onTipChanged(peerId);
     if (tipChange.disconnected.length > 0) {
+      this.reorgCount += 1;
+      this.deepestReorg = Math.max(this.deepestReorg, tipChange.disconnected.length);
       this.engine.recordEvent('reorg', { peerId, depth: tipChange.disconnected.length });
     }
   }
@@ -78,6 +93,7 @@ class LedgerExtension {
     }
     this.onlinePeerIds = currentOnline;
     this.mining.onMembershipChange();
+    this.attack?.onMembershipChange();
   }
 
   scheduleSync(peerId) {
@@ -97,6 +113,7 @@ class LedgerExtension {
   }
 
   handleCommand(command) {
+    if (this.attack?.handleCommand(command)) return;
     switch (command.action) {
       case 'focus':
         this.focusPeerId = command.peerId;

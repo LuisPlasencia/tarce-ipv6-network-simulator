@@ -30,6 +30,7 @@
                 <li><span class="legend-line legend-finger"></span><%= tr('Fingers del peer elegido', 'Fingers of the chosen peer') %></li>
                 <li><span class="legend-line legend-successor"></span><%= tr('Sucesor', 'Successor') %> / <span class="legend-line legend-predecessor"></span><%= tr('predecesor', 'predecessor') %></li>
                 <li><span class="legend-line legend-lookup"></span><%= tr('Última búsqueda', 'Latest lookup') %></li>
+                <li data-blockchain-feature="attacks"><span class="legend-dot legend-attacker"></span><%= tr('Atacante y sus Sybils', 'Attacker and its Sybils') %></li>
               </ul>
             </div>
           </div>
@@ -41,6 +42,7 @@
             <button type="button" role="tab" id="simulation-tab" class="mode-tab" aria-controls="simulation-panel" aria-selected="true"><%= tr('Simulación', 'Simulation') %></button>
             <button type="button" role="tab" id="wallet-tab" class="mode-tab" aria-controls="wallet-panel" aria-selected="false"><%= tr('Cartera', 'Wallet') %></button>
             <button type="button" role="tab" id="mining-tab" class="mode-tab" aria-controls="mining-panel" aria-selected="false"><%= tr('Minería', 'Mining') %></button>
+            <button type="button" role="tab" id="attacks-tab" class="mode-tab" aria-controls="attacks-panel" aria-selected="false"><%= tr('Ataques', 'Attacks') %></button>
             <button type="button" role="tab" id="peers-tab" class="mode-tab" aria-controls="peers-panel" aria-selected="false">Peers</button>
           </div>
 
@@ -59,6 +61,17 @@
                 <option value="1" selected>x1</option>
                 <option value="2">x2</option>
                 <option value="5">x5</option>
+                <option value="10">x10</option>
+              </select>
+            </label>
+            <label class="control-field" data-blockchain-feature="latency">
+              <span><%= tr('Latencia de los enlaces', 'Link latency') %></span>
+              <select id="latency-scale">
+                <option value="1" selected>x1</option>
+                <option value="5">x5</option>
+                <option value="10">x10</option>
+                <option value="20">x20</option>
+                <option value="40">x40</option>
               </select>
             </label>
             <label class="plan-checkbox"><input type="checkbox" id="show-maintenance"> <span><%= tr('Mostrar mantenimiento (stabilize, notify, fix_fingers, PING)', 'Show maintenance (stabilize, notify, fix_fingers, PING)') %></span></label>
@@ -124,6 +137,44 @@
             <div id="mining-summary" class="mining-summary"></div>
           </div>
 
+          <div id="attacks-panel" role="tabpanel" aria-labelledby="attacks-tab" class="control-panel" hidden>
+            <p class="panel-hint"><%= tr('ET16 es el atacante: mina con la parte del hash rate total que elijas y puede saltarse las reglas.', 'ET16 is the attacker: it mines with the share of the total hash rate you choose and may break the rules.') %></p>
+            <label class="control-field">
+              <span><%= tr('Cuota del atacante', 'Attacker share') %> <output id="attacker-share-output"></output></span>
+              <input type="range" id="attacker-share" min="10" max="60" step="5" value="30">
+            </label>
+            <fieldset class="population-fieldset">
+              <legend><%= tr('Doble gasto (ataque del 51 %)', 'Double spend (51 % attack)') %></legend>
+              <p class="panel-hint"><%= tr('ET16 paga 400 TRC a ET12 (el comerciante) y mina en secreto una rama donde ese dinero va a ET15.', 'ET16 pays 400 TRC to ET12 (the merchant) and secretly mines a branch where that money goes to ET15.') %></p>
+              <label class="control-field">
+                <span><%= tr('Confirmaciones que espera el comerciante', 'Confirmations the merchant waits for') %></span>
+                <select id="attack-confirmations">
+                  <option value="1">1</option>
+                  <option value="2" selected>2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                </select>
+              </label>
+              <button type="button" id="launch-double-spend" class="button button-primary"><%= tr('Lanzar doble gasto', 'Launch double spend') %></button>
+            </fieldset>
+            <fieldset class="population-fieldset">
+              <legend><%= tr('Minería egoísta', 'Selfish mining') %></legend>
+              <label class="plan-checkbox"><input type="checkbox" id="selfish-mining"> <span><%= tr('Retener bloques (estrategia de Eyal y Sirer)', 'Withhold blocks (Eyal and Sirer strategy)') %></span></label>
+            </fieldset>
+            <fieldset class="population-fieldset">
+              <legend><%= tr('Eclipse', 'Eclipse') %></legend>
+              <p class="panel-hint"><%= tr('ET16 tiene todo el prefijo 2001:db8:5:3::/64: 2^64 direcciones para probar hasta que H(IPv6 ‖ puerto) caiga junto a la víctima.', 'ET16 owns the whole prefix 2001:db8:5:3::/64: 2^64 addresses to try until H(IPv6 ‖ port) lands next to the victim.') %></p>
+              <label class="control-field">
+                <span><%= tr('Víctima', 'Victim') %></span>
+                <select id="eclipse-victim"></select>
+              </label>
+              <button type="button" id="launch-eclipse" class="button button-primary"><%= tr('Lanzar eclipse', 'Launch eclipse') %></button>
+              <label class="plan-checkbox"><input type="checkbox" id="id-from-prefix"> <span><%= tr('Mitigación: el ID sale solo del prefijo /64 (reinicia el nivel)', 'Mitigation: the ID comes from the /64 prefix only (restarts the level)') %></span></label>
+            </fieldset>
+          </div>
+
           <div id="peers-panel" role="tabpanel" aria-labelledby="peers-tab" class="control-panel" hidden>
             <p class="panel-hint"><%= tr('Cada equipo terminal puede ejecutar RedP2PAcademica. Ordenados por su identificador en el anillo.', 'Each end terminal can run RedP2PAcademica. Sorted by their identifier on the ring.') %></p>
             <ul id="peer-list" class="peer-list"></ul>
@@ -146,6 +197,8 @@
           <button type="button" role="tab" id="mempool-tab" class="mode-tab" aria-controls="mempool-observatory-panel" aria-selected="false"><%= tr('Cuentas y mempool', 'Accounts and mempool') %></button>
           <button type="button" role="tab" id="chain-tab" class="mode-tab" aria-controls="chain-observatory-panel" aria-selected="false"><%= tr('Cadena', 'Chain') %></button>
           <button type="button" role="tab" id="mining-view-tab" class="mode-tab" aria-controls="mining-observatory-panel" aria-selected="false"><%= tr('Minería', 'Mining') %></button>
+          <button type="button" role="tab" id="forks-tab" class="mode-tab" aria-controls="forks-observatory-panel" aria-selected="false">Forks</button>
+          <button type="button" role="tab" id="attack-view-tab" class="mode-tab" aria-controls="attack-observatory-panel" aria-selected="false"><%= tr('Ataque', 'Attack') %></button>
           <button type="button" role="tab" id="messages-tab" class="mode-tab" aria-controls="messages-observatory-panel" aria-selected="false"><%= tr('Mensajes', 'Messages') %></button>
           <button type="button" role="tab" id="metrics-tab" class="mode-tab" aria-controls="metrics-observatory-panel" aria-selected="false"><%= tr('Métricas', 'Metrics') %></button>
         </div>
@@ -188,6 +241,27 @@
           <div id="observed-miner" class="observed-miner"></div>
           <h3 class="panel-heading"><%= tr('Últimos bloques', 'Latest blocks') %></h3>
           <div id="recent-blocks" class="table-scroll"></div>
+        </div>
+        <div id="forks-observatory-panel" role="tabpanel" aria-labelledby="forks-tab" class="observatory-panel" hidden>
+          <div id="fork-tiles" class="stats-grid"></div>
+          <h3 class="panel-heading"><%= tr('Tiempo entre bloques', 'Time between blocks') %></h3>
+          <div id="interval-histogram" class="interval-histogram-wrapper"></div>
+        </div>
+        <div id="attack-observatory-panel" role="tabpanel" aria-labelledby="attack-view-tab" class="observatory-panel" hidden>
+          <div class="observatory-grid">
+            <div>
+              <h3 class="panel-heading"><%= tr('Hash rate y probabilidad', 'Hash rate and probability') %></h3>
+              <div id="attack-hashrate"></div>
+            </div>
+            <div>
+              <h3 class="panel-heading"><%= tr('Doble gasto', 'Double spend') %></h3>
+              <div id="attack-double-spend"></div>
+            </div>
+          </div>
+          <h3 class="panel-heading"><%= tr('Minería egoísta', 'Selfish mining') %></h3>
+          <div id="attack-selfish"></div>
+          <h3 class="panel-heading"><%= tr('Eclipse', 'Eclipse') %></h3>
+          <div id="attack-eclipse"></div>
         </div>
         <div id="messages-observatory-panel" role="tabpanel" aria-labelledby="messages-tab" class="observatory-panel" hidden>
           <div id="message-filters" class="category-filters"></div>
