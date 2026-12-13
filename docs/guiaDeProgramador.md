@@ -10,13 +10,14 @@ Documento de referencia para cualquier persona (o asistente de IA) que vaya a tr
 
 Es una aplicación web docente para estudiar la **teoría de la Internet muerta** (*Dead Internet Theory*, DIT): la idea de que una parte creciente del tráfico y del contenido de Internet no la generan personas, sino bots, rastreadores y agentes de IA generativa. Se trabaja con la **versión débil y técnicamente defendible** de la teoría (cambio en la composición del tráfico), no con la versión conspirativa. La interfaz lo deja claro con avisos de metodología.
 
-La aplicación tiene tres partes:
+La aplicación tiene cuatro partes:
 
 | Parte | Página | Qué hace |
 |---|---|---|
 | **Internet muerta** | `/simulate` | Emula una red IP sencilla con sus redes de acceso (FTTH, 5G, WiFi, LPWAN, centro de datos), pone en ella agentes de distintos tipos (humanos, bots, agentes GenIA, sensores IoT) y muestra gráficamente los paquetes, el reparto del tráfico y la proporción de contenido sintético. Incluye un **editor de red** para diseñar la topología. |
 | **Internet real** | `/data` | Consulta datos públicos reales (Cloudflare Radar y Ericsson Mobility Report): reparto humano/bot, móvil/escritorio, tipos de contenido, multimedia y rastreadores de IA. Permite **calibrar los dos simuladores** con esas cifras. |
 | **Red IPv6 y slicing** | `/slicing` | Red de operador IPv6 con accesos 5G (RAN, TN y CN configurables), FTTH, xDSL y WiFi. Muestra *network slicing* con tráfico que se cambia en tiempo real (vídeo, voz, IoT y JSON/texto), contenedores que los routers piden a la nube, agentes *zero-touch* simulados, el plano de control frente al de usuario, las cabeceras IPv6 de cada salto y una comparación SCTP/TCP/UDP. Tiene su propio editor de red. |
+| **Blockchain PoW** | `/blockchain` | Los equipos terminales de una red de routers IPv6 ejecutan un anillo Chord (RedP2PAcademica) y, encima, una blockchain con prueba de trabajo y modelo de cuentas (BLKacademica). Seis niveles: anillo, churn, transacciones firmadas y difusión, minería, forks y ataques (51 %, minería egoísta, eclipse). Cada mensaje se puede abrir capa a capa. |
 
 Producción: https://tarce-ipv6-network-simulator.onrender.com (Render). El servicio anterior, https://lab1tarce.onrender.com, se retira.
 Repositorio: https://github.com/LuisPlasencia/tarce-ipv6-network-simulator (antes `render_app`; GitHub redirige el nombre antiguo).
@@ -35,6 +36,7 @@ La interfaz está en **inglés (por defecto) y español**: el selector EN/ES de 
 | Grafo de red | Cytoscape.js | Se sirve desde `node_modules` en `/vendor/cytoscape/` (import ESM). |
 | Gráficos | Chart.js 4 | Se sirve desde `node_modules` en `/vendor/chart.js/` (script UMD, global `Chart`). |
 | Animación de paquetes | Canvas 2D | Capa superpuesta al grafo de Cytoscape. |
+| Criptografía | SHA-256, HMAC-SHA256 y secp256k1 propios (BigInt) | En `blockchain/crypto/`, sin dependencias; comprobados con el `crypto` de Node. |
 | Simulación | Web Worker (módulo) | El motor corre en un hilo aparte para no bloquear la interfaz. |
 | Datos reales | API de Cloudflare Radar | A través de un *proxy* en el servidor que guarda el token. |
 | Idiomas | Inglés (por defecto) y español | Cookie `lang` que leen el servidor (`res.locals.tr`) y los módulos (`tr` de `i18n/language.js`). |
@@ -94,13 +96,20 @@ Un `git push` a `main` dispara el despliegue en Render si el *auto-deploy* está
 │                                  │ postMessage                    │
 │                        ipv6Lab/engine/labWorker.js → LabEngine   │
 │                                                                   │
+│  pages/blockchainPage.js ─┬─ blockchain/ui, page, levels          │
+│                           └─ blockchain/engine/blockchainClient   │
+│                                  │ postMessage                    │
+│                        blockchain/engine/blockchainWorker.js      │
+│                          └─ BlockchainEngine + LedgerExtension    │
+│                                                                   │
 │  pages/dataPage.js ── realData/ + calibration/ + ipv6Lab/calib.   │
 └───────────────┬───────────────────────────────────────────────────┘
                 │ HTTP (HTML + JSON)
 ┌───────────────┴──────────── Servidor Express ─────────────────────┐
 │ routes/index.js  → vistas EJS (/, /simulate, /slicing, /data,     │
-│                    /about)                                        │
+│                    /blockchain, /documentation, /about)           │
 │ routes/api.js    → /api/topologies, /api/ipv6-topologies,         │
+│                    /api/blockchain-topologies,                    │
 │                    /api/reference/mobile-traffic                  │
 │ routes/radar.js  → /api/radar/overview  ── services/radarOverview │
 │                                              └─ radarClient ──────┼──► Cloudflare Radar
@@ -147,13 +156,15 @@ tarce-ipv6-network-simulator/
 │   │   ├── operador-multiacceso.json  Seis routers, nube, 5G, FTTH, xDSL, WiFi y una CDN (nivel 6)
 │   │   ├── industria-5g-urllc.json    Fábrica 5G con URLLC y ciudad eMBB (muestra Flex-Algo)
 │   │   └── cuello-de-botella.json     Tres accesos que comparten un enlace de 500 Mbps (muestra el slicing)
+│   ├── blockchainTopologies/
+│   │   └── red-p2p-academica.json  5 routers y 16 terminales, cada uno con su /64 (/api/blockchain-topologies)
 │   ├── reference/
 │   │   └── mobile-traffic.json   Indicadores de Ericsson Mobility Report (con fuente y fecha)
 │   └── translations/
 │       └── en.json               Textos en inglés de los datos de ejemplo (texto en español → texto en inglés)
 ├── routes/
-│   ├── index.js                  Páginas: /, /simulate, /slicing, /data, /documentation (o /documentacion), /about
-│   ├── api.js                    /api/topologies[/:name], /api/ipv6-topologies[/:name], /api/reference/mobile-traffic
+│   ├── index.js                  Páginas: /, /simulate, /slicing, /blockchain, /data, /documentation (o /documentacion), /about
+│   ├── api.js                    /api/topologies[/:name], /api/ipv6-topologies[/:name], /api/blockchain-topologies[/:name], /api/reference/mobile-traffic
 │   └── radar.js                  /api/radar/overview (proxy de Cloudflare Radar)
 ├── services/
 │   ├── environmentFile.js        Carga de .env sin dependencias
@@ -169,6 +180,7 @@ tarce-ipv6-network-simulator/
 │   ├── index.ejs                 Portada
 │   ├── simulate.ejs              Simulador de Internet muerta + editor de red
 │   ├── slicing.ejs               Laboratorio IPv6 y slicing (escenario, pestañas laterales y observatorio)
+│   ├── blockchain.ejs            Blockchain PoW sobre Chord (grafo, anillo, pestañas laterales y observatorio)
 │   ├── data.ejs                  Internet real
 │   ├── documentation.ejs         Documentación: visor de la memoria y de la guía de conceptos
 │   ├── about.ejs, error.ejs
@@ -321,6 +333,42 @@ public/javascripts/ipv6Lab/       Laboratorio IPv6 y slicing
 ├── orchestration/                Lector de YAML reducido y manifiestos Deployment ↔ despliegues declarados
 ├── transport/                    Comparación SCTP/TCP/QUIC/UDP por rondas (independiente del motor fluido)
 └── calibration/                  Perfil de calibración desde /data, vista previa y almacenamiento
+
+public/javascripts/blockchain/    Blockchain PoW sobre una red P2P Chord (/blockchain)
+├── crypto/                       Criptografía propia, sin dependencias: sha256 (con el midstate de los
+│                                 mineros), hmacSha256, secp256k1 (ECDSA con RFC 6979 y S baja) y merkleTree
+├── chord/                        RedP2PAcademica: identificadores (ID = H(IPv6 ‖ puerto) mod 2^8, o solo el /64),
+│                                 ChordNode (join, find_successor, stabilize, notify, fix_fingers, leave),
+│                                 ringInspector (anillo ideal y salud) y overlayNeighbours (fingers, vecinos
+│                                 y plan de difusión El-Ansary)
+├── ledger/                       BLKacademica, sin DOM: parámetros, carteras, transacciones firmadas, estado de
+│                                 cuentas (saldo + nonce), cabecera de 80 bytes, objetivo compacto, reajuste,
+│                                 blockFactory (plantilla, búsqueda del nonce), blockStore (validación común a
+│                                 todos los peers), peerChainView (lo que sabe un peer, punta por más trabajo,
+│                                 reorganizaciones) y mempool
+├── network/                      Catálogo y tamaños de mensajes, transporte IPv6 entre terminales (ipTransport,
+│                                 hostAwareTransport para varios peers en un equipo), sesiones QUIC,
+│                                 pila de cabeceras de un mensaje y presentación del grafo
+├── engine/                       Motor (sin DOM, corre en el Worker)
+│   ├── blockchainEngine.js       Planificador, red de peers, churn y extensiones; construye la instantánea
+│   ├── peerNetwork.js            Peers en los terminales, handshake QUIC, detección de fallos, registro
+│   ├── ledgerExtension.js        Conecta el libro mayor (desde el nivel 3): carteras, relés, mineros, ataques
+│   ├── transactionRelay.js       Difusión de TX: El-Ansary por los fingers o gossip a 3 vecinos
+│   ├── blockRelay.js             INV → GETDATA → BLOCK, bloques huérfanos y petición del padre
+│   ├── lightClientGateway.js     POST /tx por HTTP/3 desde terminales que no son peers
+│   ├── walletService.js          Nonce, firma, alteración y doble gasto de los pagos del usuario
+│   ├── miningController.js       PoW híbrida: sorteo exponencial y búsqueda real del nonce
+│   ├── observedMiner.js          El minero que hashea de verdad entre eventos (vista en directo)
+│   ├── attackerMiner.js, attackStrategies.js  Rama privada y estrategias honesta / egoísta / doble gasto
+│   ├── eclipseAttack.js          Fabricación de IDs dentro de un /64 y peers Sybil alrededor de una víctima
+│   ├── attackCoordinator.js, attackTheory.js  Nivel 6 y las fórmulas de Nakamoto y de Eyal–Sirer
+│   ├── propagationTracker.js, ledgerSnapshot.js  Métricas de propagación y parte de libro mayor de la instantánea
+│   └── blockchainWorker.js / blockchainClient.js  Worker y su envoltorio para la página
+├── levels/blockchainLevels.js    Los seis niveles: ajustes, pestañas, funciones y lección
+├── help/blockchainElementHelp.js Ayuda de los nodos del grafo
+├── page/                         Escenario (grafo + paquetes) y ?nivel= en la dirección
+└── ui/                           Anillo, peers, búsquedas, mensajes, métricas, cartera, minería, mempool, cadena,
+                                  detalle de bloque con prueba de Merkle, forks con histograma y ataques
 ```
 
 ---
@@ -434,6 +482,32 @@ Mantiene el tráfico total ofrecido y cambia solo su reparto. Cada dato es opcio
 - **Redes de ejemplo**: los JSON de `data/` siguen en español; `/api/*` traduce `name`, `description`, `label`, `title`, `period` y `note` con `data/translations/en.json` cuando el idioma es inglés. Las redes que crea o importa el usuario conservan sus nombres.
 - **Identificadores visibles** que dependen del idioma: prefijo de las reglas (`regla-`/`rule-`), nombres de los despliegues declarados por los niveles y prefijos de los nodos nuevos del editor.
 
+### 6.9 Blockchain PoW sobre Chord (`/blockchain`)
+
+El documento que lo inspiró proponía estudiar la prueba de trabajo sobre la red IPv6. La página reutiliza esa red y añade dos aplicaciones en los equipos terminales: **RedP2PAcademica** (un anillo Chord) y **BLKacademica** (una blockchain con prueba de trabajo y modelo de cuentas). La interfaz deja claro que **ninguna blockchain real difunde por Chord**: Bitcoin usa gossip sobre un grafo aleatorio. Aquí se usa Chord porque hace visibles el overlay, su mantenimiento y sus ataques.
+
+**Niveles** (`levels/blockchainLevels.js`, `?nivel=N`), todos sobre la red `data/blockchainTopologies/red-p2p-academica.json` (5 routers y 16 terminales, cada uno con su /64):
+
+| Nivel | Qué añade |
+|---|---|
+| 1 · Anillo Chord | 10 peers con identificadores de 8 bits, tablas de fingers y búsquedas `find_successor` recursivas; cada salto del overlay se dibuja con su ruta IPv6 |
+| 2 · Churn y estabilización | Altas, salidas y fallos (o churn automático); `stabilize`, `notify`, `fix_fingers` y `check_predecessor` reparan el anillo |
+| 3 · Transacciones y difusión | Una cartera por terminal (1000 TRC), transacciones firmadas, clientes ligeros por HTTP/3, difusión El-Ansary o gossip, mempools, alteraciones y dobles gastos |
+| 4 · Minería con prueba de trabajo | Cuatro mineros, cabeceras de 80 bytes, hash real, INV/GETDATA/BLOCK, pruebas de Merkle y reajuste de dificultad |
+| 5 · Forks, latencia y dificultad | Multiplicador de latencia, bloques huérfanos frente a 1 − e^(−τ/T), reorganizaciones e histograma del tiempo entre bloques |
+| 6 · Ataques al consenso | Atacante ET16: doble gasto del 51 % contra un comerciante, minería egoísta y eclipse fabricando identificadores, con la mitigación del /64 |
+
+**Modelo.**
+- **Red subyacente**: rutas Dijkstra entre terminales en las que solo transitan los routers (`IpTransport`). Cada mensaje del overlay paga IPv6 + UDP + cabecera corta QUIC + trama STREAM + etiqueta AEAD (78 bytes). El primer mensaje entre dos peers abre la conexión QUIC (Initial y Handshake, 1 RTT). Un peer caído se detecta a los max(0,3 s, 3 RTT).
+- **Chord**: m = 8 (256 posiciones) para que el anillo y las tablas se puedan leer; lista de sucesores de longitud 3. Los niveles empiezan con el anillo ya convergido (`startIdealRing`). La salud del anillo compara cada tabla con la ideal.
+- **Criptografía**: SHA-256, HMAC y secp256k1 están escritos en `blockchain/crypto/` con BigInt y comprobados con el `crypto` de Node. Las firmas siguen RFC 6979 con S baja. Verificar cuesta ≈ 17 ms, así que `SignatureVerifier` y `BlockStore` validan cada transacción y cada bloque **una sola vez** y todos los peers reutilizan el veredicto (todos llegarían al mismo).
+- **Modelo de cuentas**: `{ from, to, amount, fee, nonce }` firmado sobre el SHA-256 de `from|to|amount|fee|nonce`; dirección = 20 primeros bytes del SHA-256 de la clave pública comprimida. La mempool conserva la primera transacción vista por remitente y nonce (las siguientes son dobles gastos) y la plantilla de bloque toma, por remitente y en orden de nonce, las comisiones más altas primero (máximo 8 por bloque).
+- **Bloques**: cabecera de 80 bytes como en Bitcoin (números little-endian); el hash es SHA-256d mostrado en el orden en que se calcula. Objetivo = 2^256 / D − 1 en forma compacta (`bits`). D inicial = 60 000 intentos (red de 6000 H/s, T = 10 s). Reajuste cada 10 bloques, limitado a ×4. La punta es el bloque con más trabajo acumulado; en un empate se queda el primero visto.
+- **Minería híbrida**: cada minero sortea su próximo acierto con una exponencial de media D / hash rate y vuelve a sortear cuando cambia su punta (sin memoria). Cuando toca, el nonce se busca de verdad (≈ 60 000 SHA-256d), así que todos los bloques llevan una prueba válida. El **minero observado** (ET3) hashea de verdad entre eventos de la simulación (gancho `beforeEvent` del planificador) y sus bloques aparecen cuando un hash cae bajo el objetivo.
+- **Propagación**: transacciones por El-Ansary (cada finger en (n, límite) se encarga del arco hasta el siguiente finger: N − 1 mensajes) o gossip a 3 vecinos al azar; bloques con INV a todos los vecinos del overlay, GETDATA al primero que anuncia y BLOCK. Los terminales que no son peers son clientes ligeros: POST /tx por HTTP/3 al peer con menor RTT (202, 400, 409 o 422).
+- **Ataques** (`attackCoordinator.js`): ET16 mina con la parte del total elegida. *Doble gasto*: paga 400 TRC a ET12 en público y mina en secreto una rama donde van a ET15; la publica cuando el comerciante tiene z confirmaciones y la rama es más larga, y se rinde 5 bloques atrás. *Minería egoísta*: máquina de estados de Eyal–Sirer (revelar en empate, ganar por uno, mantener la ventaja). *Eclipse*: prueba direcciones de su /64 hasta que H(IPv6 ‖ puerto) cae en las 3 posiciones anteriores a la víctima y en los inicios de sus fingers; los Sybils son peers virtuales en ET16 (`PeerNetwork.addVirtualPeer`) que no reenvían nada. Con `idFromPrefixOnly` todas las direcciones dan el mismo ID y los repetidos se rechazan.
+
+**Observatorio**: búsquedas, peer (tabla de fingers frente a la ideal), cuentas y mempool, cadena (árbol de bloques del peer elegido y detalle de bloque con los 80 bytes y la prueba de Merkle), minería (nonces y hashes en directo), forks, ataque, mensajes (cada mensaje con sus capas IPv6, UDP, QUIC, HTTP/3 o P2P) y métricas.
 ---
 
 ## 7. Formatos de datos
@@ -545,6 +619,23 @@ Los manifiestos YAML son `apps/v1 Deployment` con `spec.replicas`, `spec.templat
 ```
 Se aplica al abrir `/slicing?calibracion=1`.
 
+### 7.8 Topología de la blockchain (`data/blockchainTopologies/*.json`)
+```js
+{ name, description,
+  nodes: [ { id: 'R1', type: 'router', label, loopback: '2001:db8::1', position },
+           { id: 'ET1', type: 'terminal', label, prefix: '2001:db8:1:1::/64', address: '2001:db8:1:1::1', position } ],
+  links: [ { id, source, target, latencyMs, bandwidthMbps } ] }
+```
+Las direcciones de los terminales se eligieron para que los 16 identificadores Chord sean distintos. La sirve `/api/blockchain-topologies[/:name]` con el mismo repositorio y la misma traducción que las demás redes de ejemplo.
+
+### 7.9 Instantánea de la blockchain (Worker → página, cada 0,25 s simulados)
+```js
+{ time, latencyScale, peers: [{ peerId, hostId, address, prefix, chordId, isOnline, state }],
+  ringHealth, lookups, counters, quicConnections, messages /* últimos 120, sin payload */, events,
+  ledger: { coin, parameters, wallets, broadcastMode, focus /* cuentas, mempool y cadena del peer elegido */,
+            bestHeight, blocks, peerTips, transactions, blockPropagation, mining, forks, attack, lastSigned, counters } }
+```
+`ledger` solo existe desde el nivel 3 (`settings.capabilities.ledger`). `hostId` lo llevan los peers Sybil, que no tienen nodo propio en el grafo.
 ---
 
 ## 8. Flujos internos
@@ -586,6 +677,18 @@ Con la simulación en pausa, cada cambio devuelve enseguida un `tick` con una in
 ### 8.5 Piezas compartidas entre los dos simuladores
 `TopologyDocument`, `TopologyView`, `TopologyEditor`, `PacketRenderer`, `RoutingTable`, `ModeTabs` y `StatusMessage` son genéricos. `PacketRenderer` anima con su propio reloj para poder congelarse (`setFrozen`), ralentizarse (`setAnimationSlowdown`), atenuar paquetes (`setEmphasis`) y localizar el paquete bajo el puntero (`findPacketAt`); Internet muerta no usa esas opciones. Todos reciben un **perfil** (normalización y valores por defecto), una **presentación** (estilos y etiquetas) o un **perfil de editor** (campos, validación y ejemplos). Cada simulador tiene los suyos: `deadInternet*` e `ipv6*`.
 
+### 8.6 Protocolo página ↔ Worker de la blockchain
+| Sentido | `type` | Datos |
+|---|---|---|
+| Página → Worker | `configure` | `topologyDefinition`, `settings` (recrea el motor; con `capabilities.ledger` añade `createLedgerExtension`) |
+| Página → Worker | `start` / `pause` / `set-speed` | — / — / `simulatedSecondsPerRealSecond` |
+| Página → Worker | `set-view` | `showMaintenance` (los mensajes de mantenimiento de Chord no se animan si no se pide) |
+| Página → Worker | `command` | `{ action, … }`: `join`, `leave`, `fail`, `lookup`, `churn`, `set-latency-scale`, `focus`, `send-transaction`, `double-spend`, `set-broadcast-mode`, `set-transaction-rate`, `set-hashrate`, `set-attacker-share`, `launch-double-spend`, `set-selfish`, `launch-eclipse` |
+| Página → Worker | `inspect-message` / `inspect` | `messageId` / `kind: 'block'`, `identifier` (hash) |
+| Worker → Página | `tick` (cada 50 ms reales) | `currentTime`, `transmissions` (máx. 70), `snapshot` cada 0,25 s simulados |
+| Worker → Página | `message-detail` / `inspection` | entrada completa del registro / detalle de bloque (bytes de cabecera, objetivo, transacciones, niveles de Merkle) |
+
+El motor se amplía con `extensions`: fábricas `(engine) => ({ beforeEvent, handleCommand, extendSnapshot, inspect })`. El libro mayor es una de ellas; los niveles 1 y 2 funcionan sin él.
 ---
 
 ## 9. Cómo extender
@@ -617,6 +720,13 @@ Con la simulación en pausa, cada cambio devuelve enseguida un `tick` con una in
 - **Nivel**: una entrada en `LAB_LEVELS` (red, capacidades, ajustes, pestañas, opciones, `features` y lección) y su red en `data/ipv6Topologies/`. Un elemento nuevo de la página que dependa del nivel lleva `data-lab-feature` con un valor de `LEVEL_FEATURES`.
 - **Parámetro de agente**: `AGENT_PARAMETERS` en `agentConfiguration.js` y su uso en `zeroTouchAgents.js` (`this.configuration.parameters`). El panel lo muestra solo.
 - **Métrica de regla**: `RULE_METRICS` y su caso en `measure` (`orchestrationRuleEngine.js`).
+
+### Blockchain
+- **Tipo de mensaje**: `MESSAGE_TYPES` y `CATEGORY_BY_TYPE` en `blockchain/network/messageCatalog.js` (tamaño, capa y propósito en los dos idiomas), sus campos en `headerStack.js` y un manejador registrado con `peerNetwork.registerHandler(type, handler)`.
+- **Regla de consenso**: `ledger/ledgerParameters.js` (recompensa, tiempo de bloque, intervalo de reajuste, tamaño de bloque) y la comprobación en `BlockStore.findRejection`.
+- **Nivel**: una entrada en `BLOCKCHAIN_LEVELS` (ajustes, `sideTabs`, `observatoryTabs`, `features` y lección). Los elementos de la página que dependen del nivel llevan `data-blockchain-feature`.
+- **Estrategia de ataque**: una clase con `onPrivateBlock(entry)` y `onPublicTip()` (y si hace falta `selectTransactions`) en `attackStrategies.js`, puesta con `AttackerMiner.setStrategy` desde `attackCoordinator.js`.
+- **Extensión del motor**: una fábrica que devuelva `{ beforeEvent, handleCommand, extendSnapshot, inspect }`, añadida en `blockchainWorker.js`.
 
 ### Añadir o cambiar un texto de la interfaz
 - En una vista: `<%= tr('Texto en español', 'English text') %>`.
@@ -675,7 +785,18 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
   console.log(engine.buildSnapshot().slices);
   ```
   Con el ejemplo "Cuello de botella", URLLC pierde ≈8 % sin slicing y ≈0,03 % con slicing.
-- Comprobaciones manuales mínimas antes de subir: `/`, `/simulate` (iniciar, editor, aplicar), `/slicing` (los seis niveles: seguir un paquete en el 1, aplicar un plan en el 2, abrir la asociación y cortar el camino en el 3, ver los pods en el 4, aplicar un YAML y una regla en el 5, cambiar un parámetro de agente en el 6; además escenario, cortar enlace y editor), `/data` (con y sin token, y los dos botones de calibrar) y la consola sin errores, **en los dos idiomas**. El 404 de `favicon.ico` es conocido.
+- **Blockchain sin navegador**:
+  ```js
+  const { BlockchainEngine } = await import('./public/javascripts/blockchain/engine/blockchainEngine.js');
+  const { createLedgerExtension } = await import('./public/javascripts/blockchain/engine/ledgerExtension.js');
+  const settings = { seed: 41, initialPeerIds: ['ET1', 'ET3', 'ET6', 'ET11', 'ET14'], capabilities: { ledger: true },
+    ledger: { broadcastMode: 'chord', transactionsPerMinute: 6, miners: [{ peerId: 'ET6', hashrate: 6000 }] } };
+  const engine = new BlockchainEngine({ topologyDefinition, settings, extensions: [createLedgerExtension] });
+  engine.advanceTo(300);
+  console.log(engine.buildSnapshot().ledger.bestHeight);
+  ```
+  Comprobaciones usadas durante el desarrollo: firmas verificadas con el `crypto` de Node (`ieee-p1363`), búsquedas que acaban en el dueño ideal tras el churn, saldos que suman 16 × 1000 + 50 × altura, cuota de bloques de un minero cercana a su cuota de hash rate, bloques huérfanos cercanos a 1 − e^(−τ/T) y la víctima de un eclipse detenida en su altura.
+- Comprobaciones manuales mínimas antes de subir: `/`, `/simulate` (iniciar, editor, aplicar), `/slicing` (los seis niveles: seguir un paquete en el 1, aplicar un plan en el 2, abrir la asociación y cortar el camino en el 3, ver los pods en el 4, aplicar un YAML y una regla en el 5, cambiar un parámetro de agente en el 6; además escenario, cortar enlace y editor), `/data` (con y sin token, y los dos botones de calibrar) y la consola sin errores, **en los dos idiomas**. El 404 de `favicon.ico` es conocido. En `/blockchain`, recorre además los seis niveles: una búsqueda en el 1, un fallo en el 2, un pago, una transacción alterada y un doble gasto en el 3, abrir un bloque en el 4, latencia ×20 en el 5 y los tres ataques, con y sin mitigación, en el 6.
 
 ---
 
@@ -691,6 +812,7 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
 - La comparación de transporte usa un modelo por rondas con una pérdida inyectada a mano; no reproduce todos los temporizadores reales (RTO, Path.Max.Retrans configurables, SACK). El nivel 3 sí los modela, pero con ticks (no milisegundos) y sin control de congestión.
 - El editor YAML entiende un subconjunto: mapas y listas por sangría, escalares y comentarios; no anclas, listas entre corchetes ni textos multilínea.
 - La caché de Radar es en memoria: se pierde al reiniciar el servidor (Render reinicia los servicios gratuitos tras un rato de inactividad).
+- Blockchain: anillo de 8 bits en lugar de 160; usar Chord como overlay de difusión es una decisión didáctica, no lo que hacen las blockchains reales; el momento en que acierta un minero estocástico se sortea (su nonce es real); cada firma y cada bloque se verifican una vez y el veredicto se comparte; no hay scripts de transacción, UTXO ni mercado de comisiones más allá de "la comisión más alta primero".
 - Los textos guardados en el navegador (descripción del perfil de calibración) conservan el idioma en que se crearon.
 
 ---
@@ -705,8 +827,9 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
 | 4 | Hecha | Internet real (Radar + Ericsson), tráfico de vídeo y calibración |
 | 5 | Hecha | Red IPv6 y slicing: accesos 5G/FTTH/xDSL/WiFi, slices, SDN, contenedores, zero-touch, planos de control y usuario, SCTP/TCP/UDP y su calibración |
 | 6 | Hecha | Laboratorio en seis niveles, modo de ayuda, documentación en la aplicación e interfaz en inglés y español |
-| 7 | Pendiente | Métricas DIT avanzadas: hilos coloreados por autor, diversidad léxica (*model collapse*), algoritmo de recomendación por *engagement* activable |
-| 8 | Opcional | Pocos agentes "ricos" con LLM a través del backend (con caché y límites); calibración de enlaces con Ookla Open Data; serie temporal de Radar |
+| 7 | Hecha | Blockchain PoW sobre una red P2P Chord: seis niveles desde el anillo hasta los ataques al consenso |
+| 8 | Pendiente | Métricas DIT avanzadas: hilos coloreados por autor, diversidad léxica (*model collapse*), algoritmo de recomendación por *engagement* activable |
+| 9 | Opcional | Pocos agentes "ricos" con LLM a través del backend (con caché y límites); calibración de enlaces con Ookla Open Data; serie temporal de Radar |
 
 ---
 
@@ -715,3 +838,4 @@ No hay framework de tests. Lo que se ha usado hasta ahora:
 - Cloudflare Radar — https://radar.cloudflare.com (API bajo licencia CC BY-NC 4.0; documentación en https://developers.cloudflare.com/radar/).
 - Ericsson Mobility Report — https://www.ericsson.com/en/reports-and-papers/mobility-report (indicadores concretos y URL en `data/reference/mobile-traffic.json`).
 - Normas usadas en el laboratorio IPv6: 3GPP TS 23.501 (arquitectura 5G, S-NSSAI y 5QI), TS 38.413 (NGAP), TS 29.244 (PFCP), TS 29.281 (GTP-U); RFC 8200 (IPv6), RFC 5952 (formato de direcciones), RFC 6437 (flow label), RFC 4594 (clases DiffServ), RFC 8754 y RFC 8986 (SRv6), RFC 9350 (Flex-Algo), RFC 9260 (SCTP), RFC 9000 (QUIC); OpenFlow 1.3 (ONF).
+- Sección de blockchain: I. Stoica et al., "Chord: a scalable peer-to-peer lookup service for Internet applications", SIGCOMM 2001; S. El-Ansary et al., "Efficient broadcast in structured P2P networks", IPTPS 2003; S. Nakamoto, "Bitcoin: a peer-to-peer electronic cash system", 2008; I. Eyal y E. G. Sirer, "Majority is not enough: Bitcoin mining is vulnerable", 2014; E. Heilman et al., "Eclipse attacks on Bitcoin's peer-to-peer network", USENIX Security 2015; SEC 2 (secp256k1), RFC 6979 (ECDSA determinista), FIPS 180-4 (SHA-256), RFC 9114 (HTTP/3).
