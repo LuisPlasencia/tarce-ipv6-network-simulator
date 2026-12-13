@@ -3,7 +3,7 @@ import { computePeerChordId, P2P_PORT } from '../chord/chordIdentifiers.js';
 import { buildIdealRing, computeIdealState, idealOwnerOfKey } from '../chord/ringInspector.js';
 import { IpTransport } from '../network/ipTransport.js';
 import { QuicSessions } from '../network/quicSessions.js';
-import { categorizeMessage, payloadBytes, TRANSPORT_OVERHEAD_BYTES, LONG_HEADER_OVERHEAD_BYTES } from '../network/messageCatalog.js';
+import { categorizeMessage, payloadBytes, MESSAGE_TYPES, TRANSPORT_OVERHEAD_BYTES, LONG_HEADER_OVERHEAD_BYTES } from '../network/messageCatalog.js';
 import { MessageLog } from './messageLog.js';
 
 const MINIMUM_FAILURE_DETECTION_SECONDS = 0.3;
@@ -58,6 +58,11 @@ export class PeerNetwork {
 
   isOnline(peerId) {
     return this.onlinePeerIds.has(peerId);
+  }
+
+  // A terminal without the P2P application can still use BLKacademica as a light client over HTTP/3
+  isEndpointUp(peerId, type, role) {
+    return MESSAGE_TYPES[type]?.lightClientEnd === role || this.isOnline(peerId);
   }
 
   joinedNodes() {
@@ -201,7 +206,7 @@ export class PeerNetwork {
 
   // Sends one overlay message; a first contact opens the QUIC connection (1 RTT) before the data goes out
   send(fromPeerId, toPeerId, type, payload, { onFailure = null, extraBytes = 0, summary = null } = {}) {
-    if (!this.isOnline(fromPeerId)) {
+    if (!this.isEndpointUp(fromPeerId, type, 'from')) {
       return;
     }
     const now = this.scheduler.now();
@@ -209,14 +214,15 @@ export class PeerNetwork {
     const bytes = payloadBytes(type, itemCountOf(type, payload)) + extraBytes + TRANSPORT_OVERHEAD_BYTES;
     let sendAt = now;
     if (!this.quic.isEstablished(fromPeerId, toPeerId)) {
-      sendAt = this.openConnection(fromPeerId, toPeerId);
+      sendAt = this.openConnection(fromPeerId, toPeerId, type);
       if (sendAt === null) {
-        this.scheduleFailure(fromPeerId, toPeerId, onFailure);
+        this.scheduleFailure(fromPeerId, toPeerId, onFailure, type);
         return;
       }
     }
     const delivery = this.transport.describeDelivery(fromPeerId, toPeerId, bytes);
-    const isDestinationOnline = this.isOnline(toPeerId);
+    const isDestinationOnline = this.isEndpointUp(toPeerId, type, 'to');
+    const isDestinationLightClient = MESSAGE_TYPES[type].lightClientEnd === 'to';
     const entry = this.log.add({
       time: sendAt,
       fromPeerId,
@@ -235,8 +241,8 @@ export class PeerNetwork {
     this.queueTransmission(entry, sendAt - now);
     const generation = this.generationByPeer.get(toPeerId);
     this.scheduler.scheduleAt(sendAt + delivery.delaySeconds, () => {
-      if (!this.isOnline(toPeerId) || this.generationByPeer.get(toPeerId) !== generation) {
-        this.scheduleFailure(fromPeerId, toPeerId, onFailure);
+      if (!this.isEndpointUp(toPeerId, type, 'to') || (!isDestinationLightClient && this.generationByPeer.get(toPeerId) !== generation)) {
+        this.scheduleFailure(fromPeerId, toPeerId, onFailure, type);
         return;
       }
       this.deliver(fromPeerId, toPeerId, type, payload, entry);
@@ -244,7 +250,8 @@ export class PeerNetwork {
   }
 
   // Returns when data can be sent, or null if the other side never answers (it will be detected by the timeout)
-  openConnection(fromPeerId, toPeerId) {
+  openConnection(fromPeerId, toPeerId, type) {
+    const isDestinationUp = () => this.isEndpointUp(toPeerId, type, 'to');
     const pairKey = this.quic.pairKey(fromPeerId, toPeerId);
     const now = this.scheduler.now();
     const readyAt = this.handshakeReadyAt.get(pairKey);
@@ -255,11 +262,11 @@ export class PeerNetwork {
     const outward = this.transport.describeDelivery(fromPeerId, toPeerId, initialBytes);
     const initialEntry = this.log.add({
       time: now, fromPeerId, toPeerId, type: 'QUIC_INITIAL', category: 'transport', bytes: initialBytes,
-      payload: {}, nodePath: outward.nodePath, hopDelaysMs: outward.hopDelaysMs, routerHops: outward.routerHops, lost: !this.isOnline(toPeerId)
+      payload: {}, nodePath: outward.nodePath, hopDelaysMs: outward.hopDelaysMs, routerHops: outward.routerHops, lost: !isDestinationUp()
     });
     this.countMessage('transport', initialBytes);
     this.queueTransmission(initialEntry, 0);
-    if (!this.isOnline(toPeerId)) {
+    if (!isDestinationUp()) {
       return null;
     }
     const back = this.transport.describeDelivery(toPeerId, fromPeerId, initialBytes);
@@ -272,7 +279,7 @@ export class PeerNetwork {
     const establishedAt = now + outward.delaySeconds + back.delaySeconds;
     this.handshakeReadyAt.set(pairKey, establishedAt);
     this.scheduler.scheduleAt(establishedAt, () => {
-      if (this.isOnline(fromPeerId) && this.isOnline(toPeerId)) {
+      if (this.isEndpointUp(fromPeerId, type, 'from') && isDestinationUp()) {
         this.quic.establish(fromPeerId, toPeerId);
       }
       this.handshakeReadyAt.delete(pairKey);
@@ -281,14 +288,14 @@ export class PeerNetwork {
   }
 
   // QUIC only notices a dead peer when its probe timeouts expire (a few RTTs without acknowledgement)
-  scheduleFailure(fromPeerId, toPeerId, onFailure) {
+  scheduleFailure(fromPeerId, toPeerId, onFailure, type) {
     if (!onFailure) {
       return;
     }
     const roundTrip = this.transport.roundTripSeconds(fromPeerId, toPeerId);
     const generation = this.generationByPeer.get(fromPeerId);
     this.scheduler.schedule(Math.max(MINIMUM_FAILURE_DETECTION_SECONDS, PROBE_TIMEOUT_RTT_FACTOR * roundTrip), () => {
-      if (this.isOnline(fromPeerId) && this.generationByPeer.get(fromPeerId) === generation) {
+      if (this.isEndpointUp(fromPeerId, type, 'from') && this.generationByPeer.get(fromPeerId) === generation) {
         onFailure();
       }
     });

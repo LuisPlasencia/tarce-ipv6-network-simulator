@@ -1,4 +1,4 @@
-import { DECIMAL_SEPARATOR } from '../../i18n/language.js';
+import { DECIMAL_SEPARATOR, localeTag } from '../../i18n/language.js';
 
 export function formatNumber(value, decimals = 1) {
   return value.toFixed(decimals).replace('.', DECIMAL_SEPARATOR);
@@ -28,4 +28,18 @@ export function describePeerReference(reference) {
 
 export function shortHash(hashHex, length = 10) {
   return hashHex ? `${hashHex.slice(0, length)}…` : '—';
+}
+
+export function formatInteger(value) {
+  return Math.round(value).toLocaleString(localeTag());
+}
+
+export function formatCoins(amount, coin = 'TRC') {
+  return `${formatInteger(amount)} ${coin}`;
+}
+
+// Leading zero hex digits are what a reader looks at first in a proof of work
+export function splitLeadingZeros(hashHex) {
+  const zeros = hashHex.match(/^0*/)[0];
+  return { zeros, rest: hashHex.slice(zeros.length) };
 }

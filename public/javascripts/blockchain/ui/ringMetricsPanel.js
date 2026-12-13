@@ -1,23 +1,19 @@
 import { tr } from '../../i18n/language.js';
 import { CATEGORY_LABELS } from '../network/messageCatalog.js';
-import { createElement, createTable } from './domHelpers.js';
+import { createElement, createTable, createStatTile as statTile } from './domHelpers.js';
 import { formatNumber, formatPercent, formatBytes, formatSimulatedTime } from './blockchainFormat.js';
 
 const EVENT_LABELS = {
   join: tr('se une', 'joins'),
   leave: tr('sale', 'leaves'),
   fail: tr('falla', 'fails'),
-  lookup: tr('busca', 'looks up')
+  lookup: tr('busca', 'looks up'),
+  block: tr('mina un bloque', 'mines a block'),
+  reorg: tr('reorganiza su cadena', 'reorganizes its chain'),
+  transaction: tr('envía una transacción', 'sends a transaction'),
+  'double-spend': tr('intenta un doble gasto', 'attempts a double spend'),
+  tampered: tr('envía una transacción alterada', 'sends a tampered transaction')
 };
-
-function statTile(label, value, detail) {
-  const tile = createElement('div', 'stat-tile');
-  tile.append(createElement('span', 'stat-value', value), createElement('span', 'stat-label', label));
-  if (detail) {
-    tile.appendChild(createElement('span', 'stat-detail', detail));
-  }
-  return tile;
-}
 
 // Health of the overlay and its cost on the network
 export class RingMetricsPanel {
@@ -54,10 +50,10 @@ export class RingMetricsPanel {
     ));
     const events = snapshot.events.slice(-12).reverse();
     this.eventsElement.replaceChildren(events.length === 0
-      ? createElement('p', 'panel-hint', tr('Sin altas, bajas ni búsquedas todavía.', 'No joins, leaves or lookups yet.'))
+      ? createElement('p', 'panel-hint', tr('Todavía no ha pasado nada.', 'Nothing has happened yet.'))
       : createElement('ul', 'event-list'));
     for (const event of events) {
-      this.eventsElement.firstChild.appendChild(createElement('li', '', `${formatSimulatedTime(event.time)} · ${event.peerId} ${EVENT_LABELS[event.kind] || event.kind}${event.keyLabel ? ` «${event.keyLabel}»` : ''}`));
+      this.eventsElement.firstChild.appendChild(createElement('li', '', `${formatSimulatedTime(event.time)} · ${event.peerId} ${EVENT_LABELS[event.kind] || event.kind}${event.keyLabel ? ` «${event.keyLabel}»` : ''}${event.height !== undefined ? ` #${event.height}` : ''}${event.depth ? ` (${event.depth})` : ''}`));
     }
   }
 }

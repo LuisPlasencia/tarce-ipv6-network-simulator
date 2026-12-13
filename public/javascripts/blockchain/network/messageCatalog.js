@@ -41,8 +41,8 @@ export const MESSAGE_TYPES = {
   INV: { layer: 'blockchain', baseBytes: 44, purpose: tr('Anuncia el hash de un bloque nuevo', 'Announces the hash of a new block') },
   GETDATA: { layer: 'blockchain', baseBytes: 44, purpose: tr('Pide el bloque anunciado', 'Requests the announced block') },
   BLOCK: { layer: 'blockchain', baseBytes: 96, perItemBytes: 230, purpose: tr('Bloque completo: cabecera de 80 bytes y transacciones', 'Full block: 80-byte header and transactions') },
-  HTTP_POST_TX: { layer: 'http3', baseBytes: 290, purpose: tr('BLKacademica envía una transacción a su peer: POST /tx', 'BLKacademica sends a transaction to its peer: POST /tx') },
-  HTTP_RESPONSE: { layer: 'http3', baseBytes: 60, purpose: tr('Respuesta HTTP/3 del peer (202 Accepted o 409 Conflict)', 'HTTP/3 answer from the peer (202 Accepted or 409 Conflict)') },
+  HTTP_POST_TX: { layer: 'http3', baseBytes: 290, lightClientEnd: 'from', purpose: tr('BLKacademica envía una transacción a su peer: POST /tx', 'BLKacademica sends a transaction to its peer: POST /tx') },
+  HTTP_RESPONSE: { layer: 'http3', baseBytes: 60, lightClientEnd: 'to', purpose: tr('Respuesta HTTP/3 del peer: 202 Accepted, 400 (firma inválida), 409 (doble gasto) o 422 (nonce o saldo)', 'HTTP/3 answer from the peer: 202 Accepted, 400 (invalid signature), 409 (double spend) or 422 (nonce or balance)') },
   QUIC_INITIAL: { layer: 'quic', baseBytes: 1200, purpose: tr('Primer paquete QUIC: ClientHello de TLS 1.3 (relleno hasta 1200 bytes)', 'First QUIC packet: TLS 1.3 ClientHello (padded to 1200 bytes)') },
   QUIC_HANDSHAKE: { layer: 'quic', baseBytes: 1200, purpose: tr('ServerHello, certificado y Finished: la conexión queda lista en 1 RTT', 'ServerHello, certificate and Finished: the connection is ready in 1 RTT') }
 };

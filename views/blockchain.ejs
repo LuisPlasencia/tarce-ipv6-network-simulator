@@ -39,6 +39,8 @@
         <aside class="side-panel">
           <div class="mode-tabs mode-tabs-flexible" role="tablist" aria-label="<%= tr('Controles', 'Controls') %>">
             <button type="button" role="tab" id="simulation-tab" class="mode-tab" aria-controls="simulation-panel" aria-selected="true"><%= tr('Simulación', 'Simulation') %></button>
+            <button type="button" role="tab" id="wallet-tab" class="mode-tab" aria-controls="wallet-panel" aria-selected="false"><%= tr('Cartera', 'Wallet') %></button>
+            <button type="button" role="tab" id="mining-tab" class="mode-tab" aria-controls="mining-panel" aria-selected="false"><%= tr('Minería', 'Mining') %></button>
             <button type="button" role="tab" id="peers-tab" class="mode-tab" aria-controls="peers-panel" aria-selected="false">Peers</button>
           </div>
 
@@ -59,7 +61,7 @@
                 <option value="5">x5</option>
               </select>
             </label>
-            <label class="plan-checkbox"><input type="checkbox" id="show-maintenance"> <%= tr('Mostrar mantenimiento (stabilize, notify, fix_fingers, PING)', 'Show maintenance (stabilize, notify, fix_fingers, PING)') %></label>
+            <label class="plan-checkbox"><input type="checkbox" id="show-maintenance"> <span><%= tr('Mostrar mantenimiento (stabilize, notify, fix_fingers, PING)', 'Show maintenance (stabilize, notify, fix_fingers, PING)') %></span></label>
             <fieldset class="population-fieldset" data-blockchain-feature="lookup">
               <legend><%= tr('Buscar una clave', 'Look up a key') %></legend>
               <p class="panel-hint"><%= tr('Un texto se convierte en clave con SHA-256; un número del 0 al 255 es directamente una posición.', 'A text becomes a key with SHA-256; a number from 0 to 255 is a position directly.') %></p>
@@ -75,6 +77,53 @@
             </fieldset>
           </div>
 
+          <div id="wallet-panel" role="tabpanel" aria-labelledby="wallet-tab" class="control-panel" hidden>
+            <p class="panel-hint"><%= tr('Cada terminal tiene una cartera BLKacademica: un par de claves secp256k1 y una dirección (los 20 primeros bytes de SHA-256 de la clave pública). Los terminales que no son peers actúan como clientes ligeros.', 'Each terminal has a BLKacademica wallet: a secp256k1 key pair and an address (the first 20 bytes of SHA-256 of the public key). Terminals that are not peers act as light clients.') %></p>
+            <label class="control-field control-field-wide">
+              <span><%= tr('Paga', 'Payer') %></span>
+              <select id="wallet-from"></select>
+            </label>
+            <p id="wallet-balance" class="panel-hint"></p>
+            <label class="control-field control-field-wide">
+              <span><%= tr('Cobra', 'Payee') %></span>
+              <select id="wallet-to"></select>
+            </label>
+            <label class="control-field">
+              <span><%= tr('Cantidad (TRC)', 'Amount (TRC)') %></span>
+              <input type="number" id="wallet-amount" min="1" max="2000" value="25">
+            </label>
+            <label class="control-field">
+              <span><%= tr('Comisión (TRC)', 'Fee (TRC)') %></span>
+              <input type="number" id="wallet-fee" min="0" max="50" value="2">
+            </label>
+            <label class="plan-checkbox"><input type="checkbox" id="wallet-tamper"> <span><%= tr('Alterar la cantidad después de firmar (+100 TRC)', 'Alter the amount after signing (+100 TRC)') %></span></label>
+            <div class="control-row">
+              <button type="button" id="wallet-send" class="button button-primary"><%= tr('Firmar y enviar', 'Sign and send') %></button>
+              <button type="button" id="wallet-double-spend" class="button"><%= tr('Doble gasto', 'Double spend') %></button>
+            </div>
+            <div id="wallet-signature" class="wallet-signature"></div>
+            <fieldset class="population-fieldset" data-blockchain-feature="tx-generator">
+              <legend><%= tr('Transacciones automáticas', 'Automatic transactions') %></legend>
+              <label class="control-field">
+                <span><%= tr('Ritmo', 'Rate') %> <output id="transaction-rate-output"></output></span>
+                <input type="range" id="transaction-rate" min="0" max="30" step="2" value="0">
+              </label>
+            </fieldset>
+            <label class="control-field control-field-wide" data-blockchain-feature="broadcast-mode">
+              <span><%= tr('Difusión de transacciones', 'Transaction broadcast') %></span>
+              <select id="broadcast-mode">
+                <option value="chord"><%= tr('Chord (El-Ansary)', 'Chord (El-Ansary)') %></option>
+                <option value="gossip"><%= tr('Gossip (3 vecinos)', 'Gossip (3 neighbours)') %></option>
+              </select>
+            </label>
+          </div>
+
+          <div id="mining-panel" role="tabpanel" aria-labelledby="mining-tab" class="control-panel" hidden>
+            <p class="panel-hint"><%= tr('Cada minero prueba nonces a su ritmo. Cuanto más hash rate, más probable que gane la siguiente ronda; nunca es seguro.', 'Each miner tries nonces at its own rate. The more hash rate, the more likely it wins the next round; it is never certain.') %></p>
+            <div id="miners-table" class="table-scroll"></div>
+            <div id="mining-summary" class="mining-summary"></div>
+          </div>
+
           <div id="peers-panel" role="tabpanel" aria-labelledby="peers-tab" class="control-panel" hidden>
             <p class="panel-hint"><%= tr('Cada equipo terminal puede ejecutar RedP2PAcademica. Ordenados por su identificador en el anillo.', 'Each end terminal can run RedP2PAcademica. Sorted by their identifier on the ring.') %></p>
             <ul id="peer-list" class="peer-list"></ul>
@@ -84,7 +133,7 @@
                 <span><%= tr('Altas y bajas', 'Joins and leaves') %> <output id="churn-rate-output"><%= tr('apagado', 'off') %></output></span>
                 <input type="range" id="churn-rate" min="0" max="30" step="2" value="0">
               </label>
-              <label class="plan-checkbox"><input type="checkbox" id="churn-failures" checked> <%= tr('La mitad de las bajas son fallos sin aviso', 'Half of the departures are failures without warning') %></label>
+              <label class="plan-checkbox"><input type="checkbox" id="churn-failures" checked> <span><%= tr('La mitad de las bajas son fallos sin aviso', 'Half of the departures are failures without warning') %></span></label>
             </fieldset>
           </div>
         </aside>
@@ -94,6 +143,9 @@
         <div class="mode-tabs mode-tabs-flexible" role="tablist" aria-label="<%= tr('Vista del observatorio', 'Observatory view') %>">
           <button type="button" role="tab" id="ring-tab" class="mode-tab" aria-controls="ring-observatory-panel" aria-selected="true"><%= tr('Búsquedas', 'Lookups') %></button>
           <button type="button" role="tab" id="peer-tab" class="mode-tab" aria-controls="peer-observatory-panel" aria-selected="false">Peer</button>
+          <button type="button" role="tab" id="mempool-tab" class="mode-tab" aria-controls="mempool-observatory-panel" aria-selected="false"><%= tr('Cuentas y mempool', 'Accounts and mempool') %></button>
+          <button type="button" role="tab" id="chain-tab" class="mode-tab" aria-controls="chain-observatory-panel" aria-selected="false"><%= tr('Cadena', 'Chain') %></button>
+          <button type="button" role="tab" id="mining-view-tab" class="mode-tab" aria-controls="mining-observatory-panel" aria-selected="false"><%= tr('Minería', 'Mining') %></button>
           <button type="button" role="tab" id="messages-tab" class="mode-tab" aria-controls="messages-observatory-panel" aria-selected="false"><%= tr('Mensajes', 'Messages') %></button>
           <button type="button" role="tab" id="metrics-tab" class="mode-tab" aria-controls="metrics-observatory-panel" aria-selected="false"><%= tr('Métricas', 'Metrics') %></button>
         </div>
@@ -104,6 +156,39 @@
         <div id="peer-observatory-panel" role="tabpanel" aria-labelledby="peer-tab" class="observatory-panel" hidden>
           <div id="peer-detail"></div>
         </div>
+        <div id="mempool-observatory-panel" role="tabpanel" aria-labelledby="mempool-tab" class="observatory-panel" hidden>
+          <p id="mempool-heading" class="panel-hint"></p>
+          <div class="observatory-grid">
+            <div>
+              <h3 class="panel-heading"><%= tr('Cuentas (saldo y nonce)', 'Accounts (balance and nonce)') %></h3>
+              <div id="accounts-table" class="table-scroll"></div>
+            </div>
+            <div>
+              <h3 class="panel-heading">Mempool</h3>
+              <div id="mempool-table" class="table-scroll"></div>
+              <h3 class="panel-heading"><%= tr('Dobles gastos', 'Double spends') %></h3>
+              <div id="conflicts-list"></div>
+            </div>
+          </div>
+          <h3 class="panel-heading"><%= tr('Propagación de las últimas transacciones', 'Propagation of the latest transactions') %></h3>
+          <div id="transaction-propagation" class="table-scroll"></div>
+        </div>
+        <div id="chain-observatory-panel" role="tabpanel" aria-labelledby="chain-tab" class="observatory-panel" hidden>
+          <p id="chain-summary" class="panel-hint"></p>
+          <div id="chain-tree"></div>
+          <ul class="ring-legend">
+            <li><span class="legend-dot legend-block-main"></span><%= tr('Cadena principal del peer elegido', 'Main chain of the chosen peer') %></li>
+            <li><span class="legend-dot legend-block-stale"></span><%= tr('Rama descartada (bloque huérfano)', 'Discarded branch (stale block)') %></li>
+            <li><span class="legend-dot legend-block-unknown"></span><%= tr('Aún no le ha llegado', 'Not received yet') %></li>
+          </ul>
+          <div id="block-detail" class="block-detail"></div>
+        </div>
+        <div id="mining-observatory-panel" role="tabpanel" aria-labelledby="mining-view-tab" class="observatory-panel" hidden>
+          <div id="mining-tiles" class="stats-grid"></div>
+          <div id="observed-miner" class="observed-miner"></div>
+          <h3 class="panel-heading"><%= tr('Últimos bloques', 'Latest blocks') %></h3>
+          <div id="recent-blocks" class="table-scroll"></div>
+        </div>
         <div id="messages-observatory-panel" role="tabpanel" aria-labelledby="messages-tab" class="observatory-panel" hidden>
           <div id="message-filters" class="category-filters"></div>
           <div class="observatory-grid">
@@ -113,6 +198,7 @@
         </div>
         <div id="metrics-observatory-panel" role="tabpanel" aria-labelledby="metrics-tab" class="observatory-panel" hidden>
           <div id="ring-metric-tiles" class="stats-grid"></div>
+          <div id="ledger-metric-tiles" class="stats-grid"></div>
           <div class="observatory-grid">
             <div>
               <h3 class="panel-heading"><%= tr('Tráfico del overlay', 'Overlay traffic') %></h3>

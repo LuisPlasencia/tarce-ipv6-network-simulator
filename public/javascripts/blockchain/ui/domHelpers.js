@@ -36,3 +36,19 @@ export function createButton(text, className, onClick) {
   button.addEventListener('click', onClick);
   return button;
 }
+
+export function createStatTile(label, value, detail) {
+  const tile = createElement('div', 'stat-tile');
+  tile.append(createElement('span', 'stat-value', value), createElement('span', 'stat-label', label));
+  if (detail) {
+    tile.appendChild(createElement('span', 'stat-detail', detail));
+  }
+  return tile;
+}
+
+export function createSelectOption(value, label) {
+  const option = document.createElement('option');
+  option.value = value;
+  option.textContent = label;
+  return option;
+}

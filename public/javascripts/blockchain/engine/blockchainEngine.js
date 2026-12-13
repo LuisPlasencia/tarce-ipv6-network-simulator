@@ -103,6 +103,14 @@ export class BlockchainEngine {
     return this.peerNetwork.log.find(messageId);
   }
 
+  inspect(kind, identifier) {
+    for (const extension of this.extensions) {
+      const result = extension.inspect?.(kind, identifier);
+      if (result !== undefined) return result;
+    }
+    return null;
+  }
+
   buildSnapshot() {
     const network = this.peerNetwork;
     const chordNodes = [...network.chordNodes.values()];

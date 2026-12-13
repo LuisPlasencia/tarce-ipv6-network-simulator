@@ -10,6 +10,13 @@ import { PeersPanel } from '../blockchain/ui/peersPanel.js';
 import { LookupPanel } from '../blockchain/ui/lookupPanel.js';
 import { MessageInspector } from '../blockchain/ui/messageInspector.js';
 import { RingMetricsPanel } from '../blockchain/ui/ringMetricsPanel.js';
+import { LedgerMetricsPanel } from '../blockchain/ui/ledgerMetricsPanel.js';
+import { WalletPanel } from '../blockchain/ui/walletPanel.js';
+import { MiningPanel } from '../blockchain/ui/miningPanel.js';
+import { MempoolView } from '../blockchain/ui/mempoolView.js';
+import { ChainView } from '../blockchain/ui/chainView.js';
+import { BlockDetailPanel } from '../blockchain/ui/blockDetailPanel.js';
+import { MiningView } from '../blockchain/ui/miningView.js';
 import { TabGroup } from '../blockchain/ui/tabGroup.js';
 import { CATEGORY_LABELS, CATEGORY_COLORS } from '../blockchain/network/messageCatalog.js';
 import { formatSimulatedTime } from '../blockchain/ui/blockchainFormat.js';
@@ -49,7 +56,10 @@ async function initializeBlockchainPage() {
 
   const client = new BlockchainClient({
     onTick: (message) => handleTick(message),
-    onMessageDetail: (message) => messageInspector.showDetail(message.entry, addressOf)
+    onMessageDetail: (message) => messageInspector.showDetail(message.entry, addressOf),
+    onInspection: (message) => {
+      if (message.kind === 'block') blockDetail.render(message.result, session.snapshot?.ledger?.coin);
+    }
   });
   const stage = new BlockchainStage({
     graphElement: byId('topology-view'),
@@ -84,13 +94,50 @@ async function initializeBlockchainPage() {
     onInspect: (messageId) => client.inspectMessage(messageId)
   });
   const metricsPanel = new RingMetricsPanel({ tilesElement: byId('ring-metric-tiles'), trafficElement: byId('overlay-traffic'), eventsElement: byId('ring-events') });
+  const ledgerMetricsPanel = new LedgerMetricsPanel(byId('ledger-metric-tiles'));
+  const sendCommand = (command) => client.sendCommand(command);
+  const walletPanel = new WalletPanel({
+    fromSelect: byId('wallet-from'),
+    toSelect: byId('wallet-to'),
+    amountInput: byId('wallet-amount'),
+    feeInput: byId('wallet-fee'),
+    tamperInput: byId('wallet-tamper'),
+    sendButton: byId('wallet-send'),
+    doubleSpendButton: byId('wallet-double-spend'),
+    balanceElement: byId('wallet-balance'),
+    signatureElement: byId('wallet-signature'),
+    rateInput: byId('transaction-rate'),
+    rateOutput: byId('transaction-rate-output'),
+    modeSelect: byId('broadcast-mode'),
+    onCommand: (command) => {
+      sendCommand(command);
+      if (command.action === 'send-transaction' || command.action === 'double-spend') observatoryTabs.select('mempool');
+    }
+  });
+  const miningPanel = new MiningPanel({ tableElement: byId('miners-table'), summaryElement: byId('mining-summary'), onCommand: sendCommand });
+  const mempoolView = new MempoolView({
+    headingElement: byId('mempool-heading'),
+    accountsElement: byId('accounts-table'),
+    mempoolElement: byId('mempool-table'),
+    conflictsElement: byId('conflicts-list'),
+    propagationElement: byId('transaction-propagation')
+  });
+  const blockDetail = new BlockDetailPanel(byId('block-detail'));
+  const chainView = new ChainView({ summaryElement: byId('chain-summary'), treeElement: byId('chain-tree'), onBlockSelected: (hash) => client.inspect('block', hash) });
+  const miningView = new MiningView({ observedElement: byId('observed-miner'), tilesElement: byId('mining-tiles'), recentBlocksElement: byId('recent-blocks') });
   const sideTabs = new TabGroup({
-    tabButtonsById: { simulation: byId('simulation-tab'), peers: byId('peers-tab') },
-    panelsById: { simulation: byId('simulation-panel'), peers: byId('peers-panel') }
+    tabButtonsById: { simulation: byId('simulation-tab'), wallet: byId('wallet-tab'), mining: byId('mining-tab'), peers: byId('peers-tab') },
+    panelsById: { simulation: byId('simulation-panel'), wallet: byId('wallet-panel'), mining: byId('mining-panel'), peers: byId('peers-panel') }
   });
   const observatoryTabs = new TabGroup({
-    tabButtonsById: { ring: byId('ring-tab'), peer: byId('peer-tab'), messages: byId('messages-tab'), metrics: byId('metrics-tab') },
-    panelsById: { ring: byId('ring-observatory-panel'), peer: byId('peer-observatory-panel'), messages: byId('messages-observatory-panel'), metrics: byId('metrics-observatory-panel') },
+    tabButtonsById: {
+      ring: byId('ring-tab'), peer: byId('peer-tab'), mempool: byId('mempool-tab'), chain: byId('chain-tab'),
+      'mining-view': byId('mining-view-tab'), messages: byId('messages-tab'), metrics: byId('metrics-tab')
+    },
+    panelsById: {
+      ring: byId('ring-observatory-panel'), peer: byId('peer-observatory-panel'), mempool: byId('mempool-observatory-panel'), chain: byId('chain-observatory-panel'),
+      'mining-view': byId('mining-observatory-panel'), messages: byId('messages-observatory-panel'), metrics: byId('metrics-observatory-panel')
+    },
     onSelected: () => renderSnapshot()
   });
   const levelNavigator = new LevelNavigator({
@@ -109,10 +156,13 @@ async function initializeBlockchainPage() {
     if (isRunning) client.start(); else client.pause();
   }
 
+  // With the ledger the chosen peer is also whose accounts, mempool and chain are shown, so the tab stays
   function selectPeer(peerId) {
     session.selectedPeerId = peerId;
+    client.sendCommand({ action: 'focus', peerId });
     renderSnapshot();
-    if (observatoryTabs.selectedTabId !== 'peer') {
+    const ledgerTabs = ['mempool', 'chain', 'mining-view'];
+    if (observatoryTabs.selectedTabId !== 'peer' && !ledgerTabs.includes(observatoryTabs.selectedTabId)) {
       observatoryTabs.select('peer');
     }
   }
@@ -122,7 +172,9 @@ async function initializeBlockchainPage() {
       element.hidden = !level.features.includes(element.dataset.blockchainFeature);
     }
     sideTabs.setAvailable(level.sideTabs);
-    observatoryTabs.setAvailable(level.observatoryTabs.map((tabId) => (tabId === 'ring' ? 'ring' : tabId)));
+    sideTabs.select(level.sideTabs[0]);
+    observatoryTabs.setAvailable(level.observatoryTabs);
+    observatoryTabs.select(level.observatoryTabs[0]);
   }
 
   function loadLevel(level) {
@@ -135,7 +187,11 @@ async function initializeBlockchainPage() {
     writeBlockchainLevelToUrl(level);
     applyLevelFeatures(level);
     peersPanel.resetChurnControls();
+    walletPanel.reset(level.settings.ledger || {});
+    miningPanel.reset();
+    blockDetail.clear();
     client.configure(topologyDefinition, structuredClone(level.settings));
+    client.sendCommand({ action: 'focus', peerId: session.selectedPeerId });
   }
 
   function handleTick(message) {
@@ -157,15 +213,27 @@ async function initializeBlockchainPage() {
       session.selectedPeerId = snapshot.peers.find((peer) => peer.isOnline)?.peerId ?? null;
     }
     const latestLookup = snapshot.lookups[snapshot.lookups.length - 1] || null;
-    stage.render(snapshot, { selectedPeerId: session.selectedPeerId });
-    ringView.render({ peers: snapshot.peers, selectedPeerId: session.selectedPeerId, lookup: latestLookup });
+    const ledger = snapshot.ledger;
+    const minerPeerIds = new Set(ledger ? ledger.mining.miners.filter((miner) => miner.isActive).map((miner) => miner.peerId) : []);
+    if (ledger && ledger.focus?.peerId !== session.selectedPeerId && session.selectedPeerId) {
+      client.sendCommand({ action: 'focus', peerId: session.selectedPeerId });
+    }
+    stage.render(snapshot, { selectedPeerId: session.selectedPeerId, minerPeerIds });
+    ringView.render({ peers: snapshot.peers, selectedPeerId: session.selectedPeerId, lookup: latestLookup, minerPeerIds });
+    if (ledger) {
+      walletPanel.render(snapshot);
+      if (ledger.hasMining) miningPanel.render(snapshot);
+    }
     peersPanel.render(snapshot, { allowMembership: session.level.features.includes('membership') });
     lookupPanel.renderOrigins(snapshot);
     switch (observatoryTabs.selectedTabId) {
       case 'ring': lookupPanel.render(snapshot); break;
       case 'peer': peerDetail.render(snapshot, session.selectedPeerId, { idFromPrefixOnly: session.level.settings.idFromPrefixOnly }); break;
       case 'messages': messageInspector.render(snapshot); break;
-      case 'metrics': metricsPanel.render(snapshot); break;
+      case 'metrics': metricsPanel.render(snapshot); ledgerMetricsPanel.render(snapshot); break;
+      case 'mempool': if (ledger) mempoolView.render(snapshot); break;
+      case 'chain': if (ledger) chainView.render(snapshot); break;
+      case 'mining-view': if (ledger?.hasMining) miningView.render(snapshot); break;
       default: break;
     }
   }

@@ -3173,6 +3173,203 @@ body.has-immersive-lab {
   font-size: 0.9375rem;
 }
 
+.wallet-signature {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.signature-line {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  font-size: 0.8125rem;
+}
+
+.signature-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.signature-value,
+.hash-value,
+.header-bytes,
+.merkle-node {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.control-field-wide select {
+  width: 170px;
+}
+
+.signature-warning {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  border-left: 4px solid #C62828;
+  background: #FCEBEB;
+  color: #7A1E1E;
+  font-size: 0.875rem;
+}
+
+.mining-summary p {
+  margin: 4px 0;
+}
+
+.hash-zeros {
+  color: #1E7A52;
+  font-weight: 700;
+}
+
+.chain-tree-scroll {
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.chain-tree-svg {
+  display: block;
+}
+
+.chain-link {
+  fill: none;
+  stroke: #9AA9BA;
+  stroke-width: 2;
+}
+
+.chain-block {
+  cursor: pointer;
+}
+
+.chain-block rect {
+  fill: #FFFFFF;
+  stroke: #9AA9BA;
+  stroke-width: 1.5;
+}
+
+.chain-block.is-main rect {
+  fill: #FFF6DD;
+  stroke: #E0A100;
+  stroke-width: 2;
+}
+
+.chain-block.is-stale rect {
+  fill: #F2F4F7;
+  stroke-dasharray: 4 3;
+}
+
+.chain-block.is-unknown {
+  opacity: 0.45;
+}
+
+.chain-block.is-selected rect,
+.chain-block:focus-visible rect {
+  stroke: var(--packet);
+  stroke-width: 3;
+}
+
+.chain-block-height {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.chain-block-line {
+  fill: var(--muted);
+  font-size: 10.5px;
+}
+
+.legend-block-main { background: #E0A100; }
+.legend-block-stale { background: #C9D2DC; }
+.legend-block-unknown { background: #E8ECF1; }
+
+.block-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.proof-of-work {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #F2F5FB;
+}
+
+.proof-of-work p {
+  margin: 4px 0;
+}
+
+.selectable-row {
+  cursor: pointer;
+}
+
+.selectable-row:hover,
+.selectable-row.is-selected {
+  background: #FFF6DD;
+}
+
+.merkle-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.merkle-level {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.merkle-node {
+  padding: 2px 6px;
+  border: 1px solid #D5DDE6;
+  border-radius: 4px;
+  background: #FFFFFF;
+  white-space: nowrap;
+}
+
+.merkle-node.is-path {
+  border-color: #E0A100;
+  background: #FFF6DD;
+  font-weight: 700;
+}
+
+.merkle-node.is-sibling {
+  border-color: #E4572E;
+  background: #FDECE6;
+}
+
+.observed-miner {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.target-line {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.mining-meter {
+  height: 10px;
+  border-radius: 5px;
+  background: #E8ECF1;
+  overflow: hidden;
+}
+
+.mining-meter-fill {
+  display: block;
+  height: 100%;
+  background: #E0A100;
+}
+
 @media (max-width: 1100px) {
   .blockchain-stage {
     grid-template-columns: 1fr;

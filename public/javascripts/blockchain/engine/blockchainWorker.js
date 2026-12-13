@@ -80,6 +80,11 @@ self.onmessage = (event) => {
         }
       }
       break;
+    case 'inspect':
+      if (engine) {
+        self.postMessage({ type: 'inspection', kind: message.kind, identifier: message.identifier, result: engine.inspect(message.kind, message.identifier) });
+      }
+      break;
     case 'inspect-message':
       if (engine) {
         self.postMessage({ type: 'message-detail', requestId: message.requestId, entry: engine.findMessage(message.messageId) });

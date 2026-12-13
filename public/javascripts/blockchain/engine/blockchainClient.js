@@ -2,7 +2,7 @@ import { withLanguageQuery } from '../../i18n/language.js';
 
 // Page-side wrapper of the blockchain Worker
 export class BlockchainClient {
-  constructor({ onTick, onMessageDetail }) {
+  constructor({ onTick, onMessageDetail, onInspection = () => {} }) {
     this.worker = new Worker(withLanguageQuery(new URL('./blockchainWorker.js', import.meta.url)), { type: 'module' });
     this.nextRequestId = 1;
     this.worker.onmessage = (event) => {
@@ -11,6 +11,8 @@ export class BlockchainClient {
         onTick(message);
       } else if (message.type === 'message-detail') {
         onMessageDetail(message);
+      } else if (message.type === 'inspection') {
+        onInspection(message);
       }
     };
   }
@@ -37,6 +39,10 @@ export class BlockchainClient {
 
   sendCommand(command) {
     this.worker.postMessage({ type: 'command', command });
+  }
+
+  inspect(kind, identifier) {
+    this.worker.postMessage({ type: 'inspect', kind, identifier });
   }
 
   inspectMessage(messageId) {
