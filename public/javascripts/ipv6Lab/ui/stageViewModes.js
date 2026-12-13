@@ -1,4 +1,5 @@
 import { tr } from '../../i18n/language.js';
+import { ObservatoryDrawerResizer } from './observatoryDrawerResizer.js';
 
 // Puts the whole workspace (graph, side panel and observatory drawer) on the full screen
 export class ImmersiveView {
@@ -7,6 +8,10 @@ export class ImmersiveView {
     this.toggleButton = toggleButton;
     this.observatoryToggleButton = observatoryToggleButton;
     this.isImmersive = false;
+    const drawerElement = workspaceElement.querySelector('.observatory');
+    if (drawerElement) {
+      this.drawerResizer = new ObservatoryDrawerResizer({ workspaceElement, drawerElement });
+    }
     toggleButton.addEventListener('click', () => this.setImmersive(!this.isImmersive));
     observatoryToggleButton.addEventListener('click', () => this.setObservatoryOpen(!this.workspace.classList.contains('is-observatory-open')));
     document.addEventListener('fullscreenchange', () => {

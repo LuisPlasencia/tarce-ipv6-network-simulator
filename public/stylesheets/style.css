@@ -2021,14 +2021,61 @@ a.stat-detail {
   right: 10px;
   bottom: 0;
   z-index: 4;
-  max-height: 48vh;
+  height: var(--observatory-height, 48vh);
   margin: 0;
+  padding-top: 0;
   overflow-y: auto;
   box-shadow: 0 -8px 24px rgba(27, 42, 58, 0.2);
 }
 
+/* The drawer has a fixed height, so the button stays glued to its top edge whatever tab is open */
 .lab-workspace.is-immersive.is-observatory-open .observatory-toggle {
-  bottom: calc(48vh + 8px);
+  bottom: calc(var(--observatory-height, 48vh) + 8px);
+}
+
+/* What the drawer covers can still be reached by scrolling the panels above it */
+.lab-workspace.is-immersive.is-observatory-open .simulator-layout {
+  padding-bottom: var(--observatory-height, 48vh);
+}
+
+.observatory-resize-handle {
+  display: none;
+}
+
+.lab-workspace.is-immersive.is-observatory-open .observatory-resize-handle {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #fff;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.lab-workspace.is-immersive.is-observatory-open .observatory-resize-handle::before {
+  content: "";
+  display: block;
+  width: 48px;
+  height: 4px;
+  margin: 5px auto;
+  border-radius: 2px;
+  background: #9AA9BA;
+}
+
+.observatory-resize-handle:hover::before,
+.observatory-resize-handle:focus-visible::before,
+.lab-workspace.is-resizing-observatory .observatory-resize-handle::before {
+  background: var(--signal);
+}
+
+.lab-workspace.is-resizing-observatory {
+  user-select: none;
+  cursor: ns-resize;
 }
 
 body.has-immersive-lab {
@@ -3534,16 +3581,20 @@ body.has-immersive-lab {
 
 .narrator {
   flex: 0 0 auto;
-  min-height: 74px;
-  max-height: 112px;
-  overflow: hidden;
+  height: 104px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px 14px;
   border-top: 1px solid #E3E8EE;
   background: #FBFCFD;
 }
 
-.narrator-line {
-  margin: 0 0 3px;
+.narrator-line,
+.page .narrator-line {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  max-width: none;
+  margin: 0 0 4px;
   color: var(--muted);
   font-size: 0.875rem;
   line-height: 1.35;
@@ -3556,16 +3607,16 @@ body.has-immersive-lab {
 }
 
 .narrator-time {
-  display: inline-block;
-  min-width: 58px;
-  margin-right: 8px;
+  padding-top: 1px;
   color: var(--muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.8125rem;
   font-weight: 400;
 }
 
-.narrator-placeholder {
+.narrator-placeholder,
+.page .narrator-placeholder {
+  max-width: none;
   margin: 0;
   color: var(--muted);
   font-size: 0.9375rem;

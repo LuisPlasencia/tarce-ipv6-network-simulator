@@ -3,7 +3,9 @@ import { createElement } from './domHelpers.js';
 import { formatSimulatedTime } from './blockchainFormat.js';
 import { describeEvent, describeMessage } from './messageNarration.js';
 
-const LINES_SHOWN = 3;
+const EVENTS_TOLD_PER_SNAPSHOT = 3;
+const LINES_KEPT = 40;
+const BOTTOM_TOLERANCE_PX = 8;
 
 // A running caption of what just happened, in plain words; with "Step" it explains each message
 export class NarratorView {
@@ -20,7 +22,7 @@ export class NarratorView {
 
   addLine(time, text, kind) {
     this.lines.push({ time, text, kind });
-    this.lines = this.lines.slice(-LINES_SHOWN);
+    this.lines = this.lines.slice(-LINES_KEPT);
   }
 
   // Events of the latest snapshot that have not been told yet
@@ -28,7 +30,7 @@ export class NarratorView {
     const fresh = events.filter((event) => event.time > this.lastEventTime);
     if (fresh.length === 0) return;
     this.lastEventTime = fresh[fresh.length - 1].time;
-    for (const event of fresh.slice(-LINES_SHOWN)) {
+    for (const event of fresh.slice(-EVENTS_TOLD_PER_SNAPSHOT)) {
       this.addLine(event.time, describeEvent(event), 'event');
     }
     this.render();
@@ -56,11 +58,16 @@ export class NarratorView {
       )));
       return;
     }
+    // Older lines stay reachable by scrolling; the view only follows new lines while the reader is at the bottom
+    const wasAtBottom = this.element.scrollHeight - this.element.scrollTop - this.element.clientHeight <= BOTTOM_TOLERANCE_PX;
     this.element.replaceChildren(...this.lines.map((line, index) => {
       const item = createElement('p', `narrator-line narrator-${line.kind}${index === this.lines.length - 1 ? ' is-latest' : ''}`);
-      if (line.time !== null) item.appendChild(createElement('span', 'narrator-time', formatSimulatedTime(line.time)));
-      item.appendChild(document.createTextNode(line.text));
+      item.appendChild(createElement('span', 'narrator-time', line.time === null ? '' : formatSimulatedTime(line.time)));
+      item.appendChild(createElement('span', 'narrator-text', line.text));
       return item;
     }));
+    if (wasAtBottom) {
+      this.element.scrollTop = this.element.scrollHeight;
+    }
   }
 }
