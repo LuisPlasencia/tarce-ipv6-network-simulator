@@ -369,10 +369,13 @@ public/javascripts/blockchain/    PoW blockchain over a Chord P2P network (/bloc
 ├── levels/blockchainChallenges.js  Challenges of each level, checked against the snapshot and the user's actions
 ├── help/blockchainElementHelp.js Tooltips of the graph nodes
 ├── page/                         Stage (graph + packets), stage controls (view switch, freeze, full screen,
-│                                 floating thumbnail), description of a frozen packet and ?nivel= in the address
+│                                 floating thumbnail), description of a frozen packet, role of each terminal
+│                                 (nodeRoles), what changed between snapshots (ledgerActivityTracker), balance
+│                                 changes rising from the nodes (moneyFlightLayer) and ?nivel= in the address
 └── ui/                           Ring, peers, lookups, messages, metrics, wallet, mining, mempool, chain,
                                   block detail with Merkle proof, forks with histogram and attacks, narrator,
-                                  block builder (mempool → candidate block → chain) and challenge panel
+                                  block builder (mempool → candidate block), chain lane, payment journey, earnings
+                                  board, one colour per miner (minerPalette) and challenge panel
 ```
 
 ---
@@ -513,6 +516,8 @@ The document that inspired it proposed studying proof of work on top of the IPv6
 
 **Stage**: the graph and the ring side by side (switch Network / Both / Ring), with the controls of the IPv6 lab reused from `ipv6Lab/ui/stageViewModes.js`: **Freeze** (a click on a packet opens its card and "See its layers" opens it in the Messages tab), **Full screen** and the floating thumbnail. **Step** advances the simulation until something visible happens and the **narrator** explains it in one sentence (`messageNarration.js`); while running, the narrator tells mined blocks, full propagation, finished lookups and refused transactions. From level 3 the **block builder** shows the mempool of the chosen peer, the candidate block of the observed miner with its nonce and latest hash, and the last heights of the chain with stale blocks underneath. Each level has 3–4 **challenges** that tick themselves.
 
+**Blocks, roles and coins** (levels 3–6). Above the graph, the **chain lane** shows the best chain: each block in the colour of its miner, with its transactions, what it paid (reward + fees), how many peers hold it and its confirmations; stale blocks hang below, marked as unpaid, and a dashed card is the block being mined. On the graph each terminal shows its **role** (lightning bolt: miner; stack of blocks: full node; phone: light client), its **balance** in the best tip, a dashed border while it lacks the latest block, a green halo when it validates and adopts one and a gold halo when its block enters the chain. Balance changes rise from the nodes (reward, received, paid, or reward lost to a stale block). Under the stage, **Follow your payment** tells the latest payment step by step (signed, handed over, mempools, picked, sealed, 3 confirmations, balances) and **Who gets paid** compares each miner's share of the hash rate with its share of the blocks and its earnings. These levels open on the Network view.
+
 **Observatory**: lookups, peer (finger table against the ideal), accounts and mempool, chain (block tree of the chosen peer and block detail with the 80 bytes and the Merkle proof), mining (live nonces and hashes), forks, attack, messages (every message with its IPv6, UDP, QUIC, HTTP/3 or P2P layers) and metrics.
 ---
 
@@ -639,8 +644,10 @@ Terminal addresses were chosen so that the 16 Chord identifiers are different. S
 { time, latencyScale, peers: [{ peerId, hostId, address, prefix, chordId, isOnline, state }],
   ringHealth, lookups, counters, quicConnections, messages /* last 120, without payload */, events,
   ledger: { coin, parameters, wallets, broadcastMode, focus /* accounts, mempool and chain of the chosen peer */,
-            bestHeight, blocks, peerTips, transactions, blockPropagation, mining, forks, attack, lastSigned, counters } }
+            bestHeight, blocks /* with isMain, reward, fees */, peerTips, transactions, blockPropagation, mining, forks,
+            attack, lastSigned, balances, earnings, paymentJourney, counters } }
 ```
+`balances` are those of the best tip, `earnings` adds up reward and fees per miner on the best chain (stale blocks pay nothing) and `paymentJourney` follows the user's latest payment (gateway and HTTP status, peers that hold it, block that includes it and its confirmations).
 `ledger` only exists from level 3 (`settings.capabilities.ledger`). `hostId` is set on Sybil peers, which have no node of their own in the graph.
 ---
 

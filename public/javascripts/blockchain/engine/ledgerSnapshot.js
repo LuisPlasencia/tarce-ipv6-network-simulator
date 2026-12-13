@@ -7,6 +7,7 @@ import { transactionIdsOf } from '../ledger/blockFactory.js';
 const VISIBLE_HEIGHTS = 12;
 const MAXIMUM_INTERVALS = 80;
 const AVERAGE_WINDOW_BLOCKS = 10;
+const SETTLED_CONFIRMATIONS = 3;
 
 function bestTipEntry(ledger) {
   let best = ledger.blockStore.genesisEntry;
@@ -64,11 +65,26 @@ function describeFocus(ledger, focusPeerId) {
   };
 }
 
-function describeBlocks(ledger, bestTip, focusPeerId) {
+function collectBestChainHashes(ledger, bestTip) {
+  const hashes = new Set();
+  for (let cursor = bestTip; cursor; cursor = ledger.blockStore.get(cursor.parentHash)) hashes.add(cursor.block.hash);
+  return hashes;
+}
+
+function blockFees(block) {
+  return block.transactions.reduce((total, transaction) => total + transaction.fee, 0);
+}
+
+function describeBlocks(ledger, bestTip, focusPeerId, bestChainHashes) {
   const onlinePeers = [...ledger.peerNetwork.onlinePeerIds].map((peerId) => ledger.ledgerPeers.get(peerId));
   return ledger.blockStore.entriesFromHeight(Math.max(0, bestTip.height - VISIBLE_HEIGHTS + 1)).map((entry) => {
     const block = entry.block;
+    const fees = blockFees(block);
     return {
+      isMain: bestChainHashes.has(block.hash),
+      fees,
+      reward: block.coinbase ? block.coinbase.amount - fees : 0,
+      coinbaseTerminalId: block.coinbase ? ledger.wallets.terminalOf(block.coinbase.to) : null,
       hash: block.hash,
       parentHash: entry.parentHash,
       height: entry.height,
@@ -138,9 +154,77 @@ function describeMining(ledger, bestTip) {
   };
 }
 
+// Who earned what on the best chain: stale blocks pay nothing, because their coinbase is not in the accepted history
+function describeEarnings(ledger, bestTip, bestChainHashes) {
+  const earningsByMiner = new Map();
+  const earningsOf = (peerId) => {
+    if (!earningsByMiner.has(peerId)) earningsByMiner.set(peerId, { peerId, blocks: 0, rewards: 0, fees: 0, staleBlocks: 0 });
+    return earningsByMiner.get(peerId);
+  };
+  for (let cursor = bestTip; cursor && cursor.parentHash; cursor = ledger.blockStore.get(cursor.parentHash)) {
+    const fees = blockFees(cursor.block);
+    const earnings = earningsOf(cursor.block.minerPeerId);
+    earnings.blocks += 1;
+    earnings.fees += fees;
+    earnings.rewards += cursor.block.coinbase.amount - fees;
+  }
+  for (const entry of ledger.blockStore.entryByHash.values()) {
+    if (entry.parentHash && !bestChainHashes.has(entry.block.hash)) earningsOf(entry.block.minerPeerId).staleBlocks += 1;
+  }
+  return [...earningsByMiner.values()];
+}
+
+function describeInclusion(ledger, bestTip, bestChainHashes, txid) {
+  const entries = ledger.blockStore.blocksContaining(txid).map((hash) => ledger.blockStore.get(hash)).filter(Boolean);
+  const mainEntry = entries.find((entry) => bestChainHashes.has(entry.block.hash));
+  return {
+    staleCount: entries.filter((entry) => entry !== mainEntry).length,
+    block: mainEntry
+      ? { hash: mainEntry.block.hash, height: mainEntry.height, minerPeerId: mainEntry.block.minerPeerId, foundAt: mainEntry.block.foundAt, reward: mainEntry.block.coinbase.amount - blockFees(mainEntry.block), confirmations: bestTip.height - mainEntry.height + 1 }
+      : null
+  };
+}
+
+// The user's latest payment told as a journey: signed, handed over, in the mempools, in a block, buried under more blocks
+function describePaymentJourney(ledger, bestTip, bestChainHashes) {
+  const signed = ledger.walletService.lastSigned;
+  if (!signed) return null;
+  const trace = ledger.tracker.describeTransactions().find((candidate) => candidate.txid === signed.txid);
+  if (!trace) return null;
+  const onlinePeerIds = [...ledger.peerNetwork.onlinePeerIds];
+  const observedTemplate = ledger.mining.describe().observed?.transactions || [];
+  const balanceOf = (terminalId) => bestTip.state.get(ledger.wallets.walletOf(terminalId).address).balance;
+  const toTerminalId = ledger.wallets.terminalOf(trace.to);
+  const twinTrace = signed.twinTxid ? ledger.tracker.describeTransactions().find((candidate) => candidate.txid === signed.twinTxid) : null;
+  return {
+    txid: trace.txid,
+    path: signed.path,
+    tampered: signed.tampered,
+    signedAt: signed.time,
+    fromTerminalId: signed.terminalId,
+    toTerminalId,
+    amount: trace.amount,
+    fee: trace.fee,
+    nonce: trace.nonce,
+    gatewayPeerIds: signed.gatewayPeerIds,
+    httpStatus: trace.httpStatus,
+    refusals: trace.refusals,
+    reachedPeerCount: trace.reachedPeerIds.filter((peerId) => onlinePeerIds.includes(peerId)).length,
+    onlinePeerCount: onlinePeerIds.length,
+    isInObservedCandidate: observedTemplate.some((transaction) => transaction.txid === trace.txid),
+    observedMinerPeerId: ledger.mining.describe().observed?.peerId ?? null,
+    hasMining: ledger.mining.minerByPeerId.size > 0,
+    inclusion: describeInclusion(ledger, bestTip, bestChainHashes, trace.txid),
+    twin: twinTrace ? { txid: twinTrace.txid, toTerminalId: ledger.wallets.terminalOf(twinTrace.to), inclusion: describeInclusion(ledger, bestTip, bestChainHashes, twinTrace.txid) } : null,
+    settledConfirmations: SETTLED_CONFIRMATIONS,
+    balances: { from: balanceOf(signed.terminalId), to: balanceOf(toTerminalId) }
+  };
+}
+
 export function buildLedgerSnapshot(ledger) {
   const focusPeerId = ledger.focusPeerId && ledger.peerNetwork.isOnline(ledger.focusPeerId) ? ledger.focusPeerId : null;
   const bestTip = bestTipEntry(ledger);
+  const bestChainHashes = collectBestChainHashes(ledger, bestTip);
   return {
     coin: COIN_SYMBOL,
     parameters: { reward: BLOCK_REWARD, targetBlockSeconds: TARGET_BLOCK_SECONDS, retargetInterval: RETARGET_INTERVAL_BLOCKS, maximumBlockTransactions: MAXIMUM_BLOCK_TRANSACTIONS, genesisBalance: GENESIS_BALANCE },
@@ -151,7 +235,7 @@ export function buildLedgerSnapshot(ledger) {
     focus: focusPeerId ? describeFocus(ledger, focusPeerId) : null,
     bestHeight: bestTip.height,
     bestTipHash: bestTip.block.hash,
-    blocks: describeBlocks(ledger, bestTip, focusPeerId),
+    blocks: describeBlocks(ledger, bestTip, focusPeerId, bestChainHashes),
     peerTips: [...ledger.peerNetwork.onlinePeerIds].map((peerId) => {
       const tip = ledger.ledgerPeers.get(peerId).tipEntry();
       return { peerId, height: tip.height, tipHash: tip.block.hash };
@@ -160,6 +244,9 @@ export function buildLedgerSnapshot(ledger) {
     blockPropagation: ledger.tracker.describeBlocks(),
     mining: describeMining(ledger, bestTip),
     lastSigned: ledger.walletService.lastSigned,
+    balances: ledger.wallets.describePublic().map(({ terminalId, address }) => ({ terminalId, balance: bestTip.state.get(address).balance })),
+    earnings: describeEarnings(ledger, bestTip, bestChainHashes),
+    paymentJourney: describePaymentJourney(ledger, bestTip, bestChainHashes),
     forks: describeForks(ledger, bestTip),
     attack: ledger.attack ? ledger.attack.describe(bestTip) : null,
     counters: { ...ledger.tracker.counters, signatureVerifications: ledger.verifier.verificationCount }

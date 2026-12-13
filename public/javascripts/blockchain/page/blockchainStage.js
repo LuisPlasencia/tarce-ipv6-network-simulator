@@ -4,8 +4,13 @@ import { CATEGORY_COLORS } from '../network/messageCatalog.js';
 import { BLOCKCHAIN_PRESENTATION } from '../network/blockchainPresentation.js';
 import { attachTopologyNodeHelp } from '../../help/topologyNodeHelp.js';
 import { describeBlockchainNode } from '../help/blockchainElementHelp.js';
+import { formatInteger } from '../ui/blockchainFormat.js';
+import { NODE_ROLES } from './nodeRoles.js';
 
-const PEER_STATE_CLASSES = ['peer-online', 'peer-miner', 'peer-attacker', 'peer-focus'];
+const PEER_STATE_CLASSES = ['peer-online', 'peer-miner', 'peer-attacker', 'peer-focus', 'role-miner', 'role-full-node', 'role-light-client', 'is-behind'];
+const ROLE_CLASSES = { [NODE_ROLES.MINER]: 'role-miner', [NODE_ROLES.FULL_NODE]: 'role-full-node', [NODE_ROLES.LIGHT_CLIENT]: 'role-light-client' };
+const ADOPTED_FLASH_MS = 1100;
+const MINED_FLASH_MS = 1800;
 const MAXIMUM_START_DELAY_MS = 2000;
 const CONTROL_CATEGORIES = new Set(['maintenance', 'lookup', 'membership', 'transport']);
 
@@ -19,6 +24,7 @@ export class BlockchainStage {
       resolveShape: (transmission) => (CONTROL_CATEGORIES.has(transmission.category) ? 'diamond' : 'circle')
     });
     this.peerById = new Map();
+    this.roleByTerminalId = new Map();
     this.speed = 1;
     this.pendingTimers = new Set();
     this.view.onNodeTap((nodeId) => {
@@ -29,7 +35,7 @@ export class BlockchainStage {
     attachTopologyNodeHelp({
       topologyView: this.view,
       getNode: (nodeId) => topologyDefinition.nodes.find((node) => node.id === nodeId),
-      describeNode: (node) => describeBlockchainNode(node, this.peerById.get(node.id))
+      describeNode: (node) => describeBlockchainNode(node, this.peerById.get(node.id), this.roleByTerminalId.get(node.id))
     });
   }
 
@@ -54,6 +60,12 @@ export class BlockchainStage {
     }
   }
 
+  // Short halos: green when a peer checks a new block and adopts it as its tip, gold when a miner's block enters the chain
+  showActivity({ adoptedPeerIds, minerPeerIds }) {
+    for (const peerId of adoptedPeerIds) this.view.flashNodeClass(peerId, 'just-adopted', ADOPTED_FLASH_MS);
+    for (const peerId of minerPeerIds) this.view.flashNodeClass(peerId, 'just-mined', MINED_FLASH_MS);
+  }
+
   clear() {
     for (const timer of this.pendingTimers) {
       clearTimeout(timer);
@@ -62,21 +74,35 @@ export class BlockchainStage {
     this.renderer.clear();
   }
 
-  // Peers hosted on another terminal (Sybils) have no node of their own: they show up on the ring only
-  render(snapshot, { selectedPeerId, minerPeerIds = new Set(), attackerPeerIds = new Set() }) {
+  // Peers hosted on another terminal (Sybils) have no node of their own: they show up on the ring only.
+  // With the ledger every terminal also shows its role (icon), its balance and whether it lags behind the best tip
+  render(snapshot, { selectedPeerId, minerPeerIds = new Set(), attackerPeerIds = new Set(), roleByTerminalId = new Map(), minerPalette = null }) {
     this.peerById = new Map(snapshot.peers.map((peer) => [peer.peerId, peer]));
+    this.roleByTerminalId = roleByTerminalId;
+    const coin = snapshot.ledger?.coin;
     const classesByNodeId = {};
     const annotations = {};
+    const minerColors = {};
     for (const peer of snapshot.peers.filter((candidate) => !candidate.hostId)) {
       const classes = [];
       if (peer.isOnline) classes.push('peer-online');
       if (peer.isOnline && minerPeerIds.has(peer.peerId)) classes.push('peer-miner');
       if (attackerPeerIds.has(peer.peerId)) classes.push('peer-attacker');
       if (peer.peerId === selectedPeerId) classes.push('peer-focus');
+      const roleInfo = roleByTerminalId.get(peer.peerId);
+      if (roleInfo) {
+        classes.push(ROLE_CLASSES[roleInfo.role]);
+        if (roleInfo.isBehind) classes.push('is-behind');
+        if (roleInfo.role === NODE_ROLES.MINER && minerPalette) minerColors[peer.peerId] = minerPalette.colorOf(peer.peerId);
+      }
       classesByNodeId[peer.peerId] = classes;
-      annotations[peer.peerId] = peer.chordId;
+      annotations[peer.peerId] = {
+        chordId: peer.isOnline || !roleInfo ? peer.chordId : undefined,
+        balanceText: roleInfo ? `${formatInteger(roleInfo.balance)} ${coin}` : null
+      };
     }
     this.view.setNodeStateClasses(classesByNodeId, PEER_STATE_CLASSES);
+    this.view.setNodeDataValues('minerColor', minerColors);
     const signature = JSON.stringify(annotations);
     if (signature !== this.annotationSignature) {
       this.annotationSignature = signature;

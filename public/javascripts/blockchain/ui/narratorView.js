@@ -11,12 +11,19 @@ const BOTTOM_TOLERANCE_PX = 8;
 export class NarratorView {
   constructor(element) {
     this.element = element;
+    // Follows new lines unless the reader has scrolled up; while hidden (floating thumbnail) it keeps following
+    this.followsLatest = true;
+    element.addEventListener('scroll', () => {
+      if (element.clientHeight === 0) return;
+      this.followsLatest = element.scrollHeight - element.scrollTop - element.clientHeight <= BOTTOM_TOLERANCE_PX;
+    });
     this.reset();
   }
 
   reset() {
     this.lines = [];
     this.lastEventTime = -Infinity;
+    this.followsLatest = true;
     this.render();
   }
 
@@ -58,15 +65,13 @@ export class NarratorView {
       )));
       return;
     }
-    // Older lines stay reachable by scrolling; the view only follows new lines while the reader is at the bottom
-    const wasAtBottom = this.element.scrollHeight - this.element.scrollTop - this.element.clientHeight <= BOTTOM_TOLERANCE_PX;
     this.element.replaceChildren(...this.lines.map((line, index) => {
       const item = createElement('p', `narrator-line narrator-${line.kind}${index === this.lines.length - 1 ? ' is-latest' : ''}`);
       item.appendChild(createElement('span', 'narrator-time', line.time === null ? '' : formatSimulatedTime(line.time)));
       item.appendChild(createElement('span', 'narrator-text', line.text));
       return item;
     }));
-    if (wasAtBottom) {
+    if (this.followsLatest) {
       this.element.scrollTop = this.element.scrollHeight;
     }
   }

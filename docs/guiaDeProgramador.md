@@ -369,10 +369,13 @@ public/javascripts/blockchain/    Blockchain PoW sobre una red P2P Chord (/block
 ├── levels/blockchainChallenges.js  Retos de cada nivel, comprobados con la instantánea y las acciones del usuario
 ├── help/blockchainElementHelp.js Ayuda de los nodos del grafo
 ├── page/                         Escenario (grafo + paquetes), controles del escenario (vistas, congelar, pantalla
-│                                 completa, miniatura flotante), descripción de un paquete congelado y ?nivel=
+│                                 completa, miniatura flotante), descripción de un paquete congelado, papel de cada
+│                                 terminal (nodeRoles), qué cambió entre instantáneas (ledgerActivityTracker), cambios
+│                                 de saldo que suben desde los nodos (moneyFlightLayer) y ?nivel=
 └── ui/                           Anillo, peers, búsquedas, mensajes, métricas, cartera, minería, mempool, cadena,
                                   detalle de bloque con prueba de Merkle, forks con histograma y ataques, narrador,
-                                  constructor de bloques (mempool → bloque candidato → cadena) y panel de retos
+                                  constructor de bloques (mempool → bloque candidato), franja de la cadena, viaje del
+                                  pago, tablero de ganancias, un color por minero (minerPalette) y panel de retos
 ```
 
 ---
@@ -513,6 +516,8 @@ El documento que lo inspiró proponía estudiar la prueba de trabajo sobre la re
 
 **Escenario**: el grafo y el anillo lado a lado (selector Red / Ambos / Anillo), con los controles del laboratorio IPv6 reutilizados de `ipv6Lab/ui/stageViewModes.js`: **Congelar** (un clic en un paquete abre su ficha y «Ver sus capas» lo abre en la pestaña Mensajes), **Pantalla completa** y la miniatura flotante. **Paso** avanza la simulación hasta que ocurre algo visible y el **narrador** lo explica en una frase (`messageNarration.js`); en marcha, el narrador cuenta los bloques minados, la propagación completa, las búsquedas terminadas y las transacciones rechazadas. Desde el nivel 3 el **constructor de bloques** muestra la mempool del peer elegido, el bloque candidato del minero observado con su nonce y su último hash, y las últimas alturas de la cadena con los bloques huérfanos debajo. Cada nivel tiene 3–4 **retos** que se marcan solos.
 
+**Bloques, papeles y monedas** (niveles 3–6). Encima del grafo, la **franja de la cadena** muestra la mejor cadena: cada bloque con el color de su minero, sus transacciones, lo que pagó (recompensa + comisiones), cuántos peers lo tienen y sus confirmaciones; los huérfanos cuelgan debajo, marcados como sin cobrar, y una tarjeta discontinua es el bloque que se está minando. En el grafo cada terminal muestra su **papel** (rayo: minero; pila de bloques: nodo completo; móvil: cliente ligero), su **saldo** en la mejor punta, un borde discontinuo mientras le falta el último bloque, un halo verde cuando valida y adopta uno y uno dorado cuando su bloque entra en la cadena. Los cambios de saldo suben desde los nodos (recompensa, cobro, pago o recompensa perdida por un huérfano). Bajo el escenario, **Sigue tu pago** cuenta el último pago paso a paso (firmado, entregado, mempools, elegido, sellado, 3 confirmaciones, saldos) y **Quién cobra** compara la parte del hash rate de cada minero con su parte de los bloques y lo que ha ganado. Estos niveles se abren en la vista Red.
+
 **Observatorio**: búsquedas, peer (tabla de fingers frente a la ideal), cuentas y mempool, cadena (árbol de bloques del peer elegido y detalle de bloque con los 80 bytes y la prueba de Merkle), minería (nonces y hashes en directo), forks, ataque, mensajes (cada mensaje con sus capas IPv6, UDP, QUIC, HTTP/3 o P2P) y métricas.
 ---
 
@@ -639,8 +644,10 @@ Las direcciones de los terminales se eligieron para que los 16 identificadores C
 { time, latencyScale, peers: [{ peerId, hostId, address, prefix, chordId, isOnline, state }],
   ringHealth, lookups, counters, quicConnections, messages /* últimos 120, sin payload */, events,
   ledger: { coin, parameters, wallets, broadcastMode, focus /* cuentas, mempool y cadena del peer elegido */,
-            bestHeight, blocks, peerTips, transactions, blockPropagation, mining, forks, attack, lastSigned, counters } }
+            bestHeight, blocks /* con isMain, reward, fees */, peerTips, transactions, blockPropagation, mining, forks,
+            attack, lastSigned, balances, earnings, paymentJourney, counters } }
 ```
+`balances` son los de la mejor punta, `earnings` suma recompensa y comisiones por minero en la mejor cadena (los bloques huérfanos no cobran) y `paymentJourney` sigue el último pago del usuario (pasarela y estado HTTP, peers que lo tienen, bloque que lo incluye y sus confirmaciones).
 `ledger` solo existe desde el nivel 3 (`settings.capabilities.ledger`). `hostId` lo llevan los peers Sybil, que no tienen nodo propio en el grafo.
 ---
 

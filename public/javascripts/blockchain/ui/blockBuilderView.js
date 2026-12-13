@@ -4,7 +4,6 @@ import { formatInteger, formatPercent, shortHash, splitLeadingZeros } from './bl
 import { syncKeyedChildren } from './keyedList.js';
 
 const MEMPOOL_CHIPS_SHOWN = 10;
-const CHAIN_HEIGHTS_SHOWN = 6;
 const STATUS_SHOWN_MS = 4000;
 
 function createChip() {
@@ -34,8 +33,8 @@ function field(label) {
   return element;
 }
 
-// The path of a payment into the chain: the chosen peer's mempool, the observed miner's candidate block
-// trying nonces, and the chain growing block by block (stale blocks hang below their height)
+// The path of a payment into the chain: the chosen peer's mempool and the observed miner's candidate block
+// trying nonces; once sealed, the block appears in the chain lane above the stage
 export class BlockBuilderView {
   constructor(containerElement) {
     this.container = containerElement;
@@ -78,13 +77,8 @@ export class BlockBuilderView {
     const candidateColumn = createElement('div', 'builder-column builder-candidate');
     candidateColumn.append(this.candidateTitle, this.candidateBlock, this.idleNote);
 
-    this.chainTitle = createElement('h3', 'builder-title', tr('Cadena (punta con más trabajo)', 'Chain (tip with the most work)'));
-    this.chainStrip = createElement('div', 'chain-strip');
-    const chainColumn = createElement('div', 'builder-column builder-chain');
-    chainColumn.append(this.chainTitle, this.chainStrip);
-
     const grid = createElement('div', 'builder-grid');
-    grid.append(mempoolColumn, createElement('span', 'builder-arrow', '→'), candidateColumn, createElement('span', 'builder-arrow', '→'), chainColumn);
+    grid.append(mempoolColumn, createElement('span', 'builder-arrow', '→'), candidateColumn);
     this.container.replaceChildren(heading, grid);
   }
 
@@ -93,14 +87,12 @@ export class BlockBuilderView {
     this.status = null;
     this.mempoolList.replaceChildren();
     this.candidateTransactions.replaceChildren();
-    this.chainStrip.replaceChildren();
   }
 
   render(snapshot) {
     const ledger = snapshot.ledger;
     this.renderMempool(ledger);
     this.renderCandidate(snapshot);
-    this.renderChain(snapshot);
   }
 
   renderMempool(ledger) {
@@ -170,50 +162,9 @@ export class BlockBuilderView {
       const block = ledger.blocks.find((candidate) => candidate.height === this.observedHeight && candidate.minerPeerId === observed.peerId);
       const winner = ledger.blocks.find((candidate) => candidate.height === this.observedHeight);
       this.status = block
-        ? { kind: 'sealed', since: performance.now(), text: tr(`¡Sellado! ${observed.peerId} encontró un nonce válido para el bloque #${block.height} tras ${formatInteger(block.attempts)} intentos y lo encadena.`, `Sealed! ${observed.peerId} found a valid nonce for block #${block.height} after ${formatInteger(block.attempts)} attempts and chains it.`) }
-        : { kind: 'lost', since: performance.now(), text: tr(`${winner ? winner.minerPeerId : '?'} encontró antes el bloque #${this.observedHeight}: ${observed.peerId} descarta su candidato y empieza otro encima.`, `${winner ? winner.minerPeerId : '?'} found block #${this.observedHeight} first: ${observed.peerId} drops its candidate and starts another on top.`) };
+        ? { kind: 'sealed', since: performance.now(), text: tr(`¡Sellado! ${observed.peerId} encontró un nonce válido para el bloque #${block.height} tras ${formatInteger(block.attempts)} intentos: lo añade a la cadena (arriba) y cobra ${formatInteger(block.reward + block.fees)} ${ledger.coin}.`, `Sealed! ${observed.peerId} found a valid nonce for block #${block.height} after ${formatInteger(block.attempts)} attempts: it adds it to the chain (above) and collects ${formatInteger(block.reward + block.fees)} ${ledger.coin}.`) }
+        : { kind: 'lost', since: performance.now(), text: tr(`${winner ? winner.minerPeerId : '?'} encontró antes el bloque #${this.observedHeight} y se lleva el premio: ${observed.peerId} tira todo su trabajo y empieza otro candidato encima.`, `${winner ? winner.minerPeerId : '?'} found block #${this.observedHeight} first and takes the prize: ${observed.peerId} throws away all its work and starts another candidate on top.`) };
     }
     this.observedHeight = observed.height;
-  }
-
-  renderChain(snapshot) {
-    const ledger = snapshot.ledger;
-    const onlineCount = snapshot.peers.filter((peer) => peer.isOnline).length;
-    const blockByHash = new Map(ledger.blocks.map((block) => [block.hash, block]));
-    const mainHashes = new Set();
-    for (let cursor = blockByHash.get(ledger.bestTipHash); cursor; cursor = blockByHash.get(cursor.parentHash)) mainHashes.add(cursor.hash);
-    const lowest = Math.max(0, ledger.bestHeight - CHAIN_HEIGHTS_SHOWN + 1);
-    const columns = [];
-    for (let height = lowest; height <= ledger.bestHeight; height += 1) {
-      const atHeight = ledger.blocks.filter((block) => block.height === height);
-      columns.push({ height, blocks: atHeight.sort((first, second) => Number(mainHashes.has(second.hash)) - Number(mainHashes.has(first.hash))) });
-    }
-    syncKeyedChildren(this.chainStrip, columns, {
-      keyOf: (column) => column.height,
-      create: () => createElement('div', 'chain-column'),
-      update: (columnElement, column) => syncKeyedChildren(columnElement, column.blocks, {
-        keyOf: (block) => block.hash,
-        create: () => {
-          const card = createElement('div', 'chain-card');
-          card.append(createElement('span', 'chain-card-height'), createElement('span', 'chain-card-miner'), createElement('span', 'chain-card-hash'), createElement('span', 'chain-card-holders'));
-          const bar = createElement('span', 'chain-card-bar');
-          bar.appendChild(createElement('span', 'chain-card-bar-fill'));
-          card.appendChild(bar);
-          return card;
-        },
-        update: (card, block) => {
-          const isMain = mainHashes.has(block.hash);
-          card.classList.toggle('is-main', isMain);
-          card.classList.toggle('is-stale', !isMain);
-          card.children[0].textContent = `#${block.height}`;
-          card.children[1].textContent = block.minerPeerId ? tr(`${block.minerPeerId} · ${block.transactionCount} tx`, `${block.minerPeerId} · ${block.transactionCount} tx`) : tr('génesis', 'genesis');
-          card.children[2].textContent = shortHash(block.hash, 8);
-          card.children[3].textContent = tr(`en ${block.holderCount}/${onlineCount} peers`, `on ${block.holderCount}/${onlineCount} peers`);
-          card.children[4].firstChild.style.width = `${Math.min(100, (block.holderCount / Math.max(1, onlineCount)) * 100)}%`;
-          card.title = isMain ? block.hash : tr(`Bloque huérfano: perdió la carrera a esta altura. ${block.hash}`, `Stale block: it lost the race at this height. ${block.hash}`);
-        }
-      })
-    });
-    this.chainStrip.scrollLeft = this.chainStrip.scrollWidth;
   }
 }

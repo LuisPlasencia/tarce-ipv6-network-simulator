@@ -31,10 +31,12 @@
                 <button type="button" id="floating-close-button" class="stage-button" aria-label="<%= tr('Cerrar la miniatura', 'Close the thumbnail') %>" hidden>×</button>
               </div>
               <span id="blockchain-time" class="lab-time" aria-live="off">0 s</span>
+              <div id="chain-lane" class="chain-lane" data-blockchain-feature="ledger-view" aria-label="<%= tr('Cadena de bloques', 'Blockchain') %>"></div>
               <div class="blockchain-stage-views">
                 <div id="blockchain-graph" class="blockchain-graph">
                   <div id="topology-view" class="topology-view"></div>
                   <canvas id="packet-layer" class="packet-layer" aria-hidden="true"></canvas>
+                  <div id="money-layer" class="money-layer" aria-hidden="true"></div>
                   <p id="freeze-banner" class="freeze-banner" hidden><%= tr('Vista congelada: pasa el ratón por encima de un mensaje o púlsalo.', 'Frozen view: hover over a message or tap it.') %></p>
                   <div id="packet-tooltip" class="packet-tooltip" role="tooltip" hidden></div>
                   <div id="packet-card" class="packet-card" role="dialog" aria-label="<%= tr('Detalles del mensaje', 'Message details') %>" hidden></div>
@@ -55,10 +57,22 @@
             <li><span class="legend-line legend-lookup"></span><%= tr('Última búsqueda', 'Latest lookup') %></li>
             <li data-blockchain-feature="attacks"><span class="legend-dot legend-attacker"></span><%= tr('Atacante y sus Sybils', 'Attacker and its Sybils') %></li>
           </ul>
+          <ul class="role-legend" data-blockchain-feature="ledger-view">
+            <li><span class="role-icon role-icon-miner" aria-hidden="true"></span><%= tr('Minero: propone bloques y cobra por ellos', 'Miner: proposes blocks and is paid for them') %></li>
+            <li><span class="role-icon role-icon-full-node" aria-hidden="true"></span><%= tr('Nodo completo: valida y guarda toda la cadena', 'Full node: validates and keeps the whole chain') %></li>
+            <li><span class="role-icon role-icon-light-client" aria-hidden="true"></span><%= tr('Cliente ligero: solo envía pagos', 'Light client: only sends payments') %></li>
+            <li><span class="role-halo role-halo-adopted" aria-hidden="true"></span><%= tr('Acaba de validar y añadir un bloque', 'Has just validated and added a block') %></li>
+            <li><span class="role-halo role-halo-dashed" aria-hidden="true"></span><%= tr('Borde discontinuo: le falta el último bloque', 'Dashed border: missing the latest block') %></li>
+            <li><%= tr('Debajo de cada equipo, su saldo en TRC', 'Under each terminal, its balance in TRC') %></li>
+          </ul>
           <ul id="blockchain-legend" class="traffic-legend"></ul>
         </section>
 
-        <section id="block-builder" class="block-builder" data-blockchain-feature="block-builder" aria-label="<%= tr('Construcción de bloques', 'Block building') %>"></section>
+        <div class="ledger-column" data-blockchain-feature="ledger-view">
+          <section id="payment-journey" class="payment-journey" aria-live="polite"></section>
+          <section id="block-builder" class="block-builder" data-blockchain-feature="block-builder" aria-label="<%= tr('Construcción de bloques', 'Block building') %>"></section>
+          <section id="earnings-board" class="earnings-board" aria-label="<%= tr('Ganancias de los mineros', 'Miner earnings') %>" hidden></section>
+        </div>
 
         <aside class="side-panel">
           <div class="mode-tabs mode-tabs-flexible" role="tablist" aria-label="<%= tr('Controles', 'Controls') %>">

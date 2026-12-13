@@ -102,7 +102,7 @@ export const BLOCKCHAIN_LEVELS = [
     },
     sideTabs: [BLOCKCHAIN_TABS.WALLET, BLOCKCHAIN_TABS.SIMULATION, BLOCKCHAIN_TABS.PEERS],
     observatoryTabs: [OBSERVATORY_TABS.MEMPOOL, OBSERVATORY_TABS.MESSAGES, OBSERVATORY_TABS.RING, OBSERVATORY_TABS.PEER, OBSERVATORY_TABS.METRICS],
-    features: ['lookup', 'membership', 'tx-generator', 'broadcast-mode', 'block-builder'],
+    features: ['lookup', 'membership', 'tx-generator', 'broadcast-mode', 'block-builder', 'ledger-view'],
     lesson: {
       summary: tr(
         'Cada terminal tiene una cartera BLKacademica. Un pago es una transacción firmada con ECDSA: los peers comprueban la firma y el nonce de la cuenta, la guardan en su mempool y la pasan por los fingers de Chord, así que todos la reciben una sola vez. Todavía no se mina: nada queda confirmado.',
@@ -143,7 +143,7 @@ export const BLOCKCHAIN_LEVELS = [
     },
     sideTabs: [BLOCKCHAIN_TABS.MINING, BLOCKCHAIN_TABS.WALLET, BLOCKCHAIN_TABS.SIMULATION, BLOCKCHAIN_TABS.PEERS],
     observatoryTabs: [OBSERVATORY_TABS.MINING, OBSERVATORY_TABS.CHAIN, OBSERVATORY_TABS.MEMPOOL, OBSERVATORY_TABS.MESSAGES, OBSERVATORY_TABS.RING, OBSERVATORY_TABS.METRICS],
-    features: ['lookup', 'membership', 'tx-generator', 'broadcast-mode', 'block-builder'],
+    features: ['lookup', 'membership', 'tx-generator', 'broadcast-mode', 'block-builder', 'ledger-view'],
     lesson: {
       summary: tr(
         'Cuatro peers minan. Un minero reúne transacciones de su mempool en un bloque y busca un nonce con el que el doble SHA-256 de la cabecera de 80 bytes quede por debajo del objetivo. Quien lo encuentra lo anuncia (INV → GETDATA → BLOCK); cada peer lo comprueba con un solo hash y adopta la cadena con más trabajo.',
@@ -180,7 +180,7 @@ export const BLOCKCHAIN_LEVELS = [
     },
     sideTabs: [BLOCKCHAIN_TABS.SIMULATION, BLOCKCHAIN_TABS.MINING, BLOCKCHAIN_TABS.WALLET, BLOCKCHAIN_TABS.PEERS],
     observatoryTabs: [OBSERVATORY_TABS.FORKS, OBSERVATORY_TABS.CHAIN, OBSERVATORY_TABS.MINING, OBSERVATORY_TABS.MEMPOOL, OBSERVATORY_TABS.MESSAGES, OBSERVATORY_TABS.METRICS],
-    features: ['lookup', 'membership', 'tx-generator', 'broadcast-mode', 'latency', 'block-builder'],
+    features: ['lookup', 'membership', 'tx-generator', 'broadcast-mode', 'latency', 'block-builder', 'ledger-view'],
     lesson: {
       summary: tr(
         'Los bloques tardan en cruzar la red. Si otro minero encuentra un bloque antes de que le llegue el anterior, hay dos bloques a la misma altura: un fork. Cada peer se queda con el primero que ve y cambia si la otra rama acumula más trabajo; el bloque perdedor queda huérfano y sus transacciones vuelven a la mempool.',
@@ -222,7 +222,7 @@ export const BLOCKCHAIN_LEVELS = [
     },
     sideTabs: [BLOCKCHAIN_TABS.ATTACKS, BLOCKCHAIN_TABS.SIMULATION, BLOCKCHAIN_TABS.MINING, BLOCKCHAIN_TABS.WALLET, BLOCKCHAIN_TABS.PEERS],
     observatoryTabs: [OBSERVATORY_TABS.ATTACK, OBSERVATORY_TABS.CHAIN, OBSERVATORY_TABS.RING, OBSERVATORY_TABS.PEER, OBSERVATORY_TABS.FORKS, OBSERVATORY_TABS.MEMPOOL, OBSERVATORY_TABS.MESSAGES],
-    features: ['lookup', 'tx-generator', 'attacks', 'block-builder'],
+    features: ['lookup', 'tx-generator', 'attacks', 'block-builder', 'ledger-view'],
     lesson: {
       summary: tr(
         'ET16 es un atacante. Con suficiente hash rate puede reescribir la historia reciente (doble gasto del 51 %) o cobrar más de lo que le toca reteniendo bloques (minería egoísta). Sin minar, puede aislar a un peer rodeándolo de identidades Sybil en el anillo Chord (eclipse).',

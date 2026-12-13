@@ -26,6 +26,13 @@ import { NarratorView } from '../blockchain/ui/narratorView.js';
 import { BlockBuilderView } from '../blockchain/ui/blockBuilderView.js';
 import { ChallengePanel } from '../blockchain/ui/challengePanel.js';
 import { BLOCKCHAIN_CHALLENGES } from '../blockchain/levels/blockchainChallenges.js';
+import { MinerPalette } from '../blockchain/ui/minerPalette.js';
+import { ChainLaneView } from '../blockchain/ui/chainLaneView.js';
+import { EarningsBoardView } from '../blockchain/ui/earningsBoardView.js';
+import { PaymentJourneyView } from '../blockchain/ui/paymentJourneyView.js';
+import { describeNodeRoles } from '../blockchain/page/nodeRoles.js';
+import { LedgerActivityTracker } from '../blockchain/page/ledgerActivityTracker.js';
+import { MoneyFlightLayer } from '../blockchain/page/moneyFlightLayer.js';
 import { CATEGORY_LABELS, CATEGORY_COLORS } from '../blockchain/network/messageCatalog.js';
 import { formatSimulatedTime } from '../blockchain/ui/blockchainFormat.js';
 import { StatusMessage } from '../ui/statusMessage.js';
@@ -78,6 +85,12 @@ async function initializeBlockchainPage() {
   const narrator = new NarratorView(byId('narrator'));
   const blockBuilder = new BlockBuilderView(byId('block-builder'));
   const challengePanel = new ChallengePanel(byId('level-challenges'));
+  const minerPalette = new MinerPalette();
+  const chainLane = new ChainLaneView(byId('chain-lane'), { minerPalette, onBlockSelected: (hash) => openBlock(hash) });
+  const earningsBoard = new EarningsBoardView(byId('earnings-board'), { minerPalette });
+  const paymentJourney = new PaymentJourneyView(byId('payment-journey'));
+  const ledgerActivity = new LedgerActivityTracker();
+  const moneyFlights = new MoneyFlightLayer(byId('money-layer'), stage.view);
   const recordAction = (action) => challengePanel.recordAction(action, session.snapshot);
   let wasRunningBeforeFreeze = false;
   const stageControls = new BlockchainStageControls({
@@ -242,6 +255,16 @@ async function initializeBlockchainPage() {
     }
   }
 
+  function openBlock(hash) {
+    observatoryTabs.select('chain');
+    client.inspect('block', hash);
+    byId('chain-observatory-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function hasLedgerView() {
+    return session.level.features.includes('ledger-view');
+  }
+
   function applyLevelFeatures(level) {
     for (const element of document.querySelectorAll('[data-blockchain-feature]')) {
       element.hidden = !level.features.includes(element.dataset.blockchainFeature);
@@ -259,10 +282,18 @@ async function initializeBlockchainPage() {
     session.snapshot = null;
     session.selectedPeerId = level.settings.initialPeerIds[0];
     stageControls.setFrozen(false);
+    // From the ledger levels on, the graph is where blocks, roles and balances show, so it gets the whole stage
+    stageControls.viewSwitch.setView(level.features.includes('ledger-view') ? 'graph' : 'both');
     setRunning(false);
     stage.clear();
     narrator.reset();
     blockBuilder.reset();
+    minerPalette.reset();
+    chainLane.reset();
+    earningsBoard.reset();
+    paymentJourney.reset();
+    ledgerActivity.reset();
+    moneyFlights.clear();
     challengePanel.reset(BLOCKCHAIN_CHALLENGES[level.id]);
     levelNavigator.show(level);
     writeBlockchainLevelToUrl(level);
@@ -287,9 +318,16 @@ async function initializeBlockchainPage() {
     if (message.snapshot) {
       session.snapshot = message.snapshot;
       if (!message.stepMessages) narrator.showEvents(message.snapshot.events);
+      if (message.snapshot.ledger && hasLedgerView()) showLedgerActivity(message.snapshot.ledger);
       challengePanel.update(message.snapshot);
       renderSnapshot();
     }
+  }
+
+  function showLedgerActivity(ledger) {
+    const activity = ledgerActivity.update(ledger);
+    stage.showActivity(activity);
+    moneyFlights.show(activity.balanceChanges, ledger.coin);
   }
 
   function step() {
@@ -319,7 +357,21 @@ async function initializeBlockchainPage() {
     if (ledger && ledger.focus?.peerId !== session.selectedPeerId && session.selectedPeerId) {
       client.sendCommand({ action: 'focus', peerId: session.selectedPeerId });
     }
-    stage.render(snapshot, { selectedPeerId: session.selectedPeerId, minerPeerIds, attackerPeerIds });
+    const showsLedger = Boolean(ledger) && hasLedgerView();
+    if (showsLedger) minerPalette.update(ledger);
+    stage.render(snapshot, {
+      selectedPeerId: session.selectedPeerId,
+      minerPeerIds,
+      attackerPeerIds,
+      roleByTerminalId: showsLedger ? describeNodeRoles(snapshot) : new Map(),
+      minerPalette
+    });
+    if (showsLedger) {
+      chainLane.render(snapshot);
+      paymentJourney.render(snapshot);
+      byId('earnings-board').hidden = !ledger.hasMining;
+      if (ledger.hasMining) earningsBoard.render(snapshot);
+    }
     ringView.render({ peers: snapshot.peers, selectedPeerId: session.selectedPeerId, lookup: latestLookup, minerPeerIds, attackerPeerIds });
     if (ledger && session.level.features.includes('block-builder')) {
       blockBuilder.render(snapshot);

@@ -145,6 +145,31 @@ export class TopologyView {
     }
   }
 
+  // Per-node values that styles can read with data(name), for example a colour that identifies each node
+  setNodeDataValues(name, valueByNodeId) {
+    this.cy.batch(() => {
+      for (const nodeId of this.nodesById.keys()) {
+        const element = this.cy.getElementById(nodeId);
+        if (valueByNodeId[nodeId] === undefined) element.removeData(name);
+        else element.data(name, valueByNodeId[nodeId]);
+      }
+    });
+  }
+
+  // Adds a class for a while (a short highlight when something happens to the node); repeating restarts the timer
+  flashNodeClass(nodeId, className, durationMs) {
+    const element = this.cy.getElementById(nodeId);
+    if (element.empty()) return;
+    this.flashTimers = this.flashTimers || new Map();
+    const timerKey = `${nodeId} ${className}`;
+    clearTimeout(this.flashTimers.get(timerKey));
+    element.addClass(className);
+    this.flashTimers.set(timerKey, setTimeout(() => {
+      this.flashTimers.delete(timerKey);
+      element.removeClass(className);
+    }, durationMs));
+  }
+
   setEditable(isEditable) {
     this.cy.autoungrabify(!isEditable);
     this.containerElement.classList.toggle('is-editing', isEditable);
