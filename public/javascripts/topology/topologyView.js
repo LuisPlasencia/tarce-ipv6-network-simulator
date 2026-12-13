@@ -124,6 +124,19 @@ export class TopologyView {
     });
   }
 
+  // State classes per node (for example whether a peer is online); only the managed classes are replaced
+  setNodeStateClasses(classNamesByNodeId, managedClassNames) {
+    this.cy.batch(() => {
+      this.cy.nodes().forEach((node) => {
+        node.removeClass(managedClassNames.join(' '));
+        const classNames = classNamesByNodeId[node.id()];
+        if (classNames && classNames.length > 0) {
+          node.addClass(classNames.join(' '));
+        }
+      });
+    });
+  }
+
   // Annotations are extra per-node values that the presentation shows in the labels (for example agent counts)
   setNodeAnnotations(annotationByNodeId) {
     this.annotationByNodeId = annotationByNodeId;

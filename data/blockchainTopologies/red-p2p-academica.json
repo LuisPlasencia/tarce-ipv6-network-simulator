@@ -1,0 +1,388 @@
+{
+  "name": "Red P2P académica sobre IPv6",
+  "description": "Cinco routers IPv6 y dieciséis equipos terminales que pueden ejecutar RedP2PAcademica (Chord) y BLKacademica (blockchain PoW).",
+  "nodes": [
+    {
+      "id": "R1",
+      "type": "router",
+      "label": "R1",
+      "loopback": "2001:db8::1",
+      "position": {
+        "x": 400,
+        "y": 90
+      }
+    },
+    {
+      "id": "R2",
+      "type": "router",
+      "label": "R2",
+      "loopback": "2001:db8::2",
+      "position": {
+        "x": 640,
+        "y": 200
+      }
+    },
+    {
+      "id": "R3",
+      "type": "router",
+      "label": "R3",
+      "loopback": "2001:db8::3",
+      "position": {
+        "x": 560,
+        "y": 420
+      }
+    },
+    {
+      "id": "R4",
+      "type": "router",
+      "label": "R4",
+      "loopback": "2001:db8::4",
+      "position": {
+        "x": 240,
+        "y": 420
+      }
+    },
+    {
+      "id": "R5",
+      "type": "router",
+      "label": "R5",
+      "loopback": "2001:db8::5",
+      "position": {
+        "x": 160,
+        "y": 200
+      }
+    },
+    {
+      "id": "ET1",
+      "type": "terminal",
+      "label": "ET1",
+      "prefix": "2001:db8:1:1::/64",
+      "address": "2001:db8:1:1::1",
+      "position": {
+        "x": 350,
+        "y": 22
+      }
+    },
+    {
+      "id": "ET2",
+      "type": "terminal",
+      "label": "ET2",
+      "prefix": "2001:db8:1:2::/64",
+      "address": "2001:db8:1:2::1",
+      "position": {
+        "x": 400,
+        "y": 10
+      }
+    },
+    {
+      "id": "ET3",
+      "type": "terminal",
+      "label": "ET3",
+      "prefix": "2001:db8:1:3::/64",
+      "address": "2001:db8:1:3::1",
+      "position": {
+        "x": 450,
+        "y": 22
+      }
+    },
+    {
+      "id": "ET4",
+      "type": "terminal",
+      "label": "ET4",
+      "prefix": "2001:db8:2:1::/64",
+      "address": "2001:db8:2:1::1",
+      "position": {
+        "x": 686,
+        "y": 130
+      }
+    },
+    {
+      "id": "ET5",
+      "type": "terminal",
+      "label": "ET5",
+      "prefix": "2001:db8:2:2::/64",
+      "address": "2001:db8:2:2::1",
+      "position": {
+        "x": 722,
+        "y": 160
+      }
+    },
+    {
+      "id": "ET6",
+      "type": "terminal",
+      "label": "ET6",
+      "prefix": "2001:db8:2:3::/64",
+      "address": "2001:db8:2:3::1",
+      "position": {
+        "x": 735,
+        "y": 202
+      }
+    },
+    {
+      "id": "ET7",
+      "type": "terminal",
+      "label": "ET7",
+      "prefix": "2001:db8:2:4::/64",
+      "address": "2001:db8:2:4::1",
+      "position": {
+        "x": 719,
+        "y": 244
+      }
+    },
+    {
+      "id": "ET8",
+      "type": "terminal",
+      "label": "ET8",
+      "prefix": "2001:db8:3:1::/64",
+      "address": "2001:db8:3:1::2",
+      "position": {
+        "x": 652,
+        "y": 439
+      }
+    },
+    {
+      "id": "ET9",
+      "type": "terminal",
+      "label": "ET9",
+      "prefix": "2001:db8:3:2::/64",
+      "address": "2001:db8:3:2::1",
+      "position": {
+        "x": 627,
+        "y": 477
+      }
+    },
+    {
+      "id": "ET10",
+      "type": "terminal",
+      "label": "ET10",
+      "prefix": "2001:db8:3:3::/64",
+      "address": "2001:db8:3:3::1",
+      "position": {
+        "x": 582,
+        "y": 498
+      }
+    },
+    {
+      "id": "ET11",
+      "type": "terminal",
+      "label": "ET11",
+      "prefix": "2001:db8:4:1::/64",
+      "address": "2001:db8:4:1::1",
+      "position": {
+        "x": 218,
+        "y": 498
+      }
+    },
+    {
+      "id": "ET12",
+      "type": "terminal",
+      "label": "ET12",
+      "prefix": "2001:db8:4:2::/64",
+      "address": "2001:db8:4:2::1",
+      "position": {
+        "x": 173,
+        "y": 477
+      }
+    },
+    {
+      "id": "ET13",
+      "type": "terminal",
+      "label": "ET13",
+      "prefix": "2001:db8:4:3::/64",
+      "address": "2001:db8:4:3::1",
+      "position": {
+        "x": 148,
+        "y": 439
+      }
+    },
+    {
+      "id": "ET14",
+      "type": "terminal",
+      "label": "ET14",
+      "prefix": "2001:db8:5:1::/64",
+      "address": "2001:db8:5:1::1",
+      "position": {
+        "x": 69,
+        "y": 224
+      }
+    },
+    {
+      "id": "ET15",
+      "type": "terminal",
+      "label": "ET15",
+      "prefix": "2001:db8:5:2::/64",
+      "address": "2001:db8:5:2::1",
+      "position": {
+        "x": 68,
+        "y": 181
+      }
+    },
+    {
+      "id": "ET16",
+      "type": "terminal",
+      "label": "ET16",
+      "prefix": "2001:db8:5:3::/64",
+      "address": "2001:db8:5:3::1",
+      "position": {
+        "x": 93,
+        "y": 143
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "R1-R2",
+      "source": "R1",
+      "target": "R2",
+      "latencyMs": 8,
+      "bandwidthMbps": 1000
+    },
+    {
+      "id": "R2-R3",
+      "source": "R2",
+      "target": "R3",
+      "latencyMs": 12,
+      "bandwidthMbps": 1000
+    },
+    {
+      "id": "R3-R4",
+      "source": "R3",
+      "target": "R4",
+      "latencyMs": 10,
+      "bandwidthMbps": 1000
+    },
+    {
+      "id": "R4-R5",
+      "source": "R4",
+      "target": "R5",
+      "latencyMs": 9,
+      "bandwidthMbps": 1000
+    },
+    {
+      "id": "R5-R1",
+      "source": "R5",
+      "target": "R1",
+      "latencyMs": 7,
+      "bandwidthMbps": 1000
+    },
+    {
+      "id": "R1-R3",
+      "source": "R1",
+      "target": "R3",
+      "latencyMs": 15,
+      "bandwidthMbps": 1000
+    },
+    {
+      "id": "ET1-R1",
+      "source": "ET1",
+      "target": "R1",
+      "latencyMs": 2,
+      "bandwidthMbps": 100
+    },
+    {
+      "id": "ET2-R1",
+      "source": "ET2",
+      "target": "R1",
+      "latencyMs": 4,
+      "bandwidthMbps": 300
+    },
+    {
+      "id": "ET3-R1",
+      "source": "ET3",
+      "target": "R1",
+      "latencyMs": 6,
+      "bandwidthMbps": 50
+    },
+    {
+      "id": "ET4-R2",
+      "source": "ET4",
+      "target": "R2",
+      "latencyMs": 2,
+      "bandwidthMbps": 100
+    },
+    {
+      "id": "ET5-R2",
+      "source": "ET5",
+      "target": "R2",
+      "latencyMs": 4,
+      "bandwidthMbps": 300
+    },
+    {
+      "id": "ET6-R2",
+      "source": "ET6",
+      "target": "R2",
+      "latencyMs": 6,
+      "bandwidthMbps": 50
+    },
+    {
+      "id": "ET7-R2",
+      "source": "ET7",
+      "target": "R2",
+      "latencyMs": 3,
+      "bandwidthMbps": 200
+    },
+    {
+      "id": "ET8-R3",
+      "source": "ET8",
+      "target": "R3",
+      "latencyMs": 2,
+      "bandwidthMbps": 100
+    },
+    {
+      "id": "ET9-R3",
+      "source": "ET9",
+      "target": "R3",
+      "latencyMs": 4,
+      "bandwidthMbps": 300
+    },
+    {
+      "id": "ET10-R3",
+      "source": "ET10",
+      "target": "R3",
+      "latencyMs": 6,
+      "bandwidthMbps": 50
+    },
+    {
+      "id": "ET11-R4",
+      "source": "ET11",
+      "target": "R4",
+      "latencyMs": 2,
+      "bandwidthMbps": 100
+    },
+    {
+      "id": "ET12-R4",
+      "source": "ET12",
+      "target": "R4",
+      "latencyMs": 4,
+      "bandwidthMbps": 300
+    },
+    {
+      "id": "ET13-R4",
+      "source": "ET13",
+      "target": "R4",
+      "latencyMs": 6,
+      "bandwidthMbps": 50
+    },
+    {
+      "id": "ET14-R5",
+      "source": "ET14",
+      "target": "R5",
+      "latencyMs": 2,
+      "bandwidthMbps": 100
+    },
+    {
+      "id": "ET15-R5",
+      "source": "ET15",
+      "target": "R5",
+      "latencyMs": 4,
+      "bandwidthMbps": 300
+    },
+    {
+      "id": "ET16-R5",
+      "source": "ET16",
+      "target": "R5",
+      "latencyMs": 6,
+      "bandwidthMbps": 50
+    }
+  ]
+}

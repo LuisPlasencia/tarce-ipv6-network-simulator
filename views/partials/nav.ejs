@@ -3,6 +3,7 @@
   <nav class="site-nav" aria-label="<%= tr('Navegación principal', 'Main navigation') %>">
     <a href="/simulate" <%- currentPage === 'simulate' ? 'aria-current="page"' : '' %>><%= tr('Internet muerta', 'Dead Internet') %></a>
     <a href="/slicing" <%- currentPage === 'slicing' ? 'aria-current="page"' : '' %>><%= tr('Red IPv6 y slicing', 'IPv6 network and slicing') %></a>
+    <a href="/blockchain" <%- currentPage === 'blockchain' ? 'aria-current="page"' : '' %>>Blockchain</a>
     <a href="/data" <%- currentPage === 'data' ? 'aria-current="page"' : '' %>><%= tr('Internet real', 'Real Internet') %></a>
     <a href="<%= tr('/documentacion', '/documentation') %>" <%- currentPage === 'documentation' ? 'aria-current="page"' : '' %>><%= tr('Documentación', 'Documentation') %></a>
     <a href="/about" <%- currentPage === 'about' ? 'aria-current="page"' : '' %>><%= tr('Acerca de', 'About') %></a>

@@ -22,6 +22,11 @@ router.get('/slicing', function(req, res, next) {
   res.render('slicing', { title: pageTitle(req.tr('Red IPv6 y slicing', 'IPv6 network and slicing')), currentPage: 'slicing' });
 });
 
+/* GET PoW blockchain over Chord page. */
+router.get('/blockchain', function(req, res, next) {
+  res.render('blockchain', { title: pageTitle(req.tr('Blockchain', 'Blockchain')), currentPage: 'blockchain' });
+});
+
 /* GET real Internet data page. */
 router.get('/data', function(req, res, next) {
   res.render('data', { title: pageTitle(req.tr('Internet real', 'Real Internet')), currentPage: 'data' });

@@ -12,13 +12,14 @@ function createElement(tagName, className, text) {
   return element;
 }
 
-// Stepper with the six levels and the lesson of the current one (summary, key ideas and things to try)
+// Stepper with the levels and the lesson of the current one (summary, key ideas and things to try).
+// The blockchain page passes its own levels; the IPv6 lab uses the default ones
 export class LevelNavigator {
-  constructor({ stepperElement, lessonElement, onLevelRequested }) {
+  constructor({ stepperElement, lessonElement, onLevelRequested, levels = LAB_LEVELS }) {
     this.stepperElement = stepperElement;
     this.lessonElement = lessonElement;
     this.buttonsByLevelId = {};
-    for (const level of LAB_LEVELS) {
+    for (const level of levels) {
       const button = createElement('button', 'level-step');
       button.type = 'button';
       button.append(createElement('span', 'level-step-number', String(level.number)), createElement('span', 'level-step-title', level.title));

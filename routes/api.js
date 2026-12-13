@@ -7,7 +7,8 @@ var router = express.Router();
 
 var TOPOLOGY_COLLECTIONS = [
   { routePath: '/topologies', repository: createTopologyRepository('topologies') },
-  { routePath: '/ipv6-topologies', repository: createTopologyRepository('ipv6Topologies') }
+  { routePath: '/ipv6-topologies', repository: createTopologyRepository('ipv6Topologies') },
+  { routePath: '/blockchain-topologies', repository: createTopologyRepository('blockchainTopologies') }
 ];
 
 TOPOLOGY_COLLECTIONS.forEach(function(collection) {

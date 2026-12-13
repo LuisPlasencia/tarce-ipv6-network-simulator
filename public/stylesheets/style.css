@@ -2909,3 +2909,278 @@ body.has-immersive-lab {
   outline: 2px solid var(--signal);
   outline-offset: -2px;
 }
+
+/* Blockchain page */
+.blockchain-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  border-bottom: 1px solid #E3E8EE;
+}
+
+.blockchain-graph {
+  height: 500px;
+  border-right: 1px solid #E3E8EE;
+}
+
+.ring-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+}
+
+.chord-ring-svg {
+  display: block;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.ring-tick-label,
+.ring-center-sub {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.ring-center-label {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ring-peer {
+  cursor: pointer;
+}
+
+.ring-peer.is-offline {
+  cursor: default;
+}
+
+.ring-peer:focus-visible circle {
+  stroke: var(--packet);
+  stroke-width: 4;
+}
+
+.ring-peer-label {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ring-peer-label.is-offline {
+  fill: #B8C2CC;
+  font-weight: 400;
+}
+
+.ring-hop-label {
+  fill: #E4572E;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ring-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.ring-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.legend-peer { background: #1E9E6A; }
+.legend-joining { background: #7B3FB8; }
+
+.legend-line {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.legend-finger { background: #2F5BEA; }
+.legend-successor { background: #1E9E6A; }
+.legend-predecessor { background: #7B3FB8; }
+.legend-lookup { background: #E4572E; }
+
+.peer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 420px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.peer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 6px 8px;
+  border-left: 4px solid #D5DDE6;
+  border-radius: 4px;
+  background: #F7F9FB;
+}
+
+.peer-row.is-online {
+  border-left-color: #1E9E6A;
+}
+
+.peer-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.peer-name:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.peer-status {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.peer-actions {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  gap: 4px;
+}
+
+.peer-actions .tool-button {
+  padding: 4px 8px;
+  font-size: 0.8125rem;
+}
+
+.peer-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.peer-identity-title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.peer-identity-line {
+  margin: 0;
+}
+
+.peer-formula {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: #F2F5FB;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.finger-ok {
+  color: #1E7A52;
+  font-weight: 700;
+}
+
+.finger-stale {
+  color: #B4561B;
+}
+
+.category-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.category-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.category-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.message-list-scroll {
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.message-type-button {
+  padding: 2px 6px;
+  border: 0;
+  border-left: 4px solid;
+  background: #F7F9FB;
+  color: var(--ink);
+  font: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.message-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.header-layer {
+  border: 1px solid #E3E8EE;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
+.header-layer summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.header-layer-purpose {
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.event-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 1100px) {
+  .blockchain-stage {
+    grid-template-columns: 1fr;
+  }
+
+  .blockchain-graph {
+    height: 420px;
+    border-right: 0;
+    border-bottom: 1px solid #E3E8EE;
+  }
+}

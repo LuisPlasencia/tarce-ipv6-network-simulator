@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="<%= language %>">
+  <%- include('partials/head') %>
+  <body>
+    <%- include('partials/nav') %>
+    <main class="page simulate-page lab-page blockchain-page">
+      <h1 class="page-title"><%= tr('Blockchain PoW sobre una red P2P Chord', 'PoW blockchain over a Chord P2P network') %></h1>
+      <p class="page-lead"><%= tr('Equipos terminales conectados a una red de routers IPv6 ejecutan RedP2PAcademica, un anillo Chord, y sobre él BLKacademica, una blockchain con prueba de trabajo. Cada nivel añade una capa: del anillo a los ataques al consenso.', 'End terminals attached to an IPv6 router network run RedP2PAcademica, a Chord ring, and on top of it BLKacademica, a proof-of-work blockchain. Each level adds one layer: from the ring to attacks on consensus.') %></p>
+      <nav id="level-stepper" class="level-stepper" aria-label="<%= tr('Niveles de blockchain', 'Blockchain levels') %>"></nav>
+      <section id="level-lesson" class="level-lesson" aria-live="polite"></section>
+      <p class="simulation-disclaimer"><%= tr('Simulación de eventos discretos sobre la red IPv6. Los hashes SHA-256 y las firmas ECDSA (secp256k1) son reales; el anillo usa 8 bits en lugar de 160. Ninguna blockchain real difunde por Chord: Bitcoin usa gossip sobre un grafo aleatorio.', 'Discrete-event simulation over the IPv6 network. The SHA-256 hashes and the ECDSA (secp256k1) signatures are real; the ring uses 8 bits instead of 160. No real blockchain broadcasts over Chord: Bitcoin uses gossip over a random graph.') %></p>
+
+      <div class="simulator-layout">
+        <section class="network-panel" aria-label="<%= tr('Red IPv6 y anillo Chord', 'IPv6 network and Chord ring') %>">
+          <div class="blockchain-stage">
+            <div id="blockchain-graph" class="network-stage blockchain-graph">
+              <div id="topology-view" class="topology-view"></div>
+              <canvas id="packet-layer" class="packet-layer" aria-hidden="true"></canvas>
+              <div class="stage-toolbar">
+                <button type="button" id="stage-play-button" class="stage-button"><%= tr('Iniciar', 'Start') %></button>
+              </div>
+              <span id="blockchain-time" class="lab-time" aria-live="off">0 s</span>
+            </div>
+            <div class="ring-panel">
+              <h2 class="panel-heading"><%= tr('Anillo Chord', 'Chord ring') %></h2>
+              <div id="chord-ring" class="chord-ring"></div>
+              <ul class="ring-legend">
+                <li><span class="legend-dot legend-peer"></span><%= tr('Peer en el anillo', 'Peer on the ring') %></li>
+                <li><span class="legend-dot legend-joining"></span><%= tr('Uniéndose', 'Joining') %></li>
+                <li><span class="legend-line legend-finger"></span><%= tr('Fingers del peer elegido', 'Fingers of the chosen peer') %></li>
+                <li><span class="legend-line legend-successor"></span><%= tr('Sucesor', 'Successor') %> / <span class="legend-line legend-predecessor"></span><%= tr('predecesor', 'predecessor') %></li>
+                <li><span class="legend-line legend-lookup"></span><%= tr('Última búsqueda', 'Latest lookup') %></li>
+              </ul>
+            </div>
+          </div>
+          <ul id="blockchain-legend" class="traffic-legend"></ul>
+        </section>
+
+        <aside class="side-panel">
+          <div class="mode-tabs mode-tabs-flexible" role="tablist" aria-label="<%= tr('Controles', 'Controls') %>">
+            <button type="button" role="tab" id="simulation-tab" class="mode-tab" aria-controls="simulation-panel" aria-selected="true"><%= tr('Simulación', 'Simulation') %></button>
+            <button type="button" role="tab" id="peers-tab" class="mode-tab" aria-controls="peers-panel" aria-selected="false">Peers</button>
+          </div>
+
+          <div id="simulation-panel" role="tabpanel" aria-labelledby="simulation-tab" class="control-panel">
+            <p id="blockchain-status" class="panel-message" role="alert" hidden></p>
+            <div class="control-row">
+              <button type="button" id="play-pause-button" class="button button-primary"><%= tr('Iniciar', 'Start') %></button>
+              <button type="button" id="reset-button" class="button"><%= tr('Reiniciar', 'Reset') %></button>
+            </div>
+            <label class="control-field">
+              <span><%= tr('Velocidad', 'Speed') %></span>
+              <select id="speed-select">
+                <option value="0.1"><%= tr('x0,1 (muy lenta)', 'x0.1 (very slow)') %></option>
+                <option value="0.25"><%= tr('x0,25', 'x0.25') %></option>
+                <option value="0.5"><%= tr('x0,5', 'x0.5') %></option>
+                <option value="1" selected>x1</option>
+                <option value="2">x2</option>
+                <option value="5">x5</option>
+              </select>
+            </label>
+            <label class="plan-checkbox"><input type="checkbox" id="show-maintenance"> <%= tr('Mostrar mantenimiento (stabilize, notify, fix_fingers, PING)', 'Show maintenance (stabilize, notify, fix_fingers, PING)') %></label>
+            <fieldset class="population-fieldset" data-blockchain-feature="lookup">
+              <legend><%= tr('Buscar una clave', 'Look up a key') %></legend>
+              <p class="panel-hint"><%= tr('Un texto se convierte en clave con SHA-256; un número del 0 al 255 es directamente una posición.', 'A text becomes a key with SHA-256; a number from 0 to 255 is a position directly.') %></p>
+              <label class="control-field">
+                <span><%= tr('Desde el peer', 'From peer') %></span>
+                <select id="lookup-origin"></select>
+              </label>
+              <label class="control-field">
+                <span><%= tr('Clave', 'Key') %></span>
+                <input type="text" id="lookup-key" value="bloque-42" autocomplete="off">
+              </label>
+              <button type="button" id="lookup-button" class="button button-primary"><%= tr('Buscar (find_successor)', 'Look up (find_successor)') %></button>
+            </fieldset>
+          </div>
+
+          <div id="peers-panel" role="tabpanel" aria-labelledby="peers-tab" class="control-panel" hidden>
+            <p class="panel-hint"><%= tr('Cada equipo terminal puede ejecutar RedP2PAcademica. Ordenados por su identificador en el anillo.', 'Each end terminal can run RedP2PAcademica. Sorted by their identifier on the ring.') %></p>
+            <ul id="peer-list" class="peer-list"></ul>
+            <fieldset class="population-fieldset" data-blockchain-feature="churn">
+              <legend><%= tr('Churn automático', 'Automatic churn') %></legend>
+              <label class="control-field">
+                <span><%= tr('Altas y bajas', 'Joins and leaves') %> <output id="churn-rate-output"><%= tr('apagado', 'off') %></output></span>
+                <input type="range" id="churn-rate" min="0" max="30" step="2" value="0">
+              </label>
+              <label class="plan-checkbox"><input type="checkbox" id="churn-failures" checked> <%= tr('La mitad de las bajas son fallos sin aviso', 'Half of the departures are failures without warning') %></label>
+            </fieldset>
+          </div>
+        </aside>
+      </div>
+
+      <section class="observatory" aria-label="<%= tr('Observatorio', 'Observatory') %>">
+        <div class="mode-tabs mode-tabs-flexible" role="tablist" aria-label="<%= tr('Vista del observatorio', 'Observatory view') %>">
+          <button type="button" role="tab" id="ring-tab" class="mode-tab" aria-controls="ring-observatory-panel" aria-selected="true"><%= tr('Búsquedas', 'Lookups') %></button>
+          <button type="button" role="tab" id="peer-tab" class="mode-tab" aria-controls="peer-observatory-panel" aria-selected="false">Peer</button>
+          <button type="button" role="tab" id="messages-tab" class="mode-tab" aria-controls="messages-observatory-panel" aria-selected="false"><%= tr('Mensajes', 'Messages') %></button>
+          <button type="button" role="tab" id="metrics-tab" class="mode-tab" aria-controls="metrics-observatory-panel" aria-selected="false"><%= tr('Métricas', 'Metrics') %></button>
+        </div>
+        <div id="ring-observatory-panel" role="tabpanel" aria-labelledby="ring-tab" class="observatory-panel">
+          <p class="panel-hint"><%= tr('Cada búsqueda salta de peer en peer por el overlay; cada salto es una ruta IPv6 que cruza varios routers. La respuesta vuelve directamente al origen.', 'Each lookup jumps from peer to peer through the overlay; each hop is an IPv6 route that crosses several routers. The answer goes straight back to the origin.') %></p>
+          <div id="lookup-results"></div>
+        </div>
+        <div id="peer-observatory-panel" role="tabpanel" aria-labelledby="peer-tab" class="observatory-panel" hidden>
+          <div id="peer-detail"></div>
+        </div>
+        <div id="messages-observatory-panel" role="tabpanel" aria-labelledby="messages-tab" class="observatory-panel" hidden>
+          <div id="message-filters" class="category-filters"></div>
+          <div class="observatory-grid">
+            <div id="message-list"></div>
+            <div id="message-detail" class="message-detail"><p class="panel-hint"><%= tr('Pulsa un mensaje para ver sus cabeceras: IPv6, UDP, QUIC y el contenido.', 'Tap a message to see its headers: IPv6, UDP, QUIC and the content.') %></p></div>
+          </div>
+        </div>
+        <div id="metrics-observatory-panel" role="tabpanel" aria-labelledby="metrics-tab" class="observatory-panel" hidden>
+          <div id="ring-metric-tiles" class="stats-grid"></div>
+          <div class="observatory-grid">
+            <div>
+              <h3 class="panel-heading"><%= tr('Tráfico del overlay', 'Overlay traffic') %></h3>
+              <div id="overlay-traffic" class="table-scroll"></div>
+            </div>
+            <div>
+              <h3 class="panel-heading"><%= tr('Últimos sucesos', 'Latest events') %></h3>
+              <div id="ring-events"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <%- include('partials/footer') %>
+    <script type="module" src="/javascripts/pages/blockchainPage.js"></script>
+  </body>
+</html>
