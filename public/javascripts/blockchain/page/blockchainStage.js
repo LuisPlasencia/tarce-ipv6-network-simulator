@@ -6,12 +6,14 @@ import { attachTopologyNodeHelp } from '../../help/topologyNodeHelp.js';
 import { describeBlockchainNode } from '../help/blockchainElementHelp.js';
 import { formatInteger } from '../ui/blockchainFormat.js';
 import { NODE_ROLES } from './nodeRoles.js';
+import { MESSAGE_FLOWS } from '../engine/messageFilter.js';
 
 const PEER_STATE_CLASSES = ['peer-online', 'peer-miner', 'peer-attacker', 'peer-focus', 'role-miner', 'role-full-node', 'role-light-client', 'is-behind'];
 const ROLE_CLASSES = { [NODE_ROLES.MINER]: 'role-miner', [NODE_ROLES.FULL_NODE]: 'role-full-node', [NODE_ROLES.LIGHT_CLIENT]: 'role-light-client' };
 const ADOPTED_FLASH_MS = 1100;
 const MINED_FLASH_MS = 1800;
 const MAXIMUM_START_DELAY_MS = 2000;
+const FLOW_COLORS = { [MESSAGE_FLOWS.OUT]: '#D97706', [MESSAGE_FLOWS.IN]: '#2F5BEA' };
 const CONTROL_CATEGORIES = new Set(['maintenance', 'lookup', 'membership', 'transport']);
 
 // The IPv6 graph of the page: terminals coloured by peer state and the messages animated along their IPv6 routes
@@ -20,7 +22,7 @@ export class BlockchainStage {
     this.topologyDefinition = topologyDefinition;
     this.view = new TopologyView(graphElement, topologyDefinition, BLOCKCHAIN_PRESENTATION);
     this.renderer = new PacketRenderer(canvasElement, this.view, {
-      resolveColor: (transmission) => CATEGORY_COLORS[transmission.category],
+      resolveColor: (transmission) => FLOW_COLORS[transmission.flow] || CATEGORY_COLORS[transmission.category],
       resolveShape: (transmission) => (CONTROL_CATEGORIES.has(transmission.category) ? 'diamond' : 'circle')
     });
     this.peerById = new Map();
@@ -39,7 +41,13 @@ export class BlockchainStage {
     });
   }
 
+  // Fades every packet except those of the user's payment
+  setPaymentEmphasis(isEmphasized) {
+    this.renderer.setEmphasis(isEmphasized ? (transmission) => Boolean(transmission.paymentStage) : null);
+  }
+
   setSpeed(speed) {
+    if (speed === this.speed) return;
     this.speed = speed;
     this.renderer.setAnimationSlowdown(speed < 1 ? Math.min(3, 1 / speed) : 1);
   }

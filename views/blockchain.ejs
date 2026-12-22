@@ -19,7 +19,8 @@
             <div id="blockchain-stage" class="network-stage lab-stage blockchain-stage view-both">
               <div class="stage-toolbar">
                 <button type="button" id="stage-play-button" class="stage-button"><%= tr('Iniciar', 'Start') %></button>
-                <button type="button" id="step-button" class="stage-button" title="<%= tr('Avanza hasta el siguiente suceso importante y se detiene', 'Advances to the next important event and stops') %>"><%= tr('Paso', 'Step') %></button>
+                <button type="button" id="advance-button" class="stage-button stage-button-primary" data-blockchain-feature="ledger-view" title="<%= tr('Avanza hasta la siguiente etapa de tu pago y se detiene', 'Plays until the next stage of your payment and stops') %>"><%= tr('Enviar un pago', 'Send a payment') %></button>
+                <button type="button" id="step-button" class="stage-button" title="<%= tr('Avanza hasta el siguiente mensaje o suceso que deje pasar el filtro y se detiene', 'Advances to the next message or event the filter lets through and stops') %>"><%= tr('Paso', 'Step') %></button>
                 <button type="button" id="freeze-button" class="stage-button" aria-pressed="false" title="<%= tr('Detiene los mensajes donde están para inspeccionarlos', 'Stops the messages where they are so you can inspect them') %>"><%= tr('Congelar', 'Freeze') %></button>
                 <span class="stage-view-switch" role="group" aria-label="<%= tr('Qué mostrar', 'What to show') %>">
                   <button type="button" class="stage-button" data-stage-view="graph" aria-pressed="false"><%= tr('Red', 'Network') %></button>
@@ -32,6 +33,7 @@
               </div>
               <span id="blockchain-time" class="lab-time" aria-live="off">0 s</span>
               <div id="chain-lane" class="chain-lane" data-blockchain-feature="ledger-view" aria-label="<%= tr('Cadena de bloques', 'Blockchain') %>"></div>
+              <section id="payment-journey" class="payment-journey" data-blockchain-feature="ledger-view" aria-label="<%= tr('Sigue tu pago', 'Follow your payment') %>"></section>
               <div class="blockchain-stage-views">
                 <div id="blockchain-graph" class="blockchain-graph">
                   <div id="topology-view" class="topology-view"></div>
@@ -44,6 +46,18 @@
                 <div class="ring-pane">
                   <div id="chord-ring" class="chord-ring"></div>
                 </div>
+                <div class="build-pane" data-blockchain-feature="ledger-view">
+                  <section id="payment-wallets" class="payment-wallets" aria-label="<%= tr('Monederos', 'Wallets') %>"></section>
+                  <section id="block-builder" class="block-builder" data-blockchain-feature="block-builder" aria-label="<%= tr('Construcción de bloques', 'Block building') %>"></section>
+                </div>
+              </div>
+              <div class="message-filter-bar" role="group" aria-label="<%= tr('Qué mensajes mostrar', 'Which messages to show') %>">
+                <span><%= tr('Mostrar mensajes:', 'Show messages:') %></span>
+                <button type="button" class="stage-button" data-message-filter="all" aria-pressed="true"><%= tr('Todos', 'All') %></button>
+                <button type="button" class="stage-button" data-message-filter="payment" data-blockchain-feature="ledger-view" aria-pressed="false"><%= tr('Mi pago', 'My payment') %></button>
+                <button type="button" class="stage-button" data-message-filter="node" aria-pressed="false"><%= tr('Solo de', 'Only of') %></button>
+                <select id="filter-node" aria-label="<%= tr('Nodo cuyos mensajes se muestran', 'Node whose messages are shown') %>"></select>
+                <span class="flow-legend"><span class="narrator-flow is-out"><%= tr('sale', 'out') %></span> <span class="narrator-flow is-in"><%= tr('entra', 'in') %></span></span>
               </div>
               <div id="narrator" class="narrator" aria-live="polite"></div>
             </div>
@@ -69,8 +83,6 @@
         </section>
 
         <div class="ledger-column" data-blockchain-feature="ledger-view">
-          <section id="payment-journey" class="payment-journey" aria-live="polite"></section>
-          <section id="block-builder" class="block-builder" data-blockchain-feature="block-builder" aria-label="<%= tr('Construcción de bloques', 'Block building') %>"></section>
           <section id="earnings-board" class="earnings-board" aria-label="<%= tr('Ganancias de los mineros', 'Miner earnings') %>" hidden></section>
         </div>
 

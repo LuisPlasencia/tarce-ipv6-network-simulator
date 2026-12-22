@@ -142,8 +142,8 @@ export class ChainLaneView {
       return;
     }
     const activeMiners = ledger.mining.miners.filter((miner) => miner.isActive).length;
-    reward.textContent = tr(`premio ${ledger.parameters.reward} ${ledger.coin} + comisiones`, `prize ${ledger.parameters.reward} ${ledger.coin} + fees`);
-    footer.textContent = tr(`${activeMiners} mineros buscan nonce…`, `${activeMiners} miners seek a nonce…`);
+    reward.textContent = tr(`premio: ${ledger.parameters.reward} + comisiones`, `prize: ${ledger.parameters.reward} + fees`);
+    footer.textContent = tr(`${activeMiners} mineros compiten`, `${activeMiners} miners compete`);
     card.title = tr('El próximo bloque: el primer minero que encuentre un hash bajo el objetivo lo sella y cobra el premio.', 'The next block: the first miner to find a hash below the target seals it and collects the prize.');
   }
 }

@@ -45,6 +45,15 @@ export class BlockchainClient {
     this.worker.postMessage({ type: 'step' });
   }
 
+  // Plays until the user's payment reaches its next stage and pauses there
+  advanceStage() {
+    this.worker.postMessage({ type: 'advance-stage' });
+  }
+
+  setFilter({ mode, nodeId }) {
+    this.worker.postMessage({ type: 'set-filter', mode, nodeId });
+  }
+
   inspect(kind, identifier) {
     this.worker.postMessage({ type: 'inspect', kind, identifier });
   }

@@ -37,10 +37,24 @@ function describeDifficulty(ledger, tipEntry) {
   };
 }
 
+function describeMempool(ledger, peerId) {
+  const terminalOf = (address) => ledger.wallets.terminalOf(address);
+  return ledger.ledgerPeers.get(peerId).mempool.list()
+    .sort((first, second) => first.receivedAt - second.receivedAt)
+    .map(({ transaction, receivedAt }) => ({
+      txid: transaction.txid,
+      fromTerminalId: terminalOf(transaction.from),
+      toTerminalId: terminalOf(transaction.to),
+      amount: transaction.amount,
+      fee: transaction.fee,
+      nonce: transaction.nonce,
+      receivedAt
+    }));
+}
+
 function describeFocus(ledger, focusPeerId) {
   const ledgerPeer = ledger.ledgerPeers.get(focusPeerId);
   const tip = ledgerPeer.tipEntry();
-  const terminalOf = (address) => ledger.wallets.terminalOf(address);
   return {
     peerId: focusPeerId,
     tipHash: tip.block.hash,
@@ -49,17 +63,7 @@ function describeFocus(ledger, focusPeerId) {
       const account = tip.state.get(address);
       return { terminalId, address, balance: account.balance, nonce: account.nonce, pendingCount: ledgerPeer.mempool.pendingCount(address, account.nonce) };
     }),
-    mempool: ledgerPeer.mempool.list()
-      .sort((first, second) => first.receivedAt - second.receivedAt)
-      .map(({ transaction, receivedAt }) => ({
-        txid: transaction.txid,
-        fromTerminalId: terminalOf(transaction.from),
-        toTerminalId: terminalOf(transaction.to),
-        amount: transaction.amount,
-        fee: transaction.fee,
-        nonce: transaction.nonce,
-        receivedAt
-      })),
+    mempool: describeMempool(ledger, focusPeerId),
     conflicts: ledgerPeer.mempool.recentConflicts.slice(),
     mainChainHashes: [...ledgerPeer.chainView.mainChainHashes(VISIBLE_HEIGHTS + 1)]
   };
@@ -148,6 +152,7 @@ function describeMining(ledger, bestTip) {
   return {
     ...mining,
     observed,
+    observedMempool: observed ? describeMempool(ledger, observed.peerId) : null,
     miners,
     networkHashrate: miners.filter((miner) => miner.isActive).reduce((total, miner) => total + miner.hashrate, 0),
     difficulty: describeDifficulty(ledger, bestTip)
@@ -195,6 +200,7 @@ function describePaymentJourney(ledger, bestTip, bestChainHashes) {
   const observedTemplate = ledger.mining.describe().observed?.transactions || [];
   const balanceOf = (terminalId) => bestTip.state.get(ledger.wallets.walletOf(terminalId).address).balance;
   const toTerminalId = ledger.wallets.terminalOf(trace.to);
+  const reachedCount = (reachedPeerIds) => reachedPeerIds.filter((peerId) => onlinePeerIds.includes(peerId)).length;
   const twinTrace = signed.twinTxid ? ledger.tracker.describeTransactions().find((candidate) => candidate.txid === signed.twinTxid) : null;
   return {
     txid: trace.txid,
@@ -209,16 +215,22 @@ function describePaymentJourney(ledger, bestTip, bestChainHashes) {
     gatewayPeerIds: signed.gatewayPeerIds,
     httpStatus: trace.httpStatus,
     refusals: trace.refusals,
-    reachedPeerCount: trace.reachedPeerIds.filter((peerId) => onlinePeerIds.includes(peerId)).length,
+    reachedPeerCount: reachedCount(trace.reachedPeerIds),
     onlinePeerCount: onlinePeerIds.length,
     isInObservedCandidate: observedTemplate.some((transaction) => transaction.txid === trace.txid),
     observedMinerPeerId: ledger.mining.describe().observed?.peerId ?? null,
     hasMining: ledger.mining.minerByPeerId.size > 0,
     inclusion: describeInclusion(ledger, bestTip, bestChainHashes, trace.txid),
-    twin: twinTrace ? { txid: twinTrace.txid, toTerminalId: ledger.wallets.terminalOf(twinTrace.to), inclusion: describeInclusion(ledger, bestTip, bestChainHashes, twinTrace.txid) } : null,
+    twin: twinTrace ? { txid: twinTrace.txid, reachedPeerCount: reachedCount(twinTrace.reachedPeerIds), toTerminalId: ledger.wallets.terminalOf(twinTrace.to), inclusion: describeInclusion(ledger, bestTip, bestChainHashes, twinTrace.txid) } : null,
     settledConfirmations: SETTLED_CONFIRMATIONS,
     balances: { from: balanceOf(signed.terminalId), to: balanceOf(toTerminalId) }
   };
+}
+
+export function describeCurrentPayment(ledger) {
+  if (!ledger.walletService.lastSigned) return null;
+  const bestTip = bestTipEntry(ledger);
+  return describePaymentJourney(ledger, bestTip, collectBestChainHashes(ledger, bestTip));
 }
 
 export function buildLedgerSnapshot(ledger) {

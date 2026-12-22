@@ -16,6 +16,7 @@ import { buildLedgerSnapshot, describeBlockInDetail } from './ledgerSnapshot.js'
 import { listOverlayNeighbours } from '../chord/overlayNeighbours.js';
 import { AttackCoordinator } from './attackCoordinator.js';
 import { describeMinedBlock } from './minedBlockEvent.js';
+import { PaymentFollower } from './paymentFollower.js';
 
 const SYNC_DELAY_SECONDS = 1;
 
@@ -50,12 +51,14 @@ class LedgerExtension {
     this.walletService = new WalletService({ wallets: this.wallets, peerNetwork, ledgerPeers: this.ledgerPeers, relay: this.relay, gateway: this.gateway, tracker: this.tracker, scheduler });
     this.generator = new TransactionGenerator({
       scheduler, random, walletService: this.walletService, wallets: this.wallets, terminalIds, referenceState: () => this.referenceState(),
+      paymentTerminalIds: () => (this.walletService.lastSigned ? [this.walletService.lastSigned.terminalId, ...this.walletService.lastSigned.recipientIds] : []),
       reservedTerminalIds: settings.attack ? [settings.attack.attackerPeerId, settings.attack.accompliceTerminalId] : []
     });
     this.mining = new MiningController({
       peerNetwork, ledgerPeers: this.ledgerPeers, blockStore: this.blockStore, wallets: this.wallets, scheduler, random, tracker: this.tracker, blockRelay: this.blockRelay,
       onBlockMined: (peerId, block) => engine.recordEvent('block', describeMinedBlock(peerId, block))
     });
+    this.paymentFollower = new PaymentFollower(this);
     this.onlinePeerIds = new Set();
     peerNetwork.onMembershipChange(() => this.handleMembershipChange());
     this.relay.setMode(settings.broadcastMode || BROADCAST_MODES.CHORD);
@@ -74,12 +77,12 @@ class LedgerExtension {
     const onlinePeers = [...this.peerNetwork.onlinePeerIds].filter((peerId) => !this.attack?.isBlackHole(peerId));
     if (!trace || trace.hasReachedEveryone || !onlinePeers.every((peerId) => trace.arrivals.has(peerId))) return;
     trace.hasReachedEveryone = true;
-    this.engine.recordEvent('block-everywhere', { peerId: trace.minerPeerId, height: entry.height, peerCount: onlinePeers.length, milliseconds: (this.engine.now() - trace.foundAt) * 1000 });
+    this.engine.recordEvent('block-everywhere', { peerId: trace.minerPeerId, hash: entry.block.hash, height: entry.height, peerCount: onlinePeers.length, milliseconds: (this.engine.now() - trace.foundAt) * 1000 });
   }
 
-  handleGatewayResponse({ fromPeerId, toPeerId, status, verdict }) {
+  handleGatewayResponse({ fromPeerId, toPeerId, txid, status, verdict }) {
     if (status >= 400) {
-      this.engine.recordEvent('tx-refused', { peerId: fromPeerId, clientId: toPeerId, status, verdict });
+      this.engine.recordEvent('tx-refused', { peerId: fromPeerId, clientId: toPeerId, txid, status, verdict });
     }
   }
 
@@ -137,12 +140,14 @@ class LedgerExtension {
         break;
       case 'send-transaction': {
         const transaction = this.walletService.send({ ...command.transaction, kind: 'user' });
-        if (transaction) this.engine.recordEvent(command.transaction.tamper ? 'tampered' : 'transaction', { peerId: command.transaction.fromTerminalId });
+        if (transaction) this.engine.recordEvent(command.transaction.tamper ? 'tampered' : 'transaction', { peerId: command.transaction.fromTerminalId, txid: transaction.txid });
         break;
       }
-      case 'double-spend':
-        if (this.walletService.doubleSpend(command.transaction)) this.engine.recordEvent('double-spend', { peerId: command.transaction.fromTerminalId });
+      case 'double-spend': {
+        const twins = this.walletService.doubleSpend(command.transaction);
+        if (twins) this.engine.recordEvent('double-spend', { peerId: command.transaction.fromTerminalId, txid: twins[0].txid });
         break;
+      }
       case 'set-broadcast-mode':
         this.relay.setMode(command.mode);
         break;

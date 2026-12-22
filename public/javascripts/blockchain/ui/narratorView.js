@@ -2,59 +2,68 @@ import { tr } from '../../i18n/language.js';
 import { createElement } from './domHelpers.js';
 import { formatSimulatedTime } from './blockchainFormat.js';
 import { describeEvent, describeMessage } from './messageNarration.js';
+import { stageLabel, stageNumber } from './paymentStageLabels.js';
+import { MESSAGE_FLOWS } from '../engine/messageFilter.js';
 
-const EVENTS_TOLD_PER_SNAPSHOT = 3;
 const LINES_KEPT = 40;
 const BOTTOM_TOLERANCE_PX = 8;
+const FLOW_LABELS = { [MESSAGE_FLOWS.OUT]: tr('sale', 'out'), [MESSAGE_FLOWS.IN]: tr('entra', 'in') };
 
-// A running caption of what just happened, in plain words; with "Step" it explains each message
+// A running caption of what just happened, in plain words; with "Step" it explains each message. Lines about
+// the user's payment carry the number of the stage they belong to
 export class NarratorView {
-  constructor(element) {
+  constructor(element, { onStageChosen = () => {}, onStageTold = () => {} } = {}) {
     this.element = element;
+    this.onStageTold = onStageTold;
     // Follows new lines unless the reader has scrolled up; while hidden (floating thumbnail) it keeps following
     this.followsLatest = true;
     element.addEventListener('scroll', () => {
       if (element.clientHeight === 0) return;
       this.followsLatest = element.scrollHeight - element.scrollTop - element.clientHeight <= BOTTOM_TOLERANCE_PX;
     });
+    element.addEventListener('click', (event) => {
+      const stage = event.target.closest('.narrator-stage')?.dataset.stage;
+      if (stage) onStageChosen(stage);
+    });
     this.reset();
   }
 
   reset() {
     this.lines = [];
-    this.lastEventTime = -Infinity;
     this.followsLatest = true;
     this.render();
   }
 
-  addLine(time, text, kind) {
-    this.lines.push({ time, text, kind });
+  addLine(line) {
+    this.lines.push(line);
     this.lines = this.lines.slice(-LINES_KEPT);
+    if (line.stage) this.onStageTold(line.stage);
   }
 
-  // Events of the latest snapshot that have not been told yet
-  showEvents(events) {
-    const fresh = events.filter((event) => event.time > this.lastEventTime);
-    if (fresh.length === 0) return;
-    this.lastEventTime = fresh[fresh.length - 1].time;
-    for (const event of fresh.slice(-EVENTS_TOLD_PER_SNAPSHOT)) {
-      this.addLine(event.time, describeEvent(event), 'event');
-    }
+  // Messages and events in the order in which they happened
+  tell({ messages, events }) {
+    const lines = [
+      ...events.map((event) => ({ time: event.time, text: describeEvent(event), kind: 'event', stage: event.paymentStage })),
+      ...messages.map((message) => ({ time: message.time, text: describeMessage(message), kind: 'message', stage: message.paymentStage, flow: message.flow }))
+    ].sort((first, second) => first.time - second.time);
+    if (lines.length === 0) return;
+    for (const line of lines) this.addLine(line);
     this.render();
   }
 
-  showStep(stepMessages, stepEvents) {
-    for (const event of stepEvents) {
-      this.addLine(event.time, describeEvent(event), 'event');
-      this.lastEventTime = Math.max(this.lastEventTime, event.time);
-    }
-    for (const entry of stepMessages) {
-      this.addLine(entry.time, describeMessage(entry), 'message');
-    }
-    if (stepMessages.length === 0 && stepEvents.length === 0) {
-      this.addLine(null, tr('No ha pasado nada visible en 30 s simulados.', 'Nothing visible happened in 30 simulated seconds.'), 'event');
-    }
+  // A remark of the page itself, without a time of its own
+  tellNote(text, stage = null) {
+    this.addLine({ time: null, text, kind: 'event', stage });
     this.render();
+  }
+
+  createTag(line) {
+    if (line.flow) return createElement('span', `narrator-flow is-${line.flow}`, FLOW_LABELS[line.flow]);
+    if (!line.stage) return createElement('span');
+    const tag = createElement('button', 'narrator-stage', `${stageNumber(line.stage)} ${stageLabel(line.stage)}`);
+    tag.type = 'button';
+    tag.dataset.stage = line.stage;
+    return tag;
   }
 
   render() {
@@ -68,6 +77,7 @@ export class NarratorView {
     this.element.replaceChildren(...this.lines.map((line, index) => {
       const item = createElement('p', `narrator-line narrator-${line.kind}${index === this.lines.length - 1 ? ' is-latest' : ''}`);
       item.appendChild(createElement('span', 'narrator-time', line.time === null ? '' : formatSimulatedTime(line.time)));
+      item.appendChild(this.createTag(line));
       item.appendChild(createElement('span', 'narrator-text', line.text));
       return item;
     }));

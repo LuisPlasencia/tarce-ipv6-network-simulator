@@ -30,6 +30,10 @@ import { MinerPalette } from '../blockchain/ui/minerPalette.js';
 import { ChainLaneView } from '../blockchain/ui/chainLaneView.js';
 import { EarningsBoardView } from '../blockchain/ui/earningsBoardView.js';
 import { PaymentJourneyView } from '../blockchain/ui/paymentJourneyView.js';
+import { PaymentWalletsView } from '../blockchain/ui/paymentWalletsView.js';
+import { stageLabel } from '../blockchain/ui/paymentStageLabels.js';
+import { MessageFilterBar } from '../blockchain/page/messageFilterBar.js';
+import { FILTER_MODES } from '../blockchain/engine/messageFilter.js';
 import { describeNodeRoles } from '../blockchain/page/nodeRoles.js';
 import { LedgerActivityTracker } from '../blockchain/page/ledgerActivityTracker.js';
 import { MoneyFlightLayer } from '../blockchain/page/moneyFlightLayer.js';
@@ -65,7 +69,7 @@ async function initializeBlockchainPage() {
     return;
   }
 
-  const session = { level: null, snapshot: null, selectedPeerId: null, isRunning: false, speed: 1, settingsOverride: {} };
+  const session = { level: null, snapshot: null, selectedPeerId: null, isRunning: false, isAdvancing: false, speed: 1, settingsOverride: {} };
   const addressOf = (peerId) => topologyDefinition.nodes.find((node) => node.id === peerId)?.address || peerId;
   const playButtons = [byId('play-pause-button'), byId('stage-play-button')];
 
@@ -82,17 +86,32 @@ async function initializeBlockchainPage() {
     topologyDefinition,
     onNodeSelected: (peerId) => selectPeer(peerId)
   });
-  const narrator = new NarratorView(byId('narrator'));
   const blockBuilder = new BlockBuilderView(byId('block-builder'));
   const challengePanel = new ChallengePanel(byId('level-challenges'));
   const minerPalette = new MinerPalette();
   const chainLane = new ChainLaneView(byId('chain-lane'), { minerPalette, onBlockSelected: (hash) => openBlock(hash) });
   const earningsBoard = new EarningsBoardView(byId('earnings-board'), { minerPalette });
   const paymentJourney = new PaymentJourneyView(byId('payment-journey'));
+  const paymentWallets = new PaymentWalletsView(byId('payment-wallets'));
+  const narrator = new NarratorView(byId('narrator'), {
+    onStageChosen: (paymentStage) => paymentJourney.focusStage(paymentStage),
+    onStageTold: (paymentStage) => paymentJourney.pulseStage(paymentStage)
+  });
+  const filterBar = new MessageFilterBar({
+    buttons: [...document.querySelectorAll('[data-message-filter]')],
+    nodeSelect: byId('filter-node'),
+    terminalIds: topologyDefinition.nodes.filter((node) => node.type === 'terminal').map((node) => node.id),
+    onChange: (filter) => {
+      byId('blockchain-stage').classList.toggle('is-node-filtered', filter.mode === FILTER_MODES.NODE);
+      client.setFilter(filter);
+      renderSnapshot();
+    }
+  });
   const ledgerActivity = new LedgerActivityTracker();
   const moneyFlights = new MoneyFlightLayer(byId('money-layer'), stage.view);
   const recordAction = (action) => challengePanel.recordAction(action, session.snapshot);
   let wasRunningBeforeFreeze = false;
+  let wasAdvancingBeforeFreeze = false;
   const stageControls = new BlockchainStageControls({
     elements: {
       workspace: byId('blockchain-workspace'),
@@ -113,7 +132,10 @@ async function initializeBlockchainPage() {
     onFreezeChange: (isFrozen) => {
       if (isFrozen) {
         wasRunningBeforeFreeze = session.isRunning;
+        wasAdvancingBeforeFreeze = session.isAdvancing;
         setRunning(false);
+      } else if (wasRunningBeforeFreeze && wasAdvancingBeforeFreeze) {
+        startAdvancing();
       } else if (wasRunningBeforeFreeze) {
         setRunning(true);
       }
@@ -236,17 +258,63 @@ async function initializeBlockchainPage() {
   });
   renderCategoryLegend(byId('blockchain-legend'));
 
-  function setRunning(isRunning) {
+  function showRunning(isRunning, isAdvancing = false) {
     session.isRunning = isRunning;
+    session.isAdvancing = isAdvancing;
     for (const button of playButtons) {
       button.textContent = isRunning ? tr('Pausar', 'Pause') : tr('Iniciar', 'Start');
     }
+    stage.setPaymentEmphasis(isAdvancing && filterBar.mode === FILTER_MODES.ALL);
+  }
+
+  function setRunning(isRunning) {
+    showRunning(isRunning);
     if (isRunning) client.start(); else client.pause();
+  }
+
+  function startAdvancing() {
+    showRunning(true, true);
+    paymentJourney.followActiveStage();
+    client.advanceStage();
+  }
+
+  function pauseUnfrozen() {
+    if (stageControls.isFrozen) {
+      wasRunningBeforeFreeze = false;
+      stageControls.setFrozen(false);
+    }
+    setRunning(false);
+  }
+
+  // One button for the whole journey: it sends a payment, takes it stage by stage and, at the end, offers another
+  function advancePayment() {
+    pauseUnfrozen();
+    if (session.snapshot?.followedPayment?.nextStage) {
+      startAdvancing();
+    } else {
+      byId('wallet-send').click();
+    }
+  }
+
+  function finishAdvancing({ reachedStage, isStalled }) {
+    showRunning(false);
+    if (isStalled) {
+      narrator.tellNote(tr('Nada mueve ya este pago: no hay ningún minero activo.', 'Nothing moves this payment any more: no miner is active.'));
+      return;
+    }
+    paymentJourney.focusStage(reachedStage);
+    narrator.tellNote(tr(`Etapa completada: ${stageLabel(reachedStage)}.`, `Stage completed: ${stageLabel(reachedStage)}.`), reachedStage);
+  }
+
+  function describeAdvanceButton(followedPayment) {
+    if (!followedPayment?.toldStage) return tr('Enviar un pago', 'Send a payment');
+    return followedPayment.nextStage ? tr('Siguiente etapa', 'Next stage') : tr('Enviar otro pago', 'Send another payment');
   }
 
   // With the ledger the chosen peer is also whose accounts, mempool and chain are shown, so the tab stays
   function selectPeer(peerId) {
     session.selectedPeerId = peerId;
+    filterBar.suggestNode(peerId);
     client.sendCommand({ action: 'focus', peerId });
     renderSnapshot();
     const ledgerTabs = ['mempool', 'chain', 'mining-view', 'forks', 'attack-view'];
@@ -292,6 +360,9 @@ async function initializeBlockchainPage() {
     chainLane.reset();
     earningsBoard.reset();
     paymentJourney.reset();
+    paymentWallets.reset();
+    if (!level.features.includes('ledger-view')) filterBar.leavePaymentMode();
+    filterBar.suggestNode(session.selectedPeerId);
     ledgerActivity.reset();
     moneyFlights.clear();
     challengePanel.reset(BLOCKCHAIN_CHALLENGES[level.id]);
@@ -311,17 +382,19 @@ async function initializeBlockchainPage() {
 
   function handleTick(message) {
     byId('blockchain-time').textContent = formatSimulatedTime(message.currentTime);
+    stage.setSpeed(message.playbackSpeed);
     stage.addTransmissions(message.transmissions);
-    if (message.stepMessages) {
-      narrator.showStep(message.stepMessages, message.stepEvents);
+    narrator.tell(message.narration);
+    if (message.isStep && message.isStepEmpty) {
+      narrator.tellNote(tr('No ha pasado nada de lo que muestra el filtro. Prueba con «Todos» o vuelve a pulsar «Paso».', 'Nothing that the filter shows has happened. Try “All” or press “Step” again.'));
     }
     if (message.snapshot) {
       session.snapshot = message.snapshot;
-      if (!message.stepMessages) narrator.showEvents(message.snapshot.events);
       if (message.snapshot.ledger && hasLedgerView()) showLedgerActivity(message.snapshot.ledger);
       challengePanel.update(message.snapshot);
       renderSnapshot();
     }
+    if (message.stageOutcome) finishAdvancing(message.stageOutcome);
   }
 
   function showLedgerActivity(ledger) {
@@ -331,12 +404,13 @@ async function initializeBlockchainPage() {
   }
 
   function step() {
-    if (stageControls.isFrozen) {
-      wasRunningBeforeFreeze = false;
-      stageControls.setFrozen(false);
+    pauseUnfrozen();
+    if (filterBar.mode === FILTER_MODES.PAYMENT && !session.snapshot?.ledger?.paymentJourney) {
+      narrator.tellNote(tr('El filtro es «Mi pago» y aún no has enviado ninguno: pulsa «Enviar un pago».', 'The filter is “My payment” and you have not sent one yet: press “Send a payment”.'));
+      return;
     }
-    setRunning(false);
     recordAction('step');
+    paymentJourney.followActiveStage();
     client.step();
   }
 
@@ -360,7 +434,7 @@ async function initializeBlockchainPage() {
     const showsLedger = Boolean(ledger) && hasLedgerView();
     if (showsLedger) minerPalette.update(ledger);
     stage.render(snapshot, {
-      selectedPeerId: session.selectedPeerId,
+      selectedPeerId: filterBar.nodeId ?? session.selectedPeerId,
       minerPeerIds,
       attackerPeerIds,
       roleByTerminalId: showsLedger ? describeNodeRoles(snapshot) : new Map(),
@@ -368,7 +442,9 @@ async function initializeBlockchainPage() {
     });
     if (showsLedger) {
       chainLane.render(snapshot);
-      paymentJourney.render(snapshot);
+      paymentJourney.render(snapshot, { isRunning: session.isRunning });
+      paymentWallets.render(snapshot);
+      byId('advance-button').textContent = describeAdvanceButton(snapshot.followedPayment);
       byId('earnings-board').hidden = !ledger.hasMining;
       if (ledger.hasMining) earningsBoard.render(snapshot);
     }
@@ -403,15 +479,16 @@ async function initializeBlockchainPage() {
         wasRunningBeforeFreeze = false;
         stageControls.setFrozen(false);
       }
+      paymentJourney.followActiveStage();
       setRunning(!session.isRunning);
     });
   }
   byId('reset-button').addEventListener('click', () => loadLevel(session.level));
   byId('step-button').addEventListener('click', step);
+  byId('advance-button').addEventListener('click', advancePayment);
   byId('speed-select').addEventListener('change', (event) => {
     session.speed = Number(event.target.value);
     client.setSpeed(session.speed);
-    stage.setSpeed(session.speed);
   });
   byId('latency-scale').addEventListener('change', (event) => client.sendCommand({ action: 'set-latency-scale', latencyScale: Number(event.target.value) }));
   byId('show-maintenance').addEventListener('change', (event) => client.setView({ showMaintenance: event.target.checked }));

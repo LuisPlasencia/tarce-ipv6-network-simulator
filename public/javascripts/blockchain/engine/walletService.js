@@ -69,7 +69,7 @@ export class WalletService {
     const startedAt = this.scheduler.now();
     this.tracker.startTransaction(transaction, { originPeerId: isOwnPeer ? fromTerminalId : gatewayPeerId, clientTerminalId: isOwnPeer ? null : fromTerminalId, startedAt, kind: tamper ? 'tampered' : kind });
     if (kind === 'user') {
-      this.rememberSignature(fromTerminalId, signed, { path: isOwnPeer ? 'peer' : 'light-client', gatewayPeerIds: gatewayPeerId ? [gatewayPeerId] : [], tampered: tamper, sentAmount: transaction.amount });
+      this.rememberSignature(fromTerminalId, signed, { path: isOwnPeer ? 'peer' : 'light-client', gatewayPeerIds: gatewayPeerId ? [gatewayPeerId] : [], tampered: tamper, sentAmount: transaction.amount, recipientIds: [toTerminalId] });
     }
     if (isOwnPeer) {
       this.relay.originate(fromTerminalId, transaction);
@@ -101,7 +101,7 @@ export class WalletService {
     const startedAt = this.scheduler.now();
     this.tracker.startTransaction(first, { originPeerId: nearGateway, clientTerminalId: fromTerminalId, startedAt, kind: 'double-spend' });
     this.tracker.startTransaction(second, { originPeerId: farGateway, clientTerminalId: fromTerminalId, startedAt, kind: 'double-spend' });
-    this.rememberSignature(fromTerminalId, first, { path: 'double-spend', gatewayPeerIds: [nearGateway, farGateway], tampered: false, sentAmount: amount, twinTxid: second.txid });
+    this.rememberSignature(fromTerminalId, first, { path: 'double-spend', gatewayPeerIds: [nearGateway, farGateway], tampered: false, sentAmount: amount, twinTxid: second.txid, recipientIds: [firstRecipientId, secondRecipientId] });
     this.gateway.submit(fromTerminalId, nearGateway, first);
     this.gateway.submit(fromTerminalId, farGateway, second);
     return [first, second];

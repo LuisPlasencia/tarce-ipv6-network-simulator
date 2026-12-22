@@ -43,13 +43,17 @@ export class BlockchainEngine {
     }
   }
 
+  get paymentFollower() {
+    return this.extensions.find((extension) => extension.paymentFollower)?.paymentFollower ?? null;
+  }
+
   now() {
     return this.scheduler.now();
   }
 
   recordEvent(kind, details) {
     this.eventCount = (this.eventCount || 0) + 1;
-    this.events.push({ time: this.now(), kind, ...details });
+    this.events.push({ eventId: this.eventCount, time: this.now(), kind, ...details });
     if (this.events.length > MAXIMUM_EVENT_LOG) {
       this.events.shift();
     }

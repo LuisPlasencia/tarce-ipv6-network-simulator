@@ -18,6 +18,13 @@ function itemCountOf(type, payload) {
   return payload?.itemCount || 0;
 }
 
+// Full identifiers of the transaction or block a message is about; the visible fields only carry them shortened
+function subjectOf(payload) {
+  const txid = payload?.transaction?.txid ?? payload?.txid;
+  const blockHash = payload?.block?.hash ?? payload?.hash;
+  return txid || blockHash ? { txid, blockHash } : null;
+}
+
 // Peers of RedP2PAcademica on the terminals, and how their messages cross the IPv6 network over QUIC
 export class PeerNetwork {
   constructor({ topologyDefinition, scheduler, random, settings }) {
@@ -249,6 +256,7 @@ export class PeerNetwork {
       category,
       bytes,
       payload: summary || payload,
+      subject: subjectOf(payload),
       nodePath: delivery.nodePath,
       hopDelaysMs: delivery.hopDelaysMs,
       routerHops: delivery.routerHops,
@@ -359,6 +367,7 @@ export class PeerNetwork {
       messageId: entry.messageId,
       type: entry.type,
       category: entry.category,
+      subject: entry.subject,
       fromPeerId: entry.fromPeerId,
       toPeerId: entry.toPeerId,
       bytes: entry.bytes,

@@ -43,6 +43,6 @@ export class LightClientGateway {
 
   handleResponse({ fromPeerId, toPeerId, payload }) {
     this.tracker.recordHttpStatus(payload.txid, payload.status);
-    this.onResponse({ fromPeerId, toPeerId, status: payload.status, verdict: payload.verdict });
+    this.onResponse({ fromPeerId, toPeerId, txid: payload.txid, status: payload.status, verdict: payload.verdict });
   }
 }

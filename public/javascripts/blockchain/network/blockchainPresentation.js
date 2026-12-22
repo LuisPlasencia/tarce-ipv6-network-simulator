@@ -13,7 +13,7 @@ const ROLE_ICONS = {
   fullNode: iconUrl('<rect x="5" y="2.5" width="14" height="5" rx="1"/><rect x="5" y="9.5" width="14" height="5" rx="1"/><rect x="5" y="16.5" width="14" height="5" rx="1"/>', '#1E7A55'),
   lightClient: iconUrl('<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>', '#5B6B7C')
 };
-const ROLE_ICON_SIZE = 17;
+const ROLE_ICON_SIZE = 20;
 
 function roleIconStyle(iconUrlValue) {
   return { 'background-image': iconUrlValue, 'background-width': ROLE_ICON_SIZE, 'background-height': ROLE_ICON_SIZE, 'background-fit': 'none', 'background-clip': 'none' };
@@ -24,11 +24,11 @@ export const BLOCKCHAIN_PRESENTATION = {
   nodeStyles: [
     {
       selector: 'node[type = "router"]',
-      style: { shape: 'ellipse', width: 38, height: 38, 'background-color': '#2F5BEA', 'border-width': 2, 'border-color': '#FFFFFF' }
+      style: { shape: 'ellipse', width: 36, height: 36, 'background-color': '#2F5BEA', 'border-width': 2, 'border-color': '#FFFFFF' }
     },
     {
       selector: 'node[type = "terminal"]',
-      style: { shape: 'round-rectangle', width: 40, height: 28, 'background-color': '#F3F5F8', 'border-width': 3, 'border-color': PEER_COLORS.offline, 'font-size': 11 }
+      style: { shape: 'round-rectangle', width: 46, height: 32, 'background-color': '#F3F5F8', 'border-width': 3, 'border-color': PEER_COLORS.offline, 'font-size': 15, 'text-margin-y': 4 }
     },
     { selector: 'node[type = "terminal"].peer-online', style: { 'border-color': PEER_COLORS.online, 'background-color': '#E6F5EE' } },
     { selector: 'node[type = "terminal"].peer-miner', style: { 'border-color': PEER_COLORS.miner, 'background-color': '#FFF6DD' } },

@@ -123,7 +123,7 @@ export class ChordNode {
   }
 
   reply(request, owner) {
-    const answer = { lookupId: request.lookupId, owner, hopCount: request.hopCount, key: request.key };
+    const answer = { lookupId: request.lookupId, owner, hopCount: request.hopCount, key: request.key, purpose: request.purpose };
     if (request.origin.peerId === this.peerId) {
       this.handleSuccessorFound(answer);
     } else {

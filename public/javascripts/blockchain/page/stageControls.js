@@ -5,7 +5,7 @@ import { describeMessageHit } from './messageHitDescription.js';
 
 const STAGE_VIEWS = ['graph', 'both', 'ring'];
 
-// Network only, ring only or both side by side
+// Network only (from the ledger levels on, with the block being built beside it), ring only or both side by side
 export class StageViewSwitch {
   constructor({ stageElement, buttons }) {
     this.stageElement = stageElement;

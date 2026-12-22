@@ -3,7 +3,8 @@ import { createElement } from './domHelpers.js';
 import { formatInteger, formatPercent, shortHash, splitLeadingZeros } from './blockchainFormat.js';
 import { syncKeyedChildren } from './keyedList.js';
 
-const MEMPOOL_CHIPS_SHOWN = 10;
+const MEMPOOL_CHIPS_SHOWN = 8;
+const CANDIDATE_CHIPS_SHOWN = 4;
 const STATUS_SHOWN_MS = 4000;
 
 function createChip() {
@@ -12,18 +13,24 @@ function createChip() {
   return chip;
 }
 
-function updateChip(chip, transaction, coin, isInTemplate) {
+// The user's own payment comes first, so that it is never among the hidden ones
+function withPaymentFirst(transactions, paymentTxid) {
+  return transactions.slice().sort((first, second) => (second.txid === paymentTxid) - (first.txid === paymentTxid));
+}
+
+function updateChip(chip, transaction, coin, isInTemplate, isUserPayment) {
   chip.children[0].textContent = `${transaction.fromTerminalId} → ${transaction.toTerminalId}`;
   chip.children[1].textContent = `${formatInteger(transaction.amount)} ${coin}`;
   chip.children[2].textContent = tr(`comisión ${transaction.fee}`, `fee ${transaction.fee}`);
   chip.classList.toggle('in-template', isInTemplate);
+  chip.classList.toggle('is-user-payment', isUserPayment);
   chip.title = `txid ${transaction.txid} · nonce ${transaction.nonce}`;
 }
 
 function hashLine(hashHex) {
   const { zeros, rest } = splitLeadingZeros(hashHex);
   const code = createElement('code', 'hash-value');
-  code.append(createElement('span', 'hash-zeros', zeros), rest.slice(0, 20), '…');
+  code.append(createElement('span', 'hash-zeros', zeros), rest.slice(0, 16), '…');
   return code;
 }
 
@@ -33,7 +40,7 @@ function field(label) {
   return element;
 }
 
-// The path of a payment into the chain: the chosen peer's mempool and the observed miner's candidate block
+// The path of a payment into the chain: the observed miner's mempool and its candidate block
 // trying nonces; once sealed, the block appears in the chain lane above the stage
 export class BlockBuilderView {
   constructor(containerElement) {
@@ -43,13 +50,8 @@ export class BlockBuilderView {
   }
 
   build() {
-    const heading = createElement('div', 'builder-heading');
-    heading.append(
-      createElement('h2', 'panel-heading', tr('Cómo se construye un bloque', 'How a block is built')),
-      createElement('p', 'panel-hint', tr('Las transacciones esperan en la mempool, el minero llena un bloque candidato y prueba nonces hasta que el hash cae bajo el objetivo; entonces el bloque se sella y se encadena.', 'Transactions wait in the mempool, the miner fills a candidate block and tries nonces until the hash falls below the target; then the block is sealed and chained.'))
-    );
     this.mempoolTitle = createElement('h3', 'builder-title');
-    this.mempoolList = createElement('ul', 'tx-chips');
+    this.mempoolList = createElement('ul', 'tx-chips mempool-chips');
     this.mempoolNote = createElement('p', 'panel-hint');
     const mempoolColumn = createElement('div', 'builder-column builder-mempool');
     mempoolColumn.append(this.mempoolTitle, this.mempoolList, this.mempoolNote);
@@ -64,22 +66,25 @@ export class BlockBuilderView {
     };
     this.fields.nonce.classList.add('candidate-nonce');
     const header = createElement('div', 'candidate-header');
-    header.append(...Object.values(this.fields));
+    header.append(this.fields.previous, this.fields.merkle, this.fields.bits);
     this.candidateTransactions = createElement('ul', 'tx-chips candidate-transactions');
+    this.candidateMore = createElement('p', 'panel-hint candidate-more');
     this.coinbaseChip = createElement('li', 'tx-chip coinbase-chip');
     this.candidateHash = createElement('div', 'candidate-hash');
     this.meterFill = createElement('span', 'mining-meter-fill');
     const meter = createElement('div', 'mining-meter');
     meter.appendChild(this.meterFill);
     this.candidateStatus = createElement('p', 'candidate-status');
-    this.candidateBlock.append(header, this.coinbaseChip, this.candidateTransactions, this.candidateHash, meter, this.candidateStatus);
+    const attempt = createElement('div', 'candidate-attempt');
+    attempt.append(this.fields.nonce, createElement('span', 'candidate-attempt-arrow', '→'), this.candidateHash);
+    this.candidateBlock.append(this.coinbaseChip, this.candidateTransactions, this.candidateMore, attempt, meter, this.candidateStatus, header);
     this.idleNote = createElement('p', 'panel-hint builder-idle');
     const candidateColumn = createElement('div', 'builder-column builder-candidate');
     candidateColumn.append(this.candidateTitle, this.candidateBlock, this.idleNote);
 
     const grid = createElement('div', 'builder-grid');
-    grid.append(mempoolColumn, createElement('span', 'builder-arrow', '→'), candidateColumn);
-    this.container.replaceChildren(heading, grid);
+    grid.append(mempoolColumn, createElement('span', 'builder-arrow', '↓'), candidateColumn);
+    this.container.replaceChildren(grid);
   }
 
   reset() {
@@ -96,19 +101,23 @@ export class BlockBuilderView {
   }
 
   renderMempool(ledger) {
-    const focus = ledger.focus;
+    const paymentTxid = ledger.paymentJourney?.txid;
+    // Without miners there is no candidate block to compare with, so the chosen peer's mempool is shown
+    const observedPeerId = ledger.mining.observed?.peerId;
+    const mempoolPeerId = observedPeerId ?? ledger.focus?.peerId;
+    const mempool = (observedPeerId ? ledger.mining.observedMempool : ledger.focus?.mempool) || [];
     const templateIds = new Set((ledger.mining.observed?.transactions || []).map((transaction) => transaction.txid));
-    this.mempoolTitle.textContent = focus ? tr(`Mempool de ${focus.peerId}`, `Mempool of ${focus.peerId}`) : 'Mempool';
-    const entries = focus ? focus.mempool.slice().sort((first, second) => second.fee - first.fee) : [];
+    this.mempoolTitle.textContent = mempoolPeerId ? tr(`Mempool de ${mempoolPeerId}: los pagos que esperan`, `Mempool of ${mempoolPeerId}: the payments waiting`) : 'Mempool';
+    const entries = withPaymentFirst(mempool.slice().sort((first, second) => second.fee - first.fee), paymentTxid);
     syncKeyedChildren(this.mempoolList, entries.slice(0, MEMPOOL_CHIPS_SHOWN), {
       keyOf: (entry) => entry.txid,
       create: createChip,
-      update: (chip, entry) => updateChip(chip, entry, ledger.coin, templateIds.has(entry.txid))
+      update: (chip, entry) => updateChip(chip, entry, ledger.coin, templateIds.has(entry.txid), entry.txid === paymentTxid)
     });
     const hidden = entries.length - MEMPOOL_CHIPS_SHOWN;
     this.mempoolNote.textContent = entries.length === 0
-      ? tr('Vacía: envía un pago desde «Cartera».', 'Empty: send a payment from “Wallet”.')
-      : `${hidden > 0 ? tr(`y ${hidden} más. `, `and ${hidden} more. `) : ''}${tr('Ordenadas por comisión: las más altas entran antes (máximo 8 por bloque).', 'Sorted by fee: the highest go in first (at most 8 per block).')}`;
+      ? tr('Vacía: no hay pagos esperando.', 'Empty: no payments are waiting.')
+      : `${hidden > 0 ? tr(`y ${hidden} más. `, `and ${hidden} more. `) : ''}${tr('En amarillo, los ya elegidos (comisión más alta primero).', 'In yellow, the ones already picked (highest fee first).')}`;
   }
 
   renderCandidate(snapshot) {
@@ -125,7 +134,9 @@ export class BlockBuilderView {
     }
     if (!isMining) {
       this.candidateTitle.textContent = tr('Bloque candidato', 'Candidate block');
-      this.idleNote.textContent = tr('El minero observado está parado (hash rate 0 o fuera del anillo).', 'The observed miner is stopped (hash rate 0 or off the ring).');
+      this.idleNote.textContent = observedMiner?.isActive
+        ? tr(`En cuanto empiece la simulación, ${observedMiner.peerId} preparará aquí su bloque.`, `As soon as the simulation starts, ${observedMiner.peerId} will prepare its block here.`)
+        : tr('El minero observado está parado (hash rate 0 o fuera del anillo).', 'The observed miner is stopped (hash rate 0 or off the ring).');
       return;
     }
     this.updateStatus(ledger, observed);
@@ -135,16 +146,21 @@ export class BlockBuilderView {
     this.fields.bits.lastChild.textContent = `0x${observed.header.bits.toString(16)}`;
     this.fields.nonce.lastChild.textContent = formatInteger(observed.nextNonce);
     this.coinbaseChip.textContent = tr(`coinbase → ${observed.peerId}: ${formatInteger(observed.coinbaseAmount)} ${ledger.coin} (recompensa + comisiones)`, `coinbase → ${observed.peerId}: ${formatInteger(observed.coinbaseAmount)} ${ledger.coin} (reward + fees)`);
-    syncKeyedChildren(this.candidateTransactions, observed.transactions || [], {
+    const paymentTxid = ledger.paymentJourney?.txid;
+    const transactions = withPaymentFirst(observed.transactions || [], paymentTxid);
+    const hiddenCount = transactions.length - CANDIDATE_CHIPS_SHOWN;
+    this.candidateMore.hidden = hiddenCount <= 0;
+    this.candidateMore.textContent = tr(`y ${hiddenCount} más`, `and ${hiddenCount} more`);
+    syncKeyedChildren(this.candidateTransactions, transactions.slice(0, CANDIDATE_CHIPS_SHOWN), {
       keyOf: (transaction) => transaction.txid,
       create: createChip,
-      update: (chip, transaction) => updateChip(chip, transaction, ledger.coin, true)
+      update: (chip, transaction) => updateChip(chip, transaction, ledger.coin, true, transaction.txid === paymentTxid)
     });
     const latest = observed.recentAttempts[observed.recentAttempts.length - 1];
     this.candidateHash.replaceChildren(
       createElement('span', 'candidate-field-label', tr('último hash', 'latest hash')),
       latest ? hashLine(latest.hash) : createElement('code', 'hash-value', '…'),
-      createElement('span', 'candidate-field-label', tr(`necesita ${observed.targetZeroBits} bits a cero; el mejor intento: ${observed.best ? observed.best.zeroBits : 0}`, `needs ${observed.targetZeroBits} zero bits; best attempt: ${observed.best ? observed.best.zeroBits : 0}`))
+      createElement('span', 'candidate-field-label', tr(`necesita ${observed.targetZeroBits} bits a cero; el mejor: ${observed.best ? observed.best.zeroBits : 0}`, `needs ${observed.targetZeroBits} zero bits; best: ${observed.best ? observed.best.zeroBits : 0}`))
     );
     const expected = ledger.mining.difficulty.difficulty;
     this.meterFill.style.width = `${Math.min(100, (observed.templateAttempts / expected) * 100).toFixed(1)}%`;
