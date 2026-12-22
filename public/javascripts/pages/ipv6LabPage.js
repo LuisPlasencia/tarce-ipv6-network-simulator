@@ -13,6 +13,7 @@ import { PacketFollower } from '../ipv6Lab/page/packetFollower.js';
 import { SliceInsightController } from '../ipv6Lab/page/sliceInsightController.js';
 import { SlicesTab } from '../ipv6Lab/page/slicesTab.js';
 import { ContainersTab } from '../ipv6Lab/page/containersTab.js';
+import { GuidedJourney } from '../ipv6Lab/page/guidedJourney.js';
 import { LabControls } from '../ipv6Lab/ui/labControls.js';
 import { TrafficPanel } from '../ipv6Lab/ui/trafficPanel.js';
 import { SliceDashboard } from '../ipv6Lab/ui/sliceDashboard.js';
@@ -76,6 +77,7 @@ async function initializeIpv6LabPage() {
   let currentSideMode = SIDE_TABS.SIMULATION;
   let initialDemandsByAccess = captureDemands(topologyDocument.definition);
   let wasRunningBeforeFreeze = false;
+  let wasAdvancingBeforeFreeze = false;
   let legendPlanSignature = null;
 
   const getNodesById = () => new Map(topologyDocument.definition.nodes.map((node) => [node.id, node]));
@@ -86,6 +88,8 @@ async function initializeIpv6LabPage() {
       packetCanvas: byId('packet-layer'),
       containerCanvas: byId('container-layer'),
       laneCanvas: byId('lane-layer'),
+      agentCanvas: byId('agent-layer'),
+      graph: byId('lab-graph'),
       freezeButton: byId('freeze-button'),
       freezeBanner: byId('freeze-banner'),
       packetTooltip: byId('packet-tooltip'),
@@ -107,7 +111,10 @@ async function initializeIpv6LabPage() {
     onFreezeChange: (isFrozen) => {
       if (isFrozen) {
         wasRunningBeforeFreeze = session.isRunning;
+        wasAdvancingBeforeFreeze = session.isAdvancing;
         session.setRunning(false);
+      } else if (wasRunningBeforeFreeze && wasAdvancingBeforeFreeze) {
+        session.advanceStage();
       } else if (wasRunningBeforeFreeze) {
         session.setRunning(true);
       }
@@ -118,6 +125,28 @@ async function initializeIpv6LabPage() {
 
   attachTopologyNodeHelp({ topologyView: stage.topologyView, getNode: (nodeId) => topologyDocument.getNode(nodeId), describeNode: describeLabNode });
   attachContainerHelpHover({ stageElement: byId('lab-stage'), containerOverlay: stage.containerOverlay });
+
+  const guidedJourney = new GuidedJourney({
+    elements: {
+      workspace: byId('lab-workspace'),
+      strip: byId('guided-journey'),
+      advanceButton: byId('advance-button'),
+      launcher: byId('deployment-launcher'),
+      impact: byId('journey-impact'),
+      routerInside: byId('router-inside'),
+      decisions: byId('decision-history'),
+      narrator: byId('narrator')
+    },
+    stage,
+    session,
+    getDefinition: () => topologyDocument.definition,
+    prepareToAdvance: () => {
+      if (stage.isFrozen) {
+        wasRunningBeforeFreeze = false;
+        stage.setFrozen(false);
+      }
+    }
+  });
 
   const sliceInsight = new SliceInsightController({
     cardsContainer: byId('slice-cards'),
@@ -144,6 +173,7 @@ async function initializeIpv6LabPage() {
   const togglePlay = () => {
     if (stage.isFrozen) {
       wasRunningBeforeFreeze = true;
+      wasAdvancingBeforeFreeze = false;
       stage.setFrozen(false);
       return;
     }
@@ -410,6 +440,7 @@ async function initializeIpv6LabPage() {
     followButton.disabled = false;
     followButton.textContent = FOLLOW_BUTTON_TEXT;
     stage.reset();
+    guidedJourney.reset();
     sliceInsight.reset();
     sliceDashboard.clear();
     trafficPanel.resetLinkFailures();
@@ -441,6 +472,7 @@ async function initializeIpv6LabPage() {
     stage.packetRenderer.clear();
     stage.topologyView.resetLinkLoads();
     topologyEditor.setEnabled(true);
+    guidedJourney.setEnabled(false);
   };
 
   // The editor can only be left with a valid network, which then replaces the simulated one
@@ -450,6 +482,7 @@ async function initializeIpv6LabPage() {
     }
     currentSideMode = targetMode;
     topologyEditor.setEnabled(false);
+    guidedJourney.setEnabled(true);
     session.setIgnoringTicks(false);
     stage.topologyView.fitToContainer();
     initialDemandsByAccess = captureDemands(topologyDocument.definition);
@@ -513,6 +546,7 @@ async function initializeIpv6LabPage() {
     });
     labControls.setAvailableOptions(level.options);
     stage.configureForLevel(level);
+    guidedJourney.configureForLevel(level);
     legendPlanSignature = JSON.stringify(session.settings.slicePlan);
     currentSideMode = level.sideTabs[0];
     sideTabs.show(currentSideMode);
@@ -536,6 +570,7 @@ async function initializeIpv6LabPage() {
     session.setRunning(false);
     if (currentSideMode === SIDE_TABS.EDITOR) {
       topologyEditor.setEnabled(false);
+      guidedJourney.setEnabled(true);
       session.setIgnoringTicks(false);
     }
     currentLevel = level;

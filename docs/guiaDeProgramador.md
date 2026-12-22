@@ -288,7 +288,8 @@ public/javascripts/ipv6Lab/       Laboratorio IPv6 y slicing
 │                                 explicación del contenedor bajo el puntero (containerHelpHover)
 ├── page/                         Piezas de la página: sesión (labSession), escenario (labStage), niveles
 │                                 (levelNavigator, levelVisibility, levelSettings, levelUrl), seguir un paquete
-│                                 (packetFollower) y pestañas laterales (slicesTab, containersTab, sliceInsightController)
+│                                 (packetFollower), pestañas laterales (slicesTab, containersTab, sliceInsightController)
+│                                 y recorridos guiados de los niveles 4 a 6 (guidedJourney)
 ├── catalog/                      Datos de referencia, sin lógica
 │   ├── sliceCatalog.js           Slices URLLC, eMBB, mMTC y best effort: SST/SD, 5QI, DSCP, SLA, cuota
 │   ├── slicePlan.js              Plan de slices editable (lista ordenada por prioridad y tráfico → slice)
@@ -317,6 +318,10 @@ public/javascripts/ipv6Lab/       Laboratorio IPv6 y slicing
 │   ├── zeroTouchAgents.js        Reglas observar → razonar → actuar → verificar con guardrails
 │   ├── orchestrationRuleEngine.js  Reglas «si métrica supera umbral durante X s, entonces acción» (nivel 5)
 │   ├── tracerSampler.js          Paquetes trazadores que se animan
+│   ├── journeyStages.js          Etapas de los dos recorridos guiados (despliegue y decisión de un agente)
+│   ├── deploymentFollower.js / agentCycleFollower.js  En qué etapa va lo que se sigue y cuál es la siguiente
+│   ├── guidedAdvancer.js         «Siguiente etapa»: reproduce hasta la etapa pedida y se detiene
+│   ├── deploymentImpact.js       La métrica que cambia cada imagen en su router
 │   ├── labWorker.js / labClient.js  Worker y su envoltorio para la página
 ├── inspection/                   Vistas de solo lectura sobre la instantánea
 │   ├── headerStackBuilder.js     Cabeceras de un paquete en cada salto
@@ -324,11 +329,17 @@ public/javascripts/ipv6Lab/       Laboratorio IPv6 y slicing
 │   ├── routerConfiguration.js    Política escrita a mano (tipo MQC) o tablas OpenFlow de un router
 │   ├── resourceOccupancyView.js  Reparto de un enlace o acceso entre slices; enlace más cargado
 │   └── packetDescription.js      Descripción de un paquete animado (usuario o control)
-├── visualization/                Contenedores, carriles por slice (sliceLaneOverlay), colores de enlaces y leyenda
+├── visualization/                Contenedores e imágenes en viaje (containerOverlay), carriles por slice
+│                                 (sliceLaneOverlay), halo de la decisión de un agente (agentFocusOverlay),
+│                                 colores de enlaces y leyenda
 ├── ui/                           Controles, tráfico, panel 5G, slices, nube, agentes, control/usuario, disector,
 │                                 franja de slices (sliceStrip), ocupación (resourceOccupancyPanel),
 │                                 inspector de paquetes (packetInspector), pantalla completa, miniatura y congelar
-│                                 (stageViewModes) y formatos comunes (labFormat)
+│                                 (stageViewModes), formatos comunes (labFormat) y piezas del recorrido guiado:
+│                                 franja de etapas (stageStripView) y sus textos (deploymentJourneyText,
+│                                 agentJourneyText), antes/ahora (impactCard), interior del router
+│                                 (routerInsideView), qué desplegar (deploymentLauncher), decisiones
+│                                 anteriores (decisionHistory) y narrador (labNarrator)
 ├── sctp/                         Nivel 3: asociación SCTP por ticks (emisor, receptor, caminos, campos de los
 │                                 chunks), su reloj en la página (sctpLabController) y sus paneles
 ├── orchestration/                Lector de YAML reducido y manifiestos Deployment ↔ despliegues declarados
@@ -461,8 +472,9 @@ Calibrar desde `/data` abre siempre el nivel 6. Importar un experimento conserva
 - **Accesos**: 5G con cuota de PRB por slice, latencia de la red de transporte N3 y UPF por slice en el borde o en el núcleo (el túnel GTP-U se ve en el disector); FTTH con reserva (T-CONT/VLAN); xDSL con prioridad (PCP); WiFi con contención (eficiencia 0,65, WMM).
 - **Encaminamiento**: IGP con coste 100000/ancho de banda. Si se activa SRv6 Flex-Algo, el slice URLLC usa el algoritmo 128 (mínima latencia) con una lista de segmentos. Los routers son los únicos nodos de tránsito.
 - **Slices** (`sliceCatalog.js`, `slicePlan.js`): por defecto URLLC (SST 2, 5QI 82, EF), eMBB (SST 1, 5QI 9, AF41), mMTC (SST 3, AF11) y best effort (DF). El paso de 5QI a DSCP es configuración de operador; aquí se sigue RFC 4594. Traffic Class = DSCP << 2. El plan es editable (`settings.slicePlan`, hasta 8 slices): el orden es la prioridad, `isLowLatency` decide mini-slots 5G y Flex-Algo, y cada tipo de tráfico va a una slice. Dos slices con el mismo DSCP solo se aceptan con Hop-by-Hop activo.
-- **Nube** (`cloudCluster.js`): funciona con *Deployments* (nombre, imagen, router, réplicas, CPU, memoria, parámetros y origen: sistema, declarado, regla o agente) que se reconcilian con pods; si un pod no cabe se queda pendiente. Cada réplica de caché o pasarela atiende un máximo de tráfico (`capacityMbpsPerReplica`) y sus parámetros (`CACHE_HIT_RATIO`, `AGGREGATION_RATIO`) cambian el efecto en el tráfico. Los routers con CPU y memoria ejecutan pods (agente de telemetría siempre; UPF de borde, caché de vídeo y pasarela IoT cuando se declaran o un agente los pide). Ciclo: pendiente → descargando imagen (800 Mbps) → arrancando → en ejecución, más caído y terminando. La caché de vídeo sirve el 40 % de los pedidos desde el router y la pasarela IoT reduce un 60 % los bytes de IoT.
-- **Agentes zero-touch** (`zeroTouchAgents.js`), cada 2 s y en este orden de reglas: UPF de borde para URLLC, activar slicing, activar Flex-Algo, reequilibrar cuotas (si se equivoca, la verificación lo revierte), caché de vídeo, pasarela IoT y retirar contenedores sin uso. Guardrails: catálogo cerrado de acciones, cuotas entre 5 y 70 %, una acción cada 2 s, espera de 8 s por regla y reversión automática. Todos los umbrales y las reglas activas están en `settings.agentConfiguration` (`agentConfiguration.js`) y se cambian en la pestaña lateral Agentes.
+- **Nube** (`cloudCluster.js`): funciona con *Deployments* (nombre, imagen, router, réplicas, CPU, memoria, parámetros y origen: sistema, declarado, regla o agente) que se reconcilian con pods; si un pod no cabe se queda pendiente. Cada réplica de caché o pasarela atiende un máximo de tráfico (`capacityMbpsPerReplica`) y sus parámetros (`CACHE_HIT_RATIO`, `AGGREGATION_RATIO`) cambian el efecto en el tráfico. Los routers con CPU y memoria ejecutan pods (agente de telemetría siempre; UPF de borde, caché de vídeo y pasarela IoT cuando se declaran o un agente los pide). Ciclo: pendiente → descargando imagen (800 Mbps) → arrancando → en ejecución, más caído y terminando. La caché de vídeo sirve el 40 % de los pedidos desde el router y la pasarela IoT reduce un 40 % los bytes de IoT. El planificador tarda 0,4 s y un router conserva las imágenes que ya ha descargado (`cachedImageKeys`): otra réplica arranca sin descargarla.
+- **Agentes zero-touch** (`zeroTouchAgents.js`), cada 2 s y en este orden de reglas: UPF de borde para URLLC, activar slicing, activar Flex-Algo, reequilibrar cuotas (si se equivoca, la verificación lo revierte), caché de vídeo, pasarela IoT y retirar contenedores sin uso. Guardrails: catálogo cerrado de acciones, cuotas entre 5 y 70 %, una acción cada 2 s, espera de 8 s por regla y reversión automática. Cada propuesta declara `targetIds` y una `metric` (con su función `read`); una decisión revertida no se repite hasta que cambia su métrica o se verifica otra (`hasAlreadyFailed`). Todos los umbrales y las reglas activas están en `settings.agentConfiguration` (`agentConfiguration.js`) y se cambian en la pestaña lateral Agentes.
+- **Recorridos guiados** (niveles 4 a 6, `LEVEL_FEATURES.GUIDED_JOURNEY`). `LabEngine.journeyFollower` es un `DeploymentFollower` (niveles 4 y 5: petición, hueco, imagen, arranque, listo, sirviendo) o un `AgentCycleFollower` (nivel 6: observa, razona, actúa, comprueba). Los dos ofrecen lo mismo a `GuidedAdvancer`: `nextStage`, `begin`, `hasReached`, `isStuck`, `markTold` y `playbackSpeed`; un recorrido nuevo solo necesita otro seguidor y su texto. La página envía `advance-stage`, el Worker reproduce a la velocidad que pide el seguidor y devuelve `stageOutcome` en el tick en que se detiene; `snapshot.journey` lleva lo que se muestra. `launch-deployment` declara una réplica más (o mueve la que no cabía) y `crash-container` tira un pod. El efecto de un contenedor compara el tráfico actual con el que habría sin él (`cluster.withoutPod`). Con el recorrido guiado los agentes retienen cada decisión (`setHoldingDecisions`) hasta la etapa «Actúa»; al pulsar Iniciar vuelven a actuar solos.
 - **Reglas del orquestador** (`orchestrationRuleEngine.js`, nivel 5): se evalúan cada 2 s; una regla se dispara una vez cuando su condición se mantiene el tiempo pedido y espera su enfriamiento antes de repetir. Sus despliegues se llaman `regla-<imagen>-<router>` (`rule-…` en inglés, `RULE_ID_PREFIX`).
 - **SCTP paso a paso** (`sctp/`, nivel 3): modelo por ticks independiente del fluido (RFC 9260): TSN/SSN, SACK con bloques de huecos, retransmisión rápida tras 3 SACK, T3-rtx con RTO que se dobla, HEARTBEAT, Path.Max.Retrans = 2 y vuelta al primario. Los paquetes se animan por los dos caminos del grafo y cada uno se puede abrir chunk a chunk.
 - **Plano de control** (`controlPlane.js`): arranque (OpenFlow HELLO/FEATURES, asociación SCTP de 4 pasos, NG SETUP, sesiones PDU con PFCP), políticas de slicing y SRv6, avisos de caída de enlace y telemetría gNMI. Cada mensaje suma las cabeceras IPv6, de transporte y, si toca, TLS.

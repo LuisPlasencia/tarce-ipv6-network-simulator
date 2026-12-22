@@ -1,7 +1,12 @@
 import { DECIMAL_SEPARATOR } from '../../i18n/language.js';
 
-function formatDecimal(value, decimals) {
+export function formatDecimal(value, decimals = 1) {
   return value.toFixed(decimals).replace('.', DECIMAL_SEPARATOR);
+}
+
+// Whole numbers and large values need no decimals
+export function formatAmount(value) {
+  return formatDecimal(value, value >= 100 || Math.abs(value - Math.round(value)) < 0.05 ? 0 : 1);
 }
 
 export function formatMbps(value) {

@@ -4,6 +4,8 @@ import { CHANGE_TYPES } from '../../topology/topologyDocument.js';
 import { PacketRenderer } from '../../visualization/packetRenderer.js';
 import { ContainerOverlay } from '../visualization/containerOverlay.js';
 import { SliceLaneOverlay } from '../visualization/sliceLaneOverlay.js';
+import { AgentFocusOverlay } from '../visualization/agentFocusOverlay.js';
+import { JOURNEY_KINDS } from '../engine/journeyStages.js';
 import { computeLinkAppearance } from '../visualization/linkAppearance.js';
 import { renderLabLegend } from '../visualization/labLegend.js';
 import { CONTROL_PROTOCOLS } from '../catalog/protocolCatalog.js';
@@ -67,6 +69,9 @@ export class LabStage {
     this.containerOverlay = new ContainerOverlay(elements.containerCanvas, this.topologyView);
     this.laneOverlay = new SliceLaneOverlay(elements.laneCanvas, this.topologyView);
     this.laneOverlay.setLinks(topologyDocument.definition.links);
+    this.agentFocusOverlay = new AgentFocusOverlay(elements.agentCanvas, this.topologyView, {
+      findLink: (linkId) => topologyDocument.definition.links.find((link) => link.id === linkId)
+    });
 
     this.freezeControl = new FreezeControl({ button: elements.freezeButton, banner: elements.freezeBanner, onFreezeChange: (isFrozen) => this.handleFreezeChange(isFrozen, onFreezeChange) });
     this.packetInspector = new PacketInspector({
@@ -76,7 +81,7 @@ export class LabStage {
       onClose: () => this.packetRenderer.setSelectedTransmission(null)
     });
     this.packetInspection = new StagePacketInspection({
-      stageElement: elements.stage,
+      stageElement: elements.graph,
       packetRenderer: this.packetRenderer,
       packetInspector: this.packetInspector,
       freezeControl: this.freezeControl,
@@ -196,6 +201,12 @@ export class LabStage {
     }
     const cloudNode = this.topologyDocument.definition.nodes.find((node) => node.type === 'cloud');
     this.containerOverlay.update(snapshot.cluster, cloudNode ? cloudNode.id : null);
+  }
+
+  // What the guided journey points at: the container being deployed or the target of an agent's decision
+  setJourney(journey) {
+    this.containerOverlay.setFollowedPod(journey?.podId ?? null);
+    this.agentFocusOverlay.show(journey?.kind === JOURNEY_KINDS.AGENTS ? journey : null);
   }
 
   setEmphasizedSlice(sliceId) {

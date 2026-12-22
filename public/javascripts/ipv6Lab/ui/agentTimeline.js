@@ -1,6 +1,7 @@
 import { tr } from '../../i18n/language.js';
 
 const STATUS_LABELS = {
+  proposed: tr('Decidido · sin aplicar', 'Decided · not applied yet'),
   applied: tr('Aplicado · verificando', 'Applied · verifying'),
   verified: tr('Verificado', 'Verified'),
   'rolled-back': tr('Revertido por guardrail', 'Rolled back by guardrail'),

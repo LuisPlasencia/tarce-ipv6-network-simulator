@@ -15,23 +15,38 @@
         <section class="network-panel" aria-label="<%= tr('Topología de red', 'Network topology') %>">
           <div id="stage-slot" class="stage-slot">
             <div id="lab-stage" class="network-stage lab-stage">
-              <div id="topology-view" class="topology-view"></div>
-              <canvas id="lane-layer" class="packet-layer" aria-hidden="true"></canvas>
-              <canvas id="container-layer" class="packet-layer" aria-hidden="true"></canvas>
-              <canvas id="packet-layer" class="packet-layer" aria-hidden="true"></canvas>
+              <section id="guided-journey" class="payment-journey guided-journey" data-lab-feature="guided-journey" aria-label="<%= tr('Recorrido guiado', 'Guided journey') %>" hidden></section>
+              <div class="lab-stage-views">
+                <div id="lab-graph" class="lab-graph">
+                  <div id="topology-view" class="topology-view"></div>
+                  <canvas id="lane-layer" class="packet-layer" aria-hidden="true"></canvas>
+                  <canvas id="agent-layer" class="packet-layer" aria-hidden="true"></canvas>
+                  <canvas id="container-layer" class="packet-layer" aria-hidden="true"></canvas>
+                  <canvas id="packet-layer" class="packet-layer" aria-hidden="true"></canvas>
+                  <p id="freeze-banner" class="freeze-banner" hidden><%= tr('Vista congelada: pasa el ratón por encima de un paquete o púlsalo.', 'Frozen view: hover over a packet or tap it.') %></p>
+                  <div id="packet-tooltip" class="packet-tooltip" role="tooltip" hidden></div>
+                  <div id="packet-card" class="packet-card" role="dialog" aria-label="<%= tr('Detalles del paquete', 'Packet details') %>" hidden></div>
+                </div>
+                <div class="build-pane guided-pane" data-lab-feature="guided-journey" hidden>
+                  <section id="deployment-launcher" class="deployment-launcher" data-lab-feature="deployment-journey" aria-label="<%= tr('Qué desplegar', 'What to deploy') %>"></section>
+                  <section id="journey-impact" class="impact-card" aria-label="<%= tr('Antes y ahora', 'Before and now') %>" hidden></section>
+                  <section id="router-inside" class="router-inside" aria-label="<%= tr('Por dentro del router', 'Inside the router') %>" hidden></section>
+                  <section id="decision-history" class="decision-history" aria-label="<%= tr('Decisiones de los agentes', 'Agent decisions') %>" hidden></section>
+                </div>
+              </div>
+              <div id="narrator" class="narrator" data-lab-feature="guided-journey" aria-live="polite" hidden></div>
               <div class="stage-toolbar">
                 <button type="button" id="stage-play-button" class="stage-button"><%= tr('Iniciar', 'Start') %></button>
+                <button type="button" id="advance-button" class="stage-button stage-button-primary" data-lab-feature="guided-journey" title="<%= tr('Avanza hasta la siguiente etapa y se detiene', 'Plays until the next stage and stops') %>" hidden></button>
                 <button type="button" id="freeze-button" class="stage-button" aria-pressed="false" title="<%= tr('Detiene los paquetes donde están para inspeccionarlos', 'Stops the packets where they are so you can inspect them') %>"><%= tr('Congelar', 'Freeze') %></button>
                 <button type="button" id="fullscreen-button" class="stage-button" aria-pressed="false"><%= tr('Pantalla completa', 'Full screen') %></button>
                 <button type="button" id="floating-return-button" class="stage-button" hidden><%= tr('Volver al grafo', 'Back to the graph') %></button>
                 <button type="button" id="floating-close-button" class="stage-button" aria-label="<%= tr('Cerrar la miniatura', 'Close the thumbnail') %>" hidden>×</button>
               </div>
               <span id="lab-time" class="lab-time" aria-live="off">0 s</span>
-              <p id="freeze-banner" class="freeze-banner" hidden><%= tr('Vista congelada: pasa el ratón por encima de un paquete o púlsalo.', 'Frozen view: hover over a packet or tap it.') %></p>
-              <div id="packet-tooltip" class="packet-tooltip" role="tooltip" hidden></div>
-              <div id="packet-card" class="packet-card" role="dialog" aria-label="<%= tr('Detalles del paquete', 'Packet details') %>" hidden></div>
             </div>
           </div>
+          <div class="network-details">
           <section class="slice-insight" aria-labelledby="slice-insight-title" data-lab-feature="slice-insight">
             <h2 id="slice-insight-title" class="panel-heading"><%= tr('Slices: configuración y ocupación', 'Slices: configuration and occupancy') %></h2>
             <p id="slice-mode" class="slice-mode"></p>
@@ -42,6 +57,7 @@
             </div>
           </section>
           <div id="lab-legend" class="lab-legend"></div>
+          </div>
         </section>
 
         <aside class="side-panel">

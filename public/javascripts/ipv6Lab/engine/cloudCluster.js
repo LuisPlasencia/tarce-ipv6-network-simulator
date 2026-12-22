@@ -6,12 +6,14 @@ import {
   DEPLOYMENT_ORIGINS,
   createDefaultImageParameters
 } from '../catalog/microserviceCatalog.js';
+import { DEPLOYMENT_STAGES } from './journeyStages.js';
 import { tr } from '../../i18n/language.js';
 
+const SCHEDULING_SECONDS = 0.4;
 const TERMINATION_SECONDS = 1;
 const CRASH_RESTART_SECONDS = 4;
 const CRASH_PROBABILITY_PER_CHECK = 0.03;
-const RECENT_EVENT_LIMIT = 16;
+const RECENT_EVENT_LIMIT = 24;
 const ACTIVE_STATES = new Set([POD_STATES.PENDING, POD_STATES.PULLING, POD_STATES.STARTING, POD_STATES.RUNNING, POD_STATES.CRASHED]);
 const RESOURCE_STATES = new Set([POD_STATES.PULLING, POD_STATES.STARTING, POD_STATES.RUNNING, POD_STATES.CRASHED]);
 
@@ -36,6 +38,8 @@ export class CloudCluster {
     this.podsById = new Map();
     this.deploymentsByName = new Map();
     this.recentEvents = [];
+    this.nextEventId = 1;
+    this.cachedImageKeys = new Set();
     this.nextPodNumber = 1;
     this.isEnabled = false;
     this.enabledCloudFeatures = new Set();
@@ -59,8 +63,9 @@ export class CloudCluster {
     });
   }
 
-  addEvent(text, kind = 'info') {
-    this.recentEvents.push({ time: this.getNow(), text, kind });
+  // Events about a pod say which stage of its deployment they belong to
+  addEvent(text, kind = 'info', { pod = null, stage = null } = {}) {
+    this.recentEvents.push({ id: this.nextEventId++, time: this.getNow(), text, kind, podId: pod ? pod.id : null, isSystem: pod?.origin === DEPLOYMENT_ORIGINS.SYSTEM, stage });
     if (this.recentEvents.length > RECENT_EVENT_LIMIT) {
       this.recentEvents.shift();
     }
@@ -79,8 +84,8 @@ export class CloudCluster {
   }
 
   // What the data plane gets from an image on a node: running replicas, their total capacity and their parameters
-  getRunningService(imageId, nodeId) {
-    const runningPods = this.getActivePods(nodeId).filter((pod) => pod.imageId === imageId && pod.state === POD_STATES.RUNNING);
+  getRunningService(imageId, nodeId, excludedPodId = null) {
+    const runningPods = this.getActivePods(nodeId).filter((pod) => pod.imageId === imageId && pod.state === POD_STATES.RUNNING && pod.id !== excludedPodId);
     if (runningPods.length === 0) {
       return null;
     }
@@ -89,6 +94,11 @@ export class CloudCluster {
       capacityMbps: runningPods.length * MICROSERVICES[imageId].capacityMbpsPerReplica,
       parameters: { ...createDefaultImageParameters(imageId), ...runningPods[0].parameters }
     };
+  }
+
+  // The same services as if one pod did not exist, to find out what that pod is worth
+  withoutPod(podId) {
+    return { getRunningService: (imageId, nodeId) => this.getRunningService(imageId, nodeId, podId) };
   }
 
   // Only pods that already hold their node's resources count; pending pods are still waiting for room
@@ -217,29 +227,50 @@ export class CloudCluster {
       state: POD_STATES.PENDING,
       stateSince: this.getNow(),
       stateDurationSeconds: 0,
-      hasReportedPending: false
+      hasReportedPending: false,
+      isAwaitingScheduler: true,
+      isImageCached: false,
+      restartCount: 0
     };
     this.podsById.set(pod.id, pod);
-    this.trySchedule(pod);
+    this.addEvent(tr(`El orquestador acepta ${deployment.name} y crea el pod ${pod.id}.`, `The orchestrator accepts ${deployment.name} and creates the pod ${pod.id}.`), 'info', { pod, stage: DEPLOYMENT_STAGES.REQUESTED });
+    this.scheduler.after(SCHEDULING_SECONDS, () => {
+      pod.isAwaitingScheduler = false;
+      this.trySchedule(pod);
+    });
     return pod;
   }
 
   // A pending pod starts pulling its image as soon as its node has room for its CPU and memory requests
   trySchedule(pod) {
+    if (pod.state !== POD_STATES.PENDING || pod.isAwaitingScheduler) {
+      return false;
+    }
     const router = this.networkModel.getNode(pod.nodeId);
     const image = MICROSERVICES[pod.imageId];
     const usage = this.getUsage(pod.nodeId);
     if (usage.cpuMillicores + pod.cpuMillicores > router.cpuMillicores || usage.memoryMiB + pod.memoryMiB > router.memoryMiB) {
       if (!pod.hasReportedPending) {
         pod.hasReportedPending = true;
-        this.addEvent(tr(`${image.label} (${pod.id}) no cabe en ${router.label}: CPU o memoria insuficientes (queda Pendiente).`, `${image.label} (${pod.id}) does not fit on ${router.label}: not enough CPU or memory (it stays Pending).`), 'warning');
+        this.addEvent(tr(`${image.label} (${pod.id}) no cabe en ${router.label}: CPU o memoria insuficientes (queda Pendiente).`, `${image.label} (${pod.id}) does not fit on ${router.label}: not enough CPU or memory (it stays Pending).`), 'warning', { pod, stage: DEPLOYMENT_STAGES.SCHEDULED });
       }
       return false;
     }
+    // A node keeps the images it has pulled, so another replica of the same image starts without downloading it
+    const imageKey = `${pod.imageId}@${pod.nodeId}`;
+    if (this.cachedImageKeys.has(imageKey)) {
+      pod.isImageCached = true;
+      this.addEvent(tr(`${router.label} ya guarda la imagen ${image.image}: ${pod.id} no la descarga otra vez.`, `${router.label} already keeps the image ${image.image}: ${pod.id} does not pull it again.`), 'info', { pod, stage: DEPLOYMENT_STAGES.PULLED });
+      this.startContainer(pod);
+      return true;
+    }
     const pullSeconds = (image.imageSizeMB * 8) / IMAGE_PULL_BANDWIDTH_MBPS;
     this.setState(pod, POD_STATES.PULLING, pullSeconds);
-    this.addEvent(tr(`${router.label} descarga la imagen ${image.image} (${image.imageSizeMB} MB) para ${pod.id}.`, `${router.label} pulls the image ${image.image} (${image.imageSizeMB} MB) for ${pod.id}.`));
-    this.scheduler.after(pullSeconds, () => this.startContainer(pod));
+    this.addEvent(tr(`${router.label} descarga la imagen ${image.image} (${image.imageSizeMB} MB) para ${pod.id}.`, `${router.label} pulls the image ${image.image} (${image.imageSizeMB} MB) for ${pod.id}.`), 'info', { pod, stage: DEPLOYMENT_STAGES.PULLED });
+    this.scheduler.after(pullSeconds, () => {
+      this.cachedImageKeys.add(imageKey);
+      this.startContainer(pod);
+    });
     return true;
   }
 
@@ -263,7 +294,7 @@ export class CloudCluster {
       }
       this.setState(pod, POD_STATES.RUNNING);
       const router = this.networkModel.getNode(pod.nodeId);
-      this.addEvent(tr(`${image.label} en ejecución en ${router.label} (${pod.id}).`, `${image.label} running on ${router.label} (${pod.id}).`), 'success');
+      this.addEvent(tr(`${image.label} en ejecución en ${router.label} (${pod.id}).`, `${image.label} running on ${router.label} (${pod.id}).`), 'success', { pod, stage: DEPLOYMENT_STAGES.READY });
       this.sendKubernetes(pod.nodeId, 'router', 'orchestrator', 'up', 'Pod status: Running', tr(`${pod.id} listo en ${router.label}`, `${pod.id} ready on ${router.label}`), 400);
     });
   }
@@ -275,7 +306,7 @@ export class CloudCluster {
     const image = MICROSERVICES[pod.imageId];
     const router = this.networkModel.getNode(pod.nodeId);
     this.setState(pod, POD_STATES.TERMINATING, TERMINATION_SECONDS);
-    this.addEvent(tr(`Se retira ${image.label} (${pod.id}) de ${router.label}: ${reason}.`, `${image.label} (${pod.id}) is removed from ${router.label}: ${reason}.`));
+    this.addEvent(tr(`Se retira ${image.label} (${pod.id}) de ${router.label}: ${reason}.`, `${image.label} (${pod.id}) is removed from ${router.label}: ${reason}.`), 'info', { pod });
     this.scheduler.after(TERMINATION_SECONDS, () => {
       this.podsById.delete(pod.id);
       this.schedulePendingPods();
@@ -292,17 +323,22 @@ export class CloudCluster {
       if (pod.state !== POD_STATES.RUNNING || pod.imageId === 'telemetry' || !this.random.chance(CRASH_PROBABILITY_PER_CHECK)) {
         continue;
       }
-      const image = MICROSERVICES[pod.imageId];
-      const router = this.networkModel.getNode(pod.nodeId);
-      this.setState(pod, POD_STATES.CRASHED, CRASH_RESTART_SECONDS);
-      this.addEvent(tr(`${image.label} (${pod.id}) se ha caído en ${router.label}; Kubernetes lo reinicia.`, `${image.label} (${pod.id}) has crashed on ${router.label}; Kubernetes restarts it.`), 'error');
+      this.crashPod(pod);
       onCrash(pod);
-      this.scheduler.after(CRASH_RESTART_SECONDS, () => {
-        if (pod.state === POD_STATES.CRASHED) {
-          this.startContainer(pod);
-        }
-      });
     }
+  }
+
+  crashPod(pod) {
+    const image = MICROSERVICES[pod.imageId];
+    const router = this.networkModel.getNode(pod.nodeId);
+    pod.restartCount += 1;
+    this.setState(pod, POD_STATES.CRASHED, CRASH_RESTART_SECONDS);
+    this.addEvent(tr(`${image.label} (${pod.id}) se ha caído en ${router.label}; Kubernetes lo reinicia.`, `${image.label} (${pod.id}) has crashed on ${router.label}; Kubernetes restarts it.`), 'error', { pod, stage: DEPLOYMENT_STAGES.STARTED });
+    this.scheduler.after(CRASH_RESTART_SECONDS, () => {
+      if (pod.state === POD_STATES.CRASHED) {
+        this.startContainer(pod);
+      }
+    });
   }
 
   getPods() {
@@ -322,6 +358,9 @@ export class CloudCluster {
       state: pod.state,
       reason: pod.reason,
       parameters: pod.parameters,
+      cpuMillicores: pod.cpuMillicores,
+      memoryMiB: pod.memoryMiB,
+      restartCount: pod.restartCount,
       progress: pod.stateDurationSeconds > 0 ? Math.min(1, (now - pod.stateSince) / pod.stateDurationSeconds) : 1
     });
     return {

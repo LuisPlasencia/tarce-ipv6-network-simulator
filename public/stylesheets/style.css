@@ -4808,3 +4808,320 @@ body.has-immersive-lab {
 .builder-title[hidden] {
   display: none;
 }
+
+/* IPv6 lab: the graph fills the stage; from level 4 on it shares it with a guided journey */
+.lab-stage-views {
+  position: relative;
+  height: 100%;
+}
+
+.lab-graph {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+}
+
+.has-guided-journey .lab-stage {
+  display: flex;
+  flex-direction: column;
+  height: 720px;
+  padding-top: 46px;
+}
+
+.has-guided-journey .lab-stage-views {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr);
+  border-top: 1px solid #E3E8EE;
+}
+
+.has-guided-journey .lab-graph {
+  border-right: 1px solid #E3E8EE;
+}
+
+.guided-journey .journey-stages {
+  grid-template-columns: repeat(var(--stage-count, 6), minmax(0, 1fr));
+}
+
+.journey-stage.is-blocked {
+  border-color: #C98A12;
+}
+
+.journey-stage.is-blocked .journey-mark {
+  border-color: #C98A12;
+  background: #C98A12;
+  color: #fff;
+}
+
+.narrator[hidden] {
+  display: none;
+}
+
+/* The stage takes the whole width; details and controls share the row below */
+.lab-workspace.has-guided-journey:not(.is-immersive) .network-panel {
+  display: contents;
+}
+
+.lab-workspace.has-guided-journey:not(.is-immersive) .stage-slot,
+.lab-workspace.has-guided-journey:not(.is-immersive) .network-details {
+  align-self: start;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #D5DDE6;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.lab-workspace.has-guided-journey:not(.is-immersive) .stage-slot {
+  grid-column: 1 / -1;
+}
+
+.lab-workspace.has-guided-journey.is-immersive .lab-stage {
+  height: calc(100vh - 46px);
+}
+
+.lab-workspace.has-guided-journey.is-immersive .side-panel {
+  padding-bottom: 64px;
+}
+
+.lab-workspace.has-guided-journey.is-immersive .observatory-toggle {
+  right: 26px;
+  left: auto;
+  transform: none;
+}
+
+.has-guided-journey .lab-stage.is-floating {
+  height: min(280px, 40vh);
+}
+
+.lab-stage.is-floating .guided-journey,
+.lab-stage.is-floating .guided-pane,
+.lab-stage.is-floating .narrator,
+.lab-stage.is-floating #advance-button {
+  display: none;
+}
+
+.has-guided-journey .lab-stage.is-floating .lab-stage-views {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.guided-pane > section {
+  margin-bottom: 14px;
+}
+
+.guided-pane > section[hidden] {
+  display: none;
+}
+
+.page .guided-pane .panel-hint {
+  max-width: none;
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+}
+
+.launcher-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.launcher-row select {
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid #C5CFDA;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+}
+
+/* While the network is being edited nothing can move on */
+.stage-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* One number before and after a change */
+.impact-card {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #EEF2F6;
+}
+
+.impact-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 0.8125rem;
+}
+
+.impact-track,
+.resource-track {
+  display: flex;
+  height: 14px;
+  border-radius: 4px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.impact-fill {
+  height: 100%;
+  background: #9AA9BA;
+  transition: width 0.4s;
+}
+
+.impact-value {
+  min-width: 74px;
+  font-size: 0.9375rem;
+  text-align: right;
+}
+
+.impact-row.is-better .impact-fill { background: #1E9E6A; }
+.impact-row.is-better .impact-value { color: #12643F; }
+.impact-row.is-worse .impact-fill { background: #C62828; }
+.impact-row.is-worse .impact-value { color: #8E1B1B; }
+
+/* A router as a Kubernetes node */
+.resource-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 0.8125rem;
+}
+
+.resource-track {
+  background: #EEF2F6;
+}
+
+.resource-segment {
+  height: 100%;
+  border-right: 2px solid #fff;
+  transition: width 0.4s;
+}
+
+.resource-amount {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.inside-pods,
+.decision-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inside-pod {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 6px;
+  border: 1px solid #D5DDE6;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+}
+
+.inside-pod.is-followed {
+  border-color: #E0A100;
+  box-shadow: 0 0 0 1px #E0A100;
+}
+
+.inside-pod-chip {
+  min-width: 36px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--image-color);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.inside-pod-name {
+  flex: 1;
+  min-width: 90px;
+  font-weight: 600;
+}
+
+.inside-pod-state {
+  color: var(--muted);
+}
+
+.inside-pod.is-running .inside-pod-state { color: #12643F; }
+.inside-pod.is-crashed .inside-pod-state { color: #8E1B1B; font-weight: 600; }
+.inside-pod.is-pending .inside-pod-chip { background: #7A8794; }
+.inside-pod.is-crashed .inside-pod-chip { background: #C62828; }
+
+.crash-button {
+  padding: 2px 8px;
+  border: 1px solid #C62828;
+  border-radius: 4px;
+  background: #fff;
+  color: #8E1B1B;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.crash-button:hover,
+.crash-button:focus-visible {
+  background: #C62828;
+  color: #fff;
+}
+
+.decision-item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 6px;
+  font-size: 0.8125rem;
+}
+
+.decision-mark { font-weight: 700; color: #1E7F52; }
+.decision-item.is-rolled-back .decision-mark { color: #C62828; }
+
+@media (max-width: 1100px) {
+  .has-guided-journey .lab-stage {
+    height: auto;
+  }
+
+  .has-guided-journey .lab-stage-views {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .has-guided-journey .lab-graph {
+    height: 400px;
+  }
+
+  .lab-workspace.has-guided-journey.is-immersive .lab-stage {
+    height: auto;
+  }
+
+  .has-guided-journey .lab-stage.is-floating .lab-graph {
+    height: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .has-guided-journey .lab-stage {
+    padding-top: 84px;
+  }
+
+  .guided-journey .journey-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .has-guided-journey .lab-graph {
+    height: 300px;
+  }
+}

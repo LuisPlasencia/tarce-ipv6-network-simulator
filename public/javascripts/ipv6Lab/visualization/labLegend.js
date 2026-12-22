@@ -83,7 +83,9 @@ export function renderLabLegend(containerElement, { onVisibilityChange, slices, 
         createItem('legend-square', '#7B4FD6', tr('en ejecución', 'running')),
         createItem('legend-square is-blinking', '#7B4FD6', tr('arrancando', 'starting')),
         createItem('legend-square is-dashed', 'transparent', tr('pendiente', 'pending')),
-        createItem('legend-square', '#C62828', tr('caído', 'crashed'))
+        createItem('legend-square', '#C62828', tr('caído', 'crashed')),
+        createItem('legend-line', '#2F5BEA', tr('CPU reservada', 'reserved CPU')),
+        createItem('legend-line', '#17A2B8', tr('memoria reservada', 'reserved memory'))
       ])
     );
   }

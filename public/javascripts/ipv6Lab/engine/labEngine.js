@@ -1,7 +1,8 @@
 import { EventQueue } from '../../simulation/eventQueue.js';
 import { SeededRandom } from '../../shared/seededRandom.js';
 import { createDefaultLabSettings } from '../catalog/labSettings.js';
-import { DEPLOYMENT_ORIGINS } from '../catalog/microserviceCatalog.js';
+import { DEPLOYMENT_ORIGINS, POD_STATES, createDefaultImageParameters } from '../catalog/microserviceCatalog.js';
+import { MAXIMUM_DECLARED_REPLICAS } from '../orchestration/manifestCodec.js';
 import { LabNetworkModel } from './labNetworkModel.js';
 import { PathPlanner, ROUTING_ALGORITHMS } from './pathPlanner.js';
 import { computeTrafficState } from './trafficModel.js';
@@ -10,6 +11,8 @@ import { CloudCluster } from './cloudCluster.js';
 import { ZeroTouchAgents } from './zeroTouchAgents.js';
 import { OrchestrationRuleEngine } from './orchestrationRuleEngine.js';
 import { sampleTracerPackets } from './tracerSampler.js';
+import { DeploymentFollower } from './deploymentFollower.js';
+import { AgentCycleFollower } from './agentCycleFollower.js';
 import { tr } from '../../i18n/language.js';
 
 const FLUID_STEP_SECONDS = 0.1;
@@ -52,6 +55,9 @@ export class LabEngine {
     this.ruleEngine = new OrchestrationRuleEngine({ cluster: this.cluster, networkModel: this.networkModel, getNow });
 
     const capabilities = this.settings.capabilities;
+    this.deploymentFollower = capabilities.cluster && !capabilities.agents ? new DeploymentFollower({ cluster: this.cluster, networkModel: this.networkModel, getNow, computeTrafficWithout: (podId) => this.computeTrafficWith(this.cluster.withoutPod(podId)) }) : null;
+    // The guided journey of the level: the agents' loop where there are agents, a deployment where there is a cluster
+    this.journeyFollower = capabilities.agents ? new AgentCycleFollower({ agents: this.agents, getNow }) : this.deploymentFollower;
     this.controlPlane.setEnabled(capabilities.controlPlane && Boolean(this.networkModel.cloudNode));
     this.controlPlane.bootstrap(this.settings);
     if (capabilities.cluster && this.networkModel.cloudNode) {
@@ -107,18 +113,23 @@ export class LabEngine {
     }
   }
 
-  computeCurrentTrafficState() {
-    this.trafficState = computeTrafficState({
+  computeTrafficWith(cluster) {
+    return computeTrafficState({
       networkModel: this.networkModel,
       pathPlanner: this.pathPlanner,
       settings: this.settings,
-      cluster: this.cluster
+      cluster
     });
+  }
+
+  computeCurrentTrafficState() {
+    this.trafficState = this.computeTrafficWith(this.cluster);
   }
 
   runFluidStep() {
     this.computeCurrentTrafficState();
     const deliveredMegabits = this.trafficState.flows.reduce((total, flow) => total + flow.throughputMbps, 0) * FLUID_STEP_SECONDS;
+    this.agents.refreshMetrics(this.trafficState);
     this.controlPlane.recordUserBytes((deliveredMegabits * 1e6) / 8);
     this.userTransmissions.push(...sampleTracerPackets(this.trafficState.flows, this.random));
   }
@@ -140,6 +151,53 @@ export class LabEngine {
     }
     if ('orchestrationRules' in changes && this.settings.capabilities.orchestrationRules) {
       this.ruleEngine.setRules(this.settings.orchestrationRules);
+    }
+  }
+
+  // Declares one more replica of an image on a router and follows its pod; a followed replica that did not fit
+  // anywhere moves instead of piling up. Returns false at the replica limit
+  launchDeployment({ imageId, nodeId }) {
+    const declaredDeployments = this.withdrawBlockedReplica(structuredClone(this.settings.declaredDeployments));
+    let deployment = declaredDeployments.find((candidate) => candidate.imageId === imageId && candidate.nodeId === nodeId);
+    if (deployment && deployment.replicas >= MAXIMUM_DECLARED_REPLICAS) {
+      return false;
+    }
+    if (deployment) {
+      deployment.replicas += 1;
+    } else {
+      deployment = { name: this.suggestDeploymentName(imageId, nodeId), imageId, nodeId, replicas: 1, parameters: createDefaultImageParameters(imageId) };
+      declaredDeployments.push(deployment);
+    }
+    this.updateSettings({ declaredDeployments });
+    this.deploymentFollower.follow(this.cluster.getDeploymentPods(deployment.name).at(-1));
+    return true;
+  }
+
+  withdrawBlockedReplica(declaredDeployments) {
+    if (!this.deploymentFollower.isBlocked()) {
+      return declaredDeployments;
+    }
+    const blockedName = this.deploymentFollower.pod.deploymentName;
+    return declaredDeployments
+      .map((deployment) => (deployment.name === blockedName ? { ...deployment, replicas: deployment.replicas - 1 } : deployment))
+      .filter((deployment) => deployment.replicas > 0);
+  }
+
+  suggestDeploymentName(imageId, nodeId) {
+    const takenNames = new Set([...this.cluster.getDeployments(), ...this.settings.declaredDeployments].map((deployment) => deployment.name));
+    const baseName = `${imageId}-${nodeId.toLowerCase()}`;
+    let name = baseName;
+    for (let suffix = 2; takenNames.has(name); suffix++) {
+      name = `${baseName}-${suffix}`;
+    }
+    return name;
+  }
+
+  crashContainer(podId) {
+    const pod = this.cluster.getPods().find((candidate) => candidate.id === podId);
+    if (pod && pod.state === POD_STATES.RUNNING) {
+      this.cluster.crashPod(pod);
+      this.journeyFollower.catchUp({ isGuided: true });
     }
   }
 
@@ -224,7 +282,8 @@ export class LabEngine {
       cluster: this.cluster.getSnapshot(),
       control: this.controlPlane.getSnapshot(),
       agents: this.agents.getSnapshot(),
-      rules: this.ruleEngine.getSnapshot()
+      rules: this.ruleEngine.getSnapshot(),
+      journey: this.journeyFollower && trafficState ? this.journeyFollower.describe(trafficState) : null
     };
   }
 }

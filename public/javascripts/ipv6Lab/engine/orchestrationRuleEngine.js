@@ -41,6 +41,7 @@ export class OrchestrationRuleEngine {
     this.rules = [];
     this.stateByRuleId = new Map();
     this.recentEvents = [];
+    this.nextEventId = 1;
   }
 
   setRules(rules) {
@@ -54,7 +55,7 @@ export class OrchestrationRuleEngine {
   }
 
   addEvent(rule, text, kind = 'info') {
-    this.recentEvents.push({ time: this.getNow(), ruleId: rule.id, text, kind });
+    this.recentEvents.push({ id: this.nextEventId++, time: this.getNow(), ruleId: rule.id, text, kind });
     if (this.recentEvents.length > RECENT_EVENT_LIMIT) {
       this.recentEvents.shift();
     }

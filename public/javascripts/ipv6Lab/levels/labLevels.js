@@ -15,7 +15,10 @@ export const LEVEL_FEATURES = {
   SLICE_INSIGHT: 'slice-insight',
   LANES: 'lanes',
   CONTROL_PLANE: 'control-plane',
-  CONTAINERS: 'containers'
+  CONTAINERS: 'containers',
+  GUIDED_JOURNEY: 'guided-journey',
+  DEPLOYMENT_JOURNEY: 'deployment-journey',
+  AGENT_JOURNEY: 'agent-journey'
 };
 
 const NO_ENGINE_EXTRAS = { controlPlane: false, cluster: false, orchestrationRules: false, agents: false };
@@ -134,7 +137,9 @@ export const LAB_LEVELS = [
       LEVEL_FEATURES.SLICE_INSIGHT,
       LEVEL_FEATURES.LANES,
       LEVEL_FEATURES.CONTROL_PLANE,
-      LEVEL_FEATURES.CONTAINERS
+      LEVEL_FEATURES.CONTAINERS,
+      LEVEL_FEATURES.GUIDED_JOURNEY,
+      LEVEL_FEATURES.DEPLOYMENT_JOURNEY
     ],
     lesson: {
       summary: tr('Ahora un controlador SDN en la nube programa las slices en todos los routers y un orquestador Kubernetes despliega los microservicios que el operador ha declarado.', 'Now an SDN controller in the cloud programs the slices on every router and a Kubernetes orchestrator deploys the microservices the operator has declared.'),
@@ -146,7 +151,7 @@ export const LAB_LEVELS = [
       ],
       steps: [
         tr('Inicia y mira en «Control y usuario» el arranque: OpenFlow, la asociación SCTP, NG SETUP y las políticas de slicing.', 'Start and watch the start-up in “Control and user”: OpenFlow, the SCTP association, NG SETUP and the slicing policies.'),
-        tr('En «Nube y contenedores» sigue cómo se descargan y arrancan los pods declarados.', 'In “Cloud and containers” follow how the declared pods are pulled and started.'),
+        tr('Pulsa «Desplegar» y después «Siguiente etapa» para seguir una caché de vídeo en R1 desde la petición hasta que sirve tráfico. Al terminar, pulsa «Tirarlo» y mira cómo Kubernetes la recupera.', 'Press “Deploy” and then “Next stage” to follow a video cache on R1 from the request until it serves traffic. When it is done, press “Crash it” and watch Kubernetes recover it.'),
         tr('Cambia una cuota en la pestaña Slices: el controlador envía FLOW_MOD y METER_MOD a todos los routers a la vez.', 'Change a share on the Slices tab: the controller sends FLOW_MOD and METER_MOD to every router at once.'),
         tr('Activa «Fallos de contenedores» y observa cómo Kubernetes reinicia los pods caídos.', 'Turn on “Container failures” and watch Kubernetes restart the crashed pods.')
       ]
@@ -184,7 +189,9 @@ export const LAB_LEVELS = [
       LEVEL_FEATURES.SLICE_INSIGHT,
       LEVEL_FEATURES.LANES,
       LEVEL_FEATURES.CONTROL_PLANE,
-      LEVEL_FEATURES.CONTAINERS
+      LEVEL_FEATURES.CONTAINERS,
+      LEVEL_FEATURES.GUIDED_JOURNEY,
+      LEVEL_FEATURES.DEPLOYMENT_JOURNEY
     ],
     lesson: {
       summary: tr('Tú programas la orquestación: despliega contenedores a mano, escribe manifiestos YAML o crea reglas que el orquestador ejecuta solo.', 'You program the orchestration: deploy containers by hand, write YAML manifests or create rules the orchestrator runs on its own.'),
@@ -197,7 +204,7 @@ export const LAB_LEVELS = [
       steps: [
         tr('En Contenedores, cambia el ratio de aciertos de la caché de R2 y mira el efecto en el enlace R2–R4.', 'In Containers, change the hit ratio of the R2 cache and watch the effect on the R2–R4 link.'),
         tr('Edita el manifiesto YAML para poner 3 réplicas y aplícalo: aparecen 3 pods.', 'Edit the YAML manifest to set 3 replicas and apply it: 3 pods appear.'),
-        tr('Pide más CPU de la que tiene un router y observa el estado Pendiente.', 'Request more CPU than a router has and watch the Pending state.'),
+        tr('Despliega dos veces la misma aplicación en R1: la segunda réplica no descarga la imagen. Sigue hasta que una no quepa y se quede Pendiente.', 'Deploy the same application on R1 twice: the second replica does not pull the image. Keep going until one does not fit and stays Pending.'),
         tr('Usa el escenario «Pico de vídeo» y mira cómo la regla de ejemplo despliega una caché en R1.', 'Use the “Video peak” scenario and watch the sample rule deploy a cache on R1.')
       ]
     }
@@ -219,7 +226,7 @@ export const LAB_LEVELS = [
       OBSERVATORY_TABS.TRANSPORT
     ],
     options: ['flexAlgoEnabled', 'hopByHopSliceOption', 'zeroTouchEnabled', 'agentErrorsEnabled', 'containerFailuresEnabled'],
-    features: Object.values(LEVEL_FEATURES),
+    features: Object.values(LEVEL_FEATURES).filter((feature) => feature !== LEVEL_FEATURES.DEPLOYMENT_JOURNEY),
     lesson: {
       summary: tr('La red completa: agentes que observan la telemetría, deciden según sus parámetros, actúan y verifican el resultado. Todo lo de los niveles anteriores trabaja junto.', 'The full network: agents that observe telemetry, decide according to their parameters, act and verify the result. Everything from the previous levels works together.'),
       concepts: [
@@ -229,7 +236,7 @@ export const LAB_LEVELS = [
         tr('En «Transporte» se comparan SCTP, TCP, QUIC y UDP sobre esta misma red.', 'In “Transport” SCTP, TCP, QUIC and UDP are compared over this same network.')
       ],
       steps: [
-        tr('Pon «Sin slicing» y lanza «Pico de vídeo»: mira las tarjetas de los agentes.', 'Set “No slicing” and launch “Video peak”: watch the agent cards.'),
+        tr('Pon «Sin slicing», lanza «Pico de vídeo» y pulsa «Siguiente etapa»: sigue la decisión de un agente desde lo que observa hasta que comprueba el resultado.', 'Set “No slicing”, launch “Video peak” and press “Next stage”: follow an agent\'s decision from what it observes until it checks the result.'),
         tr('En la pestaña Agentes baja el umbral de cumplimiento al 80 %: los agentes actúan más tarde.', 'On the Agents tab lower the compliance threshold to 80 %: the agents act later.'),
         tr('Desactiva la regla «Caché de vídeo» y compara.', 'Turn off the “Video cache” rule and compare.'),
         tr('Activa «Agentes que se equivocan» y mira cómo los guardrails revierten la decisión.', 'Turn on “Agents that make mistakes” and watch the guardrails roll the decision back.')

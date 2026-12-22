@@ -4,14 +4,15 @@ import { LabClient } from '../engine/labClient.js';
 // Panels subscribe to 'tick', 'snapshot', 'settings' and 'running' instead of talking to the worker
 export class LabSession {
   constructor() {
-    this.listenersByEvent = { tick: new Set(), snapshot: new Set(), settings: new Set(), running: new Set() };
+    this.listenersByEvent = { tick: new Set(), snapshot: new Set(), settings: new Set(), running: new Set(), playback: new Set(), stage: new Set(), launch: new Set() };
     this.settings = null;
     this.isRunning = false;
+    this.isAdvancing = false;
     this.speed = 1;
     this.lastSettingsVersion = -1;
     this.latestSnapshot = null;
     this.isIgnoringTicks = false;
-    this.client = new LabClient({ onReady: () => {}, onTick: (tick) => this.handleTick(tick) });
+    this.client = new LabClient({ onReady: () => {}, onTick: (tick) => this.handleTick(tick), onLaunchResult: (isAccepted) => this.emit('launch', isAccepted) });
   }
 
   on(eventName, listener) {
@@ -30,6 +31,9 @@ export class LabSession {
   }
 
   configure(topologyDefinition, settings) {
+    if (this.isAdvancing) {
+      this.setRunning(false);
+    }
     this.settings = structuredClone(settings);
     this.lastSettingsVersion = -1;
     this.latestSnapshot = null;
@@ -51,12 +55,36 @@ export class LabSession {
 
   setRunning(shouldRun) {
     this.isRunning = shouldRun;
+    this.isAdvancing = false;
     if (shouldRun) {
       this.client.start();
     } else {
       this.client.pause();
     }
     this.emit('running', shouldRun);
+  }
+
+  // Plays until the next stage of the guided journey; the engine chooses the speed and stops by itself
+  advanceStage() {
+    this.isRunning = true;
+    this.isAdvancing = true;
+    this.client.advanceStage();
+    this.emit('running', true);
+  }
+
+  finishAdvancing(stageOutcome) {
+    this.isRunning = false;
+    this.isAdvancing = false;
+    this.emit('running', false);
+    this.emit('stage', stageOutcome);
+  }
+
+  launchDeployment(imageId, nodeId) {
+    this.client.launchDeployment(imageId, nodeId);
+  }
+
+  crashContainer(podId) {
+    this.client.crashContainer(podId);
   }
 
   setSpeed(simulatedSecondsPerRealSecond) {
@@ -77,9 +105,18 @@ export class LabSession {
       return;
     }
     this.emit('tick', tick);
-    if (!tick.snapshot) {
-      return;
+    if (tick.playbackSpeed && this.isAdvancing) {
+      this.emit('playback', tick.playbackSpeed);
     }
+    if (tick.snapshot) {
+      this.handleSnapshot(tick);
+    }
+    if (tick.stageOutcome) {
+      this.finishAdvancing(tick.stageOutcome);
+    }
+  }
+
+  handleSnapshot(tick) {
     this.latestSnapshot = tick.snapshot;
     // Agents and the controller also change settings: the page follows the engine's version
     if (tick.snapshot.settingsVersion !== this.lastSettingsVersion) {
