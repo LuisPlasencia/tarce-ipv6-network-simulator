@@ -1,6 +1,6 @@
 import { tr } from '../../i18n/language.js';
 import { createElement } from './domHelpers.js';
-import { formatInteger, formatPercent, shortHash, splitLeadingZeros } from './blockchainFormat.js';
+import { formatInteger, shortHash, splitLeadingZeros } from './blockchainFormat.js';
 import { syncKeyedChildren } from './keyedList.js';
 
 const MEMPOOL_CHIPS_SHOWN = 8;
@@ -71,13 +71,10 @@ export class BlockBuilderView {
     this.candidateMore = createElement('p', 'panel-hint candidate-more');
     this.coinbaseChip = createElement('li', 'tx-chip coinbase-chip');
     this.candidateHash = createElement('div', 'candidate-hash');
-    this.meterFill = createElement('span', 'mining-meter-fill');
-    const meter = createElement('div', 'mining-meter');
-    meter.appendChild(this.meterFill);
     this.candidateStatus = createElement('p', 'candidate-status');
     const attempt = createElement('div', 'candidate-attempt');
     attempt.append(this.fields.nonce, createElement('span', 'candidate-attempt-arrow', '→'), this.candidateHash);
-    this.candidateBlock.append(this.coinbaseChip, this.candidateTransactions, this.candidateMore, attempt, meter, this.candidateStatus, header);
+    this.candidateBlock.append(attempt, this.coinbaseChip, this.candidateTransactions, this.candidateMore, header, this.candidateStatus);
     this.idleNote = createElement('p', 'panel-hint builder-idle');
     const candidateColumn = createElement('div', 'builder-column builder-candidate');
     candidateColumn.append(this.candidateTitle, this.candidateBlock, this.idleNote);
@@ -107,17 +104,25 @@ export class BlockBuilderView {
     const mempoolPeerId = observedPeerId ?? ledger.focus?.peerId;
     const mempool = (observedPeerId ? ledger.mining.observedMempool : ledger.focus?.mempool) || [];
     const templateIds = new Set((ledger.mining.observed?.transactions || []).map((transaction) => transaction.txid));
-    this.mempoolTitle.textContent = mempoolPeerId ? tr(`Mempool de ${mempoolPeerId}: los pagos que esperan`, `Mempool of ${mempoolPeerId}: the payments waiting`) : 'Mempool';
-    const entries = withPaymentFirst(mempool.slice().sort((first, second) => second.fee - first.fee), paymentTxid);
-    syncKeyedChildren(this.mempoolList, entries.slice(0, MEMPOOL_CHIPS_SHOWN), {
+    // The ones already picked are shown inside the candidate block
+    const waiting = mempool.filter((entry) => !templateIds.has(entry.txid)).sort((first, second) => second.fee - first.fee);
+    const pickedCount = mempool.length - waiting.length;
+    this.mempoolTitle.textContent = mempoolPeerId ? tr(`Esperan en la mempool de ${mempoolPeerId}`, `Waiting in ${mempoolPeerId}'s mempool`) : 'Mempool';
+    syncKeyedChildren(this.mempoolList, withPaymentFirst(waiting, paymentTxid).slice(0, MEMPOOL_CHIPS_SHOWN), {
       keyOf: (entry) => entry.txid,
       create: createChip,
-      update: (chip, entry) => updateChip(chip, entry, ledger.coin, templateIds.has(entry.txid), entry.txid === paymentTxid)
+      update: (chip, entry) => updateChip(chip, entry, ledger.coin, false, entry.txid === paymentTxid)
     });
-    const hidden = entries.length - MEMPOOL_CHIPS_SHOWN;
-    this.mempoolNote.textContent = entries.length === 0
-      ? tr('Vacía: no hay pagos esperando.', 'Empty: no payments are waiting.')
-      : `${hidden > 0 ? tr(`y ${hidden} más. `, `and ${hidden} more. `) : ''}${tr('En amarillo, los ya elegidos (comisión más alta primero).', 'In yellow, the ones already picked (highest fee first).')}`;
+    this.mempoolTitle.hidden = waiting.length === 0;
+    this.mempoolList.hidden = waiting.length === 0;
+    this.mempoolNote.textContent = this.describeWaiting(mempoolPeerId, waiting.length, pickedCount);
+  }
+
+  describeWaiting(peerId, waitingCount, pickedCount) {
+    if (waitingCount + pickedCount === 0) return tr(`Mempool de ${peerId ?? '—'}: vacía, no hay pagos esperando.`, `Mempool of ${peerId ?? '—'}: empty, no payments are waiting.`);
+    if (waitingCount === 0) return tr(`Mempool de ${peerId}: todos sus pagos van ya en su candidato.`, `Mempool of ${peerId}: all its payments are already in its candidate.`);
+    const hidden = waitingCount - MEMPOOL_CHIPS_SHOWN;
+    return `${hidden > 0 ? tr(`y ${hidden} más. `, `and ${hidden} more. `) : ''}${tr('Entran en el bloque por orden de comisión, 8 como mucho.', 'They enter the block in order of fee, 8 at most.')}`;
   }
 
   renderCandidate(snapshot) {
@@ -140,7 +145,7 @@ export class BlockBuilderView {
       return;
     }
     this.updateStatus(ledger, observed);
-    this.candidateTitle.textContent = tr(`Bloque candidato #${observed.height} de ${observed.peerId}`, `Candidate block #${observed.height} of ${observed.peerId}`);
+    this.candidateTitle.textContent = tr(`Por dentro: el candidato #${observed.height} de ${observed.peerId}`, `Inside: ${observed.peerId}'s candidate #${observed.height}`);
     this.fields.previous.lastChild.textContent = shortHash(observed.header.previousHash, 12);
     this.fields.merkle.lastChild.textContent = shortHash(observed.header.merkleRoot, 12);
     this.fields.bits.lastChild.textContent = `0x${observed.header.bits.toString(16)}`;
@@ -162,14 +167,11 @@ export class BlockBuilderView {
       latest ? hashLine(latest.hash) : createElement('code', 'hash-value', '…'),
       createElement('span', 'candidate-field-label', tr(`necesita ${observed.targetZeroBits} bits a cero; el mejor: ${observed.best ? observed.best.zeroBits : 0}`, `needs ${observed.targetZeroBits} zero bits; best: ${observed.best ? observed.best.zeroBits : 0}`))
     );
-    const expected = ledger.mining.difficulty.difficulty;
-    this.meterFill.style.width = `${Math.min(100, (observed.templateAttempts / expected) * 100).toFixed(1)}%`;
     const status = this.status && performance.now() - this.status.since < STATUS_SHOWN_MS ? this.status : null;
     this.candidateBlock.classList.toggle('is-sealed', status?.kind === 'sealed');
     this.candidateBlock.classList.toggle('is-lost', status?.kind === 'lost');
-    this.candidateStatus.textContent = status
-      ? status.text
-      : tr(`Probando nonces: ${formatInteger(observed.templateAttempts)} intentos (${formatPercent(observed.templateAttempts / expected)} de la media). Cada intento es un boleto de lotería.`, `Trying nonces: ${formatInteger(observed.templateAttempts)} attempts (${formatPercent(observed.templateAttempts / expected)} of the average). Every attempt is a lottery ticket.`);
+    this.candidateStatus.hidden = !status;
+    this.candidateStatus.textContent = status ? status.text : '';
   }
 
   // When the candidate's height moves on, either this miner sealed the block or someone else got there first

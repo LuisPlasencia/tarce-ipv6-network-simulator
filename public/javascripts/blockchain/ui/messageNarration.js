@@ -1,5 +1,6 @@
 import { tr } from '../../i18n/language.js';
 import { formatInteger, formatNumber } from './blockchainFormat.js';
+import { LOSS_CAUSES } from '../network/messageCatalog.js';
 
 const REFUSAL_REASONS = {
   'invalid-signature': tr('la firma no corresponde a los datos', 'the signature does not match the data'),
@@ -10,8 +11,16 @@ const REFUSAL_REASONS = {
 
 const fieldOf = (entry, name) => entry.payload?.fields?.[name] ?? entry.payload?.[name];
 
+// A message to someone who is no longer there: the sender has not found out yet
+function describeLostMessage({ fromPeerId, toPeerId, lossCause }) {
+  return lossCause === LOSS_CAUSES.CRASHED
+    ? tr(`${fromPeerId} aún cree que ${toPeerId} sigue en el anillo y le escribe, pero está apagado: su router descarta el paquete y nadie contesta.`, `${fromPeerId} still thinks ${toPeerId} is on the ring and writes to it, but it is switched off: its router drops the packet and nobody answers.`)
+    : tr(`${fromPeerId} aún cree que ${toPeerId} sigue en el anillo y le escribe. El equipo está encendido, pero ya no ejecuta RedP2PAcademica: ignora el mensaje.`, `${fromPeerId} still thinks ${toPeerId} is on the ring and writes to it. The terminal is on but no longer runs RedP2PAcademica: it ignores the message.`);
+}
+
 // One sentence per message type: what is being sent and why
 export function describeMessage(entry) {
+  if (entry.lossCause) return describeLostMessage(entry);
   const from = entry.fromPeerId;
   const to = entry.toPeerId;
   const payload = entry.payload || {};
@@ -64,8 +73,12 @@ export function describeEvent(event) {
   const peer = event.peerId;
   switch (event.kind) {
     case 'join': return tr(`${peer} arranca RedP2PAcademica y busca su sitio en el anillo.`, `${peer} starts RedP2PAcademica and looks for its place on the ring.`);
-    case 'leave': return tr(`${peer} sale del anillo avisando a sus vecinos.`, `${peer} leaves the ring and tells its neighbours.`);
-    case 'fail': return tr(`${peer} falla sin avisar: sus vecinos lo descubrirán cuando no responda.`, `${peer} fails without warning: its neighbours will find out when it stops answering.`);
+    case 'leave': return tr(`${peer} sale del anillo por las buenas: avisa a sus vecinos con LEAVE para que lo reparen ya. El equipo sigue encendido.`, `${peer} leaves the ring politely: it tells its neighbours with LEAVE so that they repair it at once. The terminal stays on.`);
+    case 'fail': return tr(`${peer} se apaga de golpe: no avisa a nadie, no envía nada más, y sus vecinos aún creen que está ahí.`, `${peer} goes down suddenly: it warns nobody, sends nothing more, and its neighbours still think it is there.`);
+    case 'silence': return tr(`${peer} se cansa de esperar a ${event.lostPeerId} (${formatNumber(event.seconds, 1)} s después de irse) y lo borra de sus tablas.`, `${peer} gives up waiting for ${event.lostPeerId} (${formatNumber(event.seconds, 1)} s after it went) and deletes it from its tables.`);
+    case 'forgotten': return event.isFailure
+      ? tr(`Nadie en el anillo recuerda ya a ${peer}: descubrir el fallo por su cuenta les ha costado ${formatNumber(event.seconds, 1)} s.`, `Nobody on the ring remembers ${peer} any more: finding out about the failure by themselves took them ${formatNumber(event.seconds, 1)} s.`)
+      : tr(`Nadie en el anillo recuerda ya a ${peer}, ${formatNumber(event.seconds, 1)} s después de despedirse.`, `Nobody on the ring remembers ${peer} any more, ${formatNumber(event.seconds, 1)} s after it said goodbye.`);
     case 'lookup': return tr(`${peer} empieza a buscar la clave «${event.keyLabel}» (#${event.key}).`, `${peer} starts looking up key “${event.keyLabel}” (#${event.key}).`);
     case 'lookup-done': return event.isCorrect
       ? tr(`La búsqueda de «${event.keyLabel}» termina en ${event.ownerPeerId} tras ${event.hopCount} saltos del overlay: es el dueño correcto.`, `The lookup of “${event.keyLabel}” ends at ${event.ownerPeerId} after ${event.hopCount} overlay hops: the right owner.`)

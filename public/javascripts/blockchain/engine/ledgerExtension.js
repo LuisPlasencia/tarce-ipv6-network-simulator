@@ -51,6 +51,7 @@ class LedgerExtension {
     this.walletService = new WalletService({ wallets: this.wallets, peerNetwork, ledgerPeers: this.ledgerPeers, relay: this.relay, gateway: this.gateway, tracker: this.tracker, scheduler });
     this.generator = new TransactionGenerator({
       scheduler, random, walletService: this.walletService, wallets: this.wallets, terminalIds, referenceState: () => this.referenceState(),
+      isTerminalUp: (terminalId) => peerNetwork.isTerminalUp(terminalId),
       paymentTerminalIds: () => (this.walletService.lastSigned ? [this.walletService.lastSigned.terminalId, ...this.walletService.lastSigned.recipientIds] : []),
       reservedTerminalIds: settings.attack ? [settings.attack.attackerPeerId, settings.attack.accompliceTerminalId] : []
     });

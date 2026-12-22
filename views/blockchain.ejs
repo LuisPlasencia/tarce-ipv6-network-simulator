@@ -48,6 +48,7 @@
                 </div>
                 <div class="build-pane" data-blockchain-feature="ledger-view">
                   <section id="payment-wallets" class="payment-wallets" aria-label="<%= tr('Monederos', 'Wallets') %>"></section>
+                  <section id="mining-race" class="mining-race" aria-label="<%= tr('Carrera de mineros', 'Miner race') %>" hidden></section>
                   <section id="block-builder" class="block-builder" data-blockchain-feature="block-builder" aria-label="<%= tr('Construcción de bloques', 'Block building') %>"></section>
                 </div>
               </div>
@@ -66,6 +67,8 @@
             <li><span class="legend-dot legend-peer"></span><%= tr('Peer en el anillo', 'Peer on the ring') %></li>
             <li data-blockchain-feature="block-builder"><span class="legend-dot legend-miner"></span><%= tr('Minero', 'Miner') %></li>
             <li><span class="legend-dot legend-joining"></span><%= tr('Uniéndose', 'Joining') %></li>
+            <li><span class="legend-dot legend-off-ring"></span><%= tr('Fuera del anillo, encendido', 'Off the ring, on') %></li>
+            <li><span class="legend-dot legend-crashed" aria-hidden="true">×</span><%= tr('Apagado (ha fallado)', 'Switched off (it failed)') %></li>
             <li><span class="legend-line legend-finger"></span><%= tr('Fingers del peer elegido', 'Fingers of the chosen peer') %></li>
             <li><span class="legend-line legend-successor"></span><%= tr('Sucesor', 'Successor') %> / <span class="legend-line legend-predecessor"></span><%= tr('predecesor', 'predecessor') %></li>
             <li><span class="legend-line legend-lookup"></span><%= tr('Última búsqueda', 'Latest lookup') %></li>
@@ -75,6 +78,7 @@
             <li><span class="role-icon role-icon-miner" aria-hidden="true"></span><%= tr('Minero: propone bloques y cobra por ellos', 'Miner: proposes blocks and is paid for them') %></li>
             <li><span class="role-icon role-icon-full-node" aria-hidden="true"></span><%= tr('Nodo completo: valida y guarda toda la cadena', 'Full node: validates and keeps the whole chain') %></li>
             <li><span class="role-icon role-icon-light-client" aria-hidden="true"></span><%= tr('Cliente ligero: solo envía pagos', 'Light client: only sends payments') %></li>
+            <li><span class="role-icon role-icon-crashed" aria-hidden="true"></span><%= tr('Apagado: ha fallado y no hace nada', 'Switched off: it failed and does nothing') %></li>
             <li><span class="role-halo role-halo-adopted" aria-hidden="true"></span><%= tr('Acaba de validar y añadir un bloque', 'Has just validated and added a block') %></li>
             <li><span class="role-halo role-halo-dashed" aria-hidden="true"></span><%= tr('Borde discontinuo: le falta el último bloque', 'Dashed border: missing the latest block') %></li>
             <li><%= tr('Debajo de cada equipo, su saldo en TRC', 'Under each terminal, its balance in TRC') %></li>
@@ -226,6 +230,7 @@
 
           <div id="peers-panel" role="tabpanel" aria-labelledby="peers-tab" class="control-panel" hidden>
             <p class="panel-hint"><%= tr('Cada equipo terminal puede ejecutar RedP2PAcademica. Ordenados por su identificador en el anillo.', 'Each end terminal can run RedP2PAcademica. Sorted by their identifier on the ring.') %></p>
+            <p class="panel-hint" data-blockchain-feature="membership"><strong><%= tr('Salir', 'Leave') %></strong>: <%= tr('cierra la aplicación y avisa a sus vecinos; el equipo sigue encendido.', 'closes the application and tells its neighbours; the terminal stays on.') %> <strong><%= tr('Fallar', 'Fail') %></strong>: <%= tr('se apaga de golpe, sin avisar; los demás lo descubren cuando no contesta.', 'goes down suddenly, with no warning; the others find out when it does not answer.') %></p>
             <ul id="peer-list" class="peer-list"></ul>
             <fieldset class="population-fieldset" data-blockchain-feature="churn">
               <legend><%= tr('Churn automático', 'Automatic churn') %></legend>

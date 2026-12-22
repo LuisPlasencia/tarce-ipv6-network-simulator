@@ -1,7 +1,7 @@
 export const FILTER_MODES = { ALL: 'all', PAYMENT: 'payment', NODE: 'node' };
 export const MESSAGE_FLOWS = { IN: 'in', OUT: 'out' };
 
-const EVENT_NODE_FIELDS = ['peerId', 'clientId', 'ownerPeerId'];
+const EVENT_NODE_FIELDS = ['peerId', 'clientId', 'ownerPeerId', 'lostPeerId'];
 
 // What the student wants to see: everything, only the user's payment, or only what one node sends and receives.
 // It applies alike to the packets on the graph, the narrator and "Step"

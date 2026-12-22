@@ -165,7 +165,14 @@ export class ChordRingView {
       label.appendChild(createSvgElement('tspan', { x: labelPoint.x, dy: 11, class: 'ring-peer-id' }, `#${peer.chordId}`));
       group.appendChild(label);
     }
-    group.appendChild(createSvgElement('title', {}, `${peer.peerId} · ID ${peer.chordId}${peer.isOnline ? '' : ` · ${tr('desconectado', 'offline')}`}`));
+    if (peer.isCrashed) {
+      const arm = PEER_RADIUS * 0.55;
+      group.appendChild(createSvgElement('path', {
+        d: `M ${point.x - arm} ${point.y - arm} L ${point.x + arm} ${point.y + arm} M ${point.x + arm} ${point.y - arm} L ${point.x - arm} ${point.y + arm}`, stroke: COLORS.attacker, 'stroke-width': 2.5
+      }));
+    }
+    const absence = peer.isCrashed ? tr('apagado', 'switched off') : tr('fuera del anillo', 'off the ring');
+    group.appendChild(createSvgElement('title', {}, `${peer.peerId} · ID ${peer.chordId}${peer.isOnline ? '' : ` · ${absence}`}`));
     if (peer.isOnline) {
       group.addEventListener('click', () => this.onPeerSelected(peer.peerId));
       group.addEventListener('keydown', (event) => {

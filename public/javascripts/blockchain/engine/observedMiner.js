@@ -23,6 +23,7 @@ export class ObservedMiner {
     this.template = null;
     this.isSolutionPending = false;
     this.fractionalAttempts = 0;
+    this.roundAttempts = 0;
     this.recentAttempts = [];
   }
 
@@ -51,6 +52,7 @@ export class ObservedMiner {
       const hashBytes = this.hashWithNonce(nonce);
       this.templateAttempts += 1;
       this.totalAttempts += 1;
+      this.roundAttempts += 1;
       const zeroBits = countLeadingZeroBits(hashBytes);
       if (!this.best || zeroBits > this.best.zeroBits) {
         this.best = { nonce, hash: bytesToHex(hashBytes), zeroBits };
@@ -75,7 +77,7 @@ export class ObservedMiner {
     this.isSolutionPending = true;
     const generation = this.generation;
     const template = this.template;
-    const attempts = this.templateAttempts;
+    const attempts = this.roundAttempts;
     this.scheduler.scheduleAt(solvedAt, () => {
       if (generation === this.generation) {
         this.onSolved(template, { nonce, hash, attempts, foundAt: solvedAt });

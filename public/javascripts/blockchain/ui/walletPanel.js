@@ -3,6 +3,7 @@ import { createElement, createSelectOption } from './domHelpers.js';
 import { formatCoins, shortHash } from './blockchainFormat.js';
 
 function describeRole(peer) {
+  if (peer?.isCrashed) return tr('apagado', 'switched off');
   return peer?.isOnline ? tr('peer', 'peer') : tr('cliente ligero', 'light client');
 }
 
@@ -62,11 +63,12 @@ export class WalletPanel {
   render(snapshot) {
     const ledger = snapshot.ledger;
     const peerById = new Map(snapshot.peers.map((peer) => [peer.peerId, peer]));
-    const roleSignature = snapshot.peers.map((peer) => `${peer.peerId}${peer.isOnline ? '+' : '-'}`).join(',');
+    const roleSignature = snapshot.peers.map((peer) => `${peer.peerId}${peer.isOnline ? '+' : '-'}${peer.isCrashed ? 'x' : ''}`).join(',');
     if (roleSignature !== this.roleSignature) {
       this.roleSignature = roleSignature;
       this.fillTerminalSelect(this.fromSelect, ledger.wallets, peerById, 'ET4');
       this.fillTerminalSelect(this.toSelect, ledger.wallets, peerById, 'ET7');
+      this.skipCrashedPayer(peerById);
       this.avoidSelfPayment();
     }
     const account = ledger.focus?.accounts.find((candidate) => candidate.terminalId === this.fromSelect.value);
@@ -76,6 +78,14 @@ export class WalletPanel {
     if (ledger.lastSigned && ledger.lastSigned.txid !== this.renderedSignatureTxid) {
       this.renderedSignatureTxid = ledger.lastSigned.txid;
       this.renderSignature(ledger.lastSigned, ledger.coin);
+    }
+  }
+
+  // A terminal that is switched off cannot sign or send anything, but it can still be paid
+  skipCrashedPayer(peerById) {
+    for (const option of this.fromSelect.options) option.disabled = Boolean(peerById.get(option.value)?.isCrashed);
+    if (this.fromSelect.selectedOptions[0]?.disabled) {
+      this.fromSelect.value = [...this.fromSelect.options].find((option) => !option.disabled)?.value ?? '';
     }
   }
 

@@ -2,6 +2,7 @@ import { SeededRandom } from '../../shared/seededRandom.js';
 import { Scheduler } from './scheduler.js';
 import { PeerNetwork } from './peerNetwork.js';
 import { ChurnController } from './churnController.js';
+import { DepartureWatcher } from './departureWatcher.js';
 import { computeKeyChordId, RING_SIZE } from '../chord/chordIdentifiers.js';
 import { measureRingHealth } from '../chord/ringInspector.js';
 
@@ -30,6 +31,14 @@ export class BlockchainEngine {
       peerNetwork: this.peerNetwork,
       onChurn: ({ kind, peerId }) => this.recordEvent(kind, { peerId })
     });
+    this.departures = new DepartureWatcher({
+      scheduler: this.scheduler,
+      peerNetwork: this.peerNetwork,
+      onNoticed: ({ askerPeerId, silentPeerId, seconds }) => this.recordEvent('silence', { peerId: askerPeerId, lostPeerId: silentPeerId, seconds }),
+      onForgotten: ({ peerId, isFailure, seconds }) => this.recordEvent('forgotten', { peerId, isFailure, seconds })
+    });
+    this.peerNetwork.onDeparture = (peerId, isFailure) => this.departures.watch(peerId, isFailure);
+    this.peerNetwork.onSilence = (askerPeerId, silentPeerId) => this.departures.noteSilence(askerPeerId, silentPeerId);
     if (settings.latencyScale) {
       this.peerNetwork.transport.setLatencyScale(settings.latencyScale);
     }
@@ -139,6 +148,7 @@ export class BlockchainEngine {
           prefix: terminal.prefix,
           chordId: network.chordIdOf(terminal),
           isOnline,
+          isCrashed: !network.isTerminalUp(terminal.id),
           state: isOnline && node ? node.describe() : null
         };
       }),

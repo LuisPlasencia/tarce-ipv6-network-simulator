@@ -4,7 +4,7 @@ import { buildIdealRing, computeIdealState, idealOwnerOfKey } from '../chord/rin
 import { IpTransport } from '../network/ipTransport.js';
 import { HostAwareTransport } from '../network/hostAwareTransport.js';
 import { QuicSessions } from '../network/quicSessions.js';
-import { categorizeMessage, payloadBytes, MESSAGE_TYPES, TRANSPORT_OVERHEAD_BYTES, LONG_HEADER_OVERHEAD_BYTES } from '../network/messageCatalog.js';
+import { categorizeMessage, payloadBytes, LOSS_CAUSES, MESSAGE_TYPES, TRANSPORT_OVERHEAD_BYTES, LONG_HEADER_OVERHEAD_BYTES } from '../network/messageCatalog.js';
 import { MessageLog } from './messageLog.js';
 
 const MINIMUM_FAILURE_DETECTION_SECONDS = 0.3;
@@ -38,6 +38,7 @@ export class PeerNetwork {
     this.terminals = topologyDefinition.nodes.filter((node) => node.type === 'terminal');
     this.chordNodes = new Map();
     this.onlinePeerIds = new Set();
+    this.crashedPeerIds = new Set();
     this.generationByPeer = new Map();
     this.handshakeReadyAt = new Map();
     this.pendingTransmissions = [];
@@ -84,8 +85,14 @@ export class PeerNetwork {
     return this.onlinePeerIds.has(peerId);
   }
 
+  // A peer that fails is a terminal that is switched off: unlike one that leaves the ring, it does nothing at all
+  isTerminalUp(peerId) {
+    return !this.crashedPeerIds.has(peerId);
+  }
+
   // A terminal without the P2P application can still use BLKacademica as a light client over HTTP/3
   isEndpointUp(peerId, type, role) {
+    if (!this.isTerminalUp(peerId)) return false;
     return MESSAGE_TYPES[type]?.lightClientEnd === role || this.isOnline(peerId);
   }
 
@@ -98,6 +105,7 @@ export class PeerNetwork {
     this.chordNodes.set(terminal.id, node);
     this.generationByPeer.set(terminal.id, (this.generationByPeer.get(terminal.id) || 0) + 1);
     this.onlinePeerIds.add(terminal.id);
+    this.crashedPeerIds.delete(terminal.id);
     return node;
   }
 
@@ -136,6 +144,7 @@ export class PeerNetwork {
     }
     node.leave();
     this.goOffline(peerId);
+    this.onDeparture?.(peerId, false);
     return true;
   }
 
@@ -143,7 +152,9 @@ export class PeerNetwork {
     if (!this.isOnline(peerId)) {
       return false;
     }
+    this.crashedPeerIds.add(peerId);
     this.goOffline(peerId);
+    this.onDeparture?.(peerId, true);
     return true;
   }
 
@@ -260,7 +271,8 @@ export class PeerNetwork {
       nodePath: delivery.nodePath,
       hopDelaysMs: delivery.hopDelaysMs,
       routerHops: delivery.routerHops,
-      lost: !isDestinationOnline
+      lost: !isDestinationOnline,
+      lossCause: isDestinationOnline ? null : this.lossCauseOf(toPeerId)
     });
     this.countMessage(category, bytes);
     this.recordOverlayHop(type, payload, fromPeerId, toPeerId, delivery);
@@ -288,7 +300,8 @@ export class PeerNetwork {
     const outward = this.transport.describeDelivery(fromPeerId, toPeerId, initialBytes);
     const initialEntry = this.log.add({
       time: now, fromPeerId, toPeerId, type: 'QUIC_INITIAL', category: 'transport', bytes: initialBytes,
-      payload: {}, nodePath: outward.nodePath, hopDelaysMs: outward.hopDelaysMs, routerHops: outward.routerHops, lost: !isDestinationUp()
+      payload: {}, nodePath: outward.nodePath, hopDelaysMs: outward.hopDelaysMs, routerHops: outward.routerHops, lost: !isDestinationUp(),
+      lossCause: isDestinationUp() ? null : this.lossCauseOf(toPeerId)
     });
     this.countMessage('transport', initialBytes);
     this.queueTransmission(initialEntry, 0);
@@ -313,6 +326,10 @@ export class PeerNetwork {
     return establishedAt;
   }
 
+  lossCauseOf(peerId) {
+    return this.isTerminalUp(peerId) ? LOSS_CAUSES.LEFT : LOSS_CAUSES.CRASHED;
+  }
+
   // QUIC only notices a dead peer when its probe timeouts expire (a few RTTs without acknowledgement)
   scheduleFailure(fromPeerId, toPeerId, onFailure, type) {
     if (!onFailure) {
@@ -322,6 +339,7 @@ export class PeerNetwork {
     const generation = this.generationByPeer.get(fromPeerId);
     this.scheduler.schedule(Math.max(MINIMUM_FAILURE_DETECTION_SECONDS, PROBE_TIMEOUT_RTT_FACTOR * roundTrip), () => {
       if (this.isEndpointUp(fromPeerId, type, 'from') && this.generationByPeer.get(fromPeerId) === generation) {
+        this.onSilence?.(fromPeerId, toPeerId);
         onFailure();
       }
     });
@@ -363,6 +381,8 @@ export class PeerNetwork {
     if (this.pendingTransmissions.length >= MAXIMUM_PENDING_TRANSMISSIONS || entry.nodePath.length < 2) {
       return;
     }
+    // Nobody answers at the address of a switched-off terminal, so its router drops the packet: it never arrives
+    const reachedHops = entry.lossCause === LOSS_CAUSES.CRASHED ? entry.nodePath.length - 1 : entry.nodePath.length;
     this.pendingTransmissions.push({
       messageId: entry.messageId,
       type: entry.type,
@@ -371,9 +391,10 @@ export class PeerNetwork {
       fromPeerId: entry.fromPeerId,
       toPeerId: entry.toPeerId,
       bytes: entry.bytes,
-      nodePath: entry.nodePath,
-      hopDelaysMs: entry.hopDelaysMs,
+      nodePath: entry.nodePath.slice(0, reachedHops),
+      hopDelaysMs: entry.hopDelaysMs.slice(0, reachedHops - 1),
       dropped: entry.lost,
+      lossCause: entry.lossCause ?? null,
       startDelaySeconds
     });
   }

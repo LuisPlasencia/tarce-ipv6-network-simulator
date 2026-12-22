@@ -57,7 +57,8 @@ export class PaymentJourneyView {
       this.txid = journey.txid;
       this.focusedStage = isRunning ? null : PAYMENT_STAGES.SIGNED;
     }
-    this.stages = describeJourneyStages(journey, ledger.coin);
+    const candidateMinerIds = ledger.mining.miners.filter((miner) => miner.includesPayment).map((miner) => miner.peerId);
+    this.stages = describeJourneyStages(journey, ledger.coin, candidateMinerIds);
     this.summary.textContent = `${journey.fromTerminalId} → ${journey.toTerminalId}: ${formatInteger(journey.amount)} ${ledger.coin} + ${journey.fee}`;
     for (const stage of this.stages) this.updateButton(this.buttonByStage.get(stage.key), stage);
     this.renderDetail();

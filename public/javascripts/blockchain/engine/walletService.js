@@ -59,6 +59,7 @@ export class WalletService {
   }
 
   send({ fromTerminalId, toTerminalId, amount, fee, tamper = false, kind = 'user' }) {
+    if (!this.peerNetwork.isTerminalUp(fromTerminalId)) return null;
     const gateways = this.gateway.rankGateways(fromTerminalId);
     const isOwnPeer = this.runsJoinedPeer(fromTerminalId) && !tamper;
     const gatewayPeerId = isOwnPeer ? null : gateways[0]?.peerId;
@@ -82,6 +83,7 @@ export class WalletService {
   // Two transactions with the same nonce to different recipients, handed at the same time to two peers far from each
   // other but at a similar distance from the sender, so that each one reaches part of the network first
   doubleSpend({ fromTerminalId, firstRecipientId, secondRecipientId, amount, fee }) {
+    if (!this.peerNetwork.isTerminalUp(fromTerminalId)) return null;
     const gateways = this.gateway.rankGateways(fromTerminalId);
     if (gateways.length < 2) return null;
     const transport = this.peerNetwork.transport;

@@ -49,20 +49,22 @@ export class PaymentWalletsView {
 
   updateMinerCard(ledger, journey, balanceByTerminal) {
     const block = journey.inclusion.block;
-    const observed = ledger.mining.observed;
-    this.cards[2].hidden = !journey.hasMining || (!block && !observed?.isActive);
-    if (this.cards[2].hidden) return;
-    const minedBlock = block && ledger.blocks.find((candidate) => candidate.hash === block.hash);
-    const change = block
-      ? { text: `+${formatInteger(minedBlock ? minedBlock.reward + minedBlock.fees : block.reward)} ${tr('ganado', 'earned')}`, state: 'in' }
-      : { text: tr(`+${formatInteger(observed.coinbaseAmount ?? 0)} si gana`, `+${formatInteger(observed.coinbaseAmount ?? 0)} if it wins`), state: 'pending' };
-    this.updateCard(this.cards[2], tr('Mina', 'Miner'), block ? block.minerPeerId : observed.peerId, balanceByTerminal, change);
+    this.cards[2].hidden = !journey.hasMining;
+    if (!journey.hasMining) return;
+    if (!block) {
+      this.updateCard(this.cards[2], tr('Mina:', 'Miner:'), tr('quien gane', 'whoever wins'), balanceByTerminal, { text: tr(`+${ledger.parameters.reward} y comisiones`, `+${ledger.parameters.reward} and fees`), state: 'pending' });
+      return;
+    }
+    const minedBlock = ledger.blocks.find((candidate) => candidate.hash === block.hash);
+    const change = { text: `+${formatInteger(minedBlock ? minedBlock.reward + minedBlock.fees : block.reward)} ${tr('ganado', 'earned')}`, state: 'in' };
+    this.updateCard(this.cards[2], tr('Mina', 'Miner'), block.minerPeerId, balanceByTerminal, change);
   }
 
   updateCard(card, role, terminalId, balanceByTerminal, change) {
     const [roleElement, balanceElement, changeElement] = card.children;
     roleElement.textContent = `${role} ${terminalId}`;
-    const balanceText = `${formatInteger(balanceByTerminal.get(terminalId) ?? 0)} TRC`;
+    const balance = balanceByTerminal.get(terminalId);
+    const balanceText = balance === undefined ? '?' : `${formatInteger(balance)} TRC`;
     if (balanceElement.textContent !== balanceText) balanceElement.textContent = balanceText;
     changeElement.textContent = change.text;
     changeElement.className = `wallet-card-change is-${change.state}`;

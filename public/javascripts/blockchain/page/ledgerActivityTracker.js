@@ -46,6 +46,7 @@ export class LedgerActivityTracker {
     return {
       adoptedPeerIds: isFirstSnapshot ? [] : adoptedPeerIds,
       minerPeerIds: isFirstSnapshot ? [] : joinedMain.map((block) => block.minerPeerId),
+      chainedBlocks: isFirstSnapshot ? [] : joinedMain,
       balanceChanges
     };
   }

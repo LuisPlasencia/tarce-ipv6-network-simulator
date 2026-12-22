@@ -50,9 +50,13 @@ export class ChainLaneView {
     this.strip.replaceChildren();
   }
 
+  cardOf(hash) {
+    return this.strip.querySelector(`.lane-block[data-hash="${hash}"]`);
+  }
+
   render(snapshot) {
     const ledger = snapshot.ledger;
-    const onlineCount = snapshot.peers.filter((peer) => peer.isOnline && !peer.hostId).length;
+    const onlineCount = snapshot.peers.filter((peer) => peer.isOnline).length;
     const lowestHeight = Math.max(0, ledger.bestHeight - HEIGHTS_SHOWN + 1);
     const columns = [];
     for (let height = lowestHeight; height <= ledger.bestHeight; height += 1) {

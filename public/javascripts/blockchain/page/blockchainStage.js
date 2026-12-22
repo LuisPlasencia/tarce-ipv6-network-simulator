@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/language.js';
 import { TopologyView } from '../../topology/topologyView.js';
 import { PacketRenderer } from '../../visualization/packetRenderer.js';
 import { CATEGORY_COLORS } from '../network/messageCatalog.js';
@@ -8,8 +9,8 @@ import { formatInteger } from '../ui/blockchainFormat.js';
 import { NODE_ROLES } from './nodeRoles.js';
 import { MESSAGE_FLOWS } from '../engine/messageFilter.js';
 
-const PEER_STATE_CLASSES = ['peer-online', 'peer-miner', 'peer-attacker', 'peer-focus', 'role-miner', 'role-full-node', 'role-light-client', 'is-behind'];
-const ROLE_CLASSES = { [NODE_ROLES.MINER]: 'role-miner', [NODE_ROLES.FULL_NODE]: 'role-full-node', [NODE_ROLES.LIGHT_CLIENT]: 'role-light-client' };
+const PEER_STATE_CLASSES = ['peer-online', 'peer-miner', 'peer-attacker', 'peer-focus', 'role-miner', 'role-full-node', 'role-light-client', 'is-behind', 'is-crashed'];
+const ROLE_CLASSES = { [NODE_ROLES.MINER]: 'role-miner', [NODE_ROLES.FULL_NODE]: 'role-full-node', [NODE_ROLES.LIGHT_CLIENT]: 'role-light-client', [NODE_ROLES.CRASHED]: 'is-crashed' };
 const ADOPTED_FLASH_MS = 1100;
 const MINED_FLASH_MS = 1800;
 const MAXIMUM_START_DELAY_MS = 2000;
@@ -96,6 +97,7 @@ export class BlockchainStage {
       if (peer.isOnline) classes.push('peer-online');
       if (peer.isOnline && minerPeerIds.has(peer.peerId)) classes.push('peer-miner');
       if (attackerPeerIds.has(peer.peerId)) classes.push('peer-attacker');
+      if (peer.isCrashed) classes.push('is-crashed');
       if (peer.peerId === selectedPeerId) classes.push('peer-focus');
       const roleInfo = roleByTerminalId.get(peer.peerId);
       if (roleInfo) {
@@ -106,7 +108,7 @@ export class BlockchainStage {
       classesByNodeId[peer.peerId] = classes;
       annotations[peer.peerId] = {
         chordId: peer.isOnline || !roleInfo ? peer.chordId : undefined,
-        balanceText: roleInfo ? `${formatInteger(roleInfo.balance)} ${coin}` : null
+        balanceText: peer.isCrashed ? tr('apagado', 'switched off') : roleInfo ? `${formatInteger(roleInfo.balance)} ${coin}` : null
       };
     }
     this.view.setNodeStateClasses(classesByNodeId, PEER_STATE_CLASSES);

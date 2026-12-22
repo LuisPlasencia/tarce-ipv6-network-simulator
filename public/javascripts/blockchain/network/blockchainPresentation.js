@@ -11,7 +11,8 @@ function iconUrl(svgBody, strokeColor) {
 const ROLE_ICONS = {
   miner: iconUrl('<path d="M13 2 L4 14 H11 L10 22 L20 9 H13 Z" fill="#E0A100"/>', '#8A5A00'),
   fullNode: iconUrl('<rect x="5" y="2.5" width="14" height="5" rx="1"/><rect x="5" y="9.5" width="14" height="5" rx="1"/><rect x="5" y="16.5" width="14" height="5" rx="1"/>', '#1E7A55'),
-  lightClient: iconUrl('<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>', '#5B6B7C')
+  lightClient: iconUrl('<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>', '#5B6B7C'),
+  crashed: iconUrl('<path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>', '#C62828')
 };
 const ROLE_ICON_SIZE = 20;
 
@@ -37,6 +38,7 @@ export const BLOCKCHAIN_PRESENTATION = {
     { selector: 'node[type = "terminal"].role-miner[minerColor]', style: { 'border-color': 'data(minerColor)' } },
     { selector: 'node[type = "terminal"].role-full-node', style: roleIconStyle(ROLE_ICONS.fullNode) },
     { selector: 'node[type = "terminal"].role-light-client', style: { ...roleIconStyle(ROLE_ICONS.lightClient), 'border-style': 'dotted' } },
+    { selector: 'node[type = "terminal"].is-crashed', style: { ...roleIconStyle(ROLE_ICONS.crashed), 'background-color': '#D5DAE0', 'border-color': '#C62828', color: '#8E1B1B' } },
     { selector: 'node[type = "terminal"].is-behind', style: { 'border-style': 'dashed' } },
     { selector: 'node[type = "terminal"].peer-focus', style: { 'border-color': PEER_COLORS.selected, 'border-width': 4 } },
     { selector: 'node.just-adopted', style: { 'underlay-color': '#1E9E6A', 'underlay-opacity': 0.3, 'underlay-padding': 7, 'underlay-shape': 'round-rectangle' } },

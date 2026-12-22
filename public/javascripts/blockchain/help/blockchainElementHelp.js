@@ -8,6 +8,7 @@ function describeRole(roleInfo) {
   switch (roleInfo.role) {
     case 'miner': return tr('Minero: además de validar, prueba nonces para sellar el próximo bloque y cobrar la recompensa y las comisiones.', 'Miner: besides validating, it tries nonces to seal the next block and collect the reward and the fees.');
     case 'full-node': return tr('Nodo completo: comprueba cada transacción y cada bloque, guarda la cadena entera y la reenvía. No cobra nada: la red es fiable porque muchos lo hacen.', 'Full node: checks every transaction and block, keeps the whole chain and passes it on. It earns nothing: the network is trustworthy because many do it.');
+    case 'crashed': return null;
     default: return tr('Cliente ligero: solo tiene una cartera; entrega sus pagos a un peer por HTTP/3 y confía en él para saber su saldo.', 'Light client: it only has a wallet; it hands its payments to a peer over HTTP/3 and trusts it to learn its balance.');
   }
 }
@@ -23,7 +24,9 @@ export function describeBlockchainNode(node, peer, roleInfo) {
   }
   const status = peer?.isOnline
     ? tr(`Peer activo con ID ${peer.chordId} en el anillo.`, `Active peer with ID ${peer.chordId} on the ring.`)
-    : tr('Ahora no ejecuta RedP2PAcademica (no está en el anillo).', 'It is not running RedP2PAcademica now (it is not on the ring).');
+    : peer?.isCrashed
+      ? tr('Ha fallado: está apagado y no hace nada. Su saldo sigue en la cadena, porque el dinero no se guarda en el equipo.', 'It has failed: it is switched off and does nothing. Its balance is still on the chain, because the money is not stored in the terminal.')
+      : tr('Encendido, pero no ejecuta RedP2PAcademica (no está en el anillo).', 'On, but not running RedP2PAcademica (it is not on the ring).');
   return {
     title: tr(`Equipo terminal ${node.label}`, `End terminal ${node.label}`),
     fullName: `${node.address} · ${node.prefix}`,

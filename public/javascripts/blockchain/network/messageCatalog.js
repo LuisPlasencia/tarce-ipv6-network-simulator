@@ -9,6 +9,9 @@ export const MESSAGE_CATEGORIES = {
   TRANSPORT: 'transport'
 };
 
+// Why nobody answers: the terminal is switched off, or it is on but no longer runs the P2P application
+export const LOSS_CAUSES = { CRASHED: 'crashed', LEFT: 'left' };
+
 export const CATEGORY_LABELS = {
   maintenance: tr('Mantenimiento de Chord', 'Chord maintenance'),
   lookup: tr('Búsquedas Chord', 'Chord lookups'),

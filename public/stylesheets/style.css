@@ -3759,6 +3759,7 @@ body.has-immersive-lab {
 }
 
 .builder-arrow {
+  height: 14px;
   justify-self: center;
   color: #9AA9BA;
   font-size: 1.1rem;
@@ -4679,5 +4680,131 @@ body.has-immersive-lab {
 }
 
 .lane-block-summary > :empty {
+  display: none;
+}
+
+/* Terminals that are off the ring, and those that are switched off */
+.legend-off-ring { background: #D5DCE4; }
+
+.legend-crashed {
+  background: #D5DCE4;
+  color: #C62828;
+  font-weight: 700;
+  line-height: 0.8;
+  text-align: center;
+}
+
+.role-icon-crashed {
+  border-color: #C62828;
+  background-color: #D5DAE0;
+  background-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23C62828%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M12%203v9%22/%3E%3Cpath%20d%3D%22M6.5%206.5a8%208%200%201%200%2011%200%22/%3E%3C/svg%3E");
+}
+
+.peer-row.is-crashed .peer-status {
+  color: #8E1B1B;
+  font-weight: 600;
+}
+
+/* Miner race: one lane per miner, all trying to seal the same block */
+.mining-race {
+  margin-bottom: 10px;
+}
+
+.mining-race .panel-hint,
+.page .mining-race .panel-hint {
+  max-width: none;
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+}
+
+.race-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.race-lane {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.race-miner {
+  padding-left: 6px;
+  border-left: 5px solid var(--miner-color);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.race-track {
+  position: relative;
+  height: 20px;
+  border-radius: 4px;
+  background: #EEF2F6;
+  overflow: hidden;
+}
+
+.race-track-fill {
+  display: block;
+  height: 100%;
+  background: var(--miner-color);
+  opacity: 0.32;
+}
+
+.race-track-label {
+  position: absolute;
+  inset: 0 6px;
+  overflow: hidden;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.race-chance {
+  color: var(--muted);
+  text-align: right;
+}
+
+.race-lane.has-payment .race-track {
+  box-shadow: inset 0 0 0 1.5px #E0A100;
+}
+
+.race-lane.is-idle { opacity: 0.55; }
+
+.race-lane.is-winner .race-track {
+  background: #FFF3CC;
+  box-shadow: inset 0 0 0 2px #E0A100;
+  font-weight: 700;
+  animation: builder-seal 0.8s ease-out;
+}
+
+.race-lane.is-beaten .race-track {
+  background: #FCEBEB;
+  color: #8E1B1B;
+}
+
+/* The sealed block on its way to the chain */
+.block-flight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 6;
+  padding: 6px 12px;
+  border: 2px solid var(--miner-color);
+  border-left-width: 7px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(27, 42, 58, 0.3);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.tx-chips[hidden],
+.builder-title[hidden] {
   display: none;
 }

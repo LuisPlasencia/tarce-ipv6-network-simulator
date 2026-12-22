@@ -144,7 +144,12 @@ function describeForks(ledger, bestTip) {
 
 function describeMining(ledger, bestTip) {
   const mining = ledger.mining.describe();
-  const miners = ledger.attack ? [...mining.miners, ledger.attack.describeMiner()] : mining.miners;
+  const paymentTxid = ledger.walletService.lastSigned?.txid;
+  const honestMiners = mining.miners.map((miner) => {
+    const candidate = miner.isActive ? ledger.mining.describeCandidate(miner.peerId) : null;
+    return { ...miner, candidateHeight: candidate?.height ?? null, includesPayment: Boolean(paymentTxid && candidate?.txids.includes(paymentTxid)) };
+  });
+  const miners = ledger.attack ? [...honestMiners, ledger.attack.describeMiner()] : honestMiners;
   const terminalOf = (address) => ledger.wallets.terminalOf(address);
   const observed = mining.observed?.transactions
     ? { ...mining.observed, transactions: mining.observed.transactions.map((transaction) => ({ ...transaction, fromTerminalId: terminalOf(transaction.from), toTerminalId: terminalOf(transaction.to) })) }

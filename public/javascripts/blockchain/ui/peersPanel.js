@@ -31,12 +31,12 @@ export class PeersPanel {
 
   render(snapshot, { allowMembership }) {
     const rows = snapshot.peers.slice().sort((first, second) => first.chordId - second.chordId).map((peer) => {
-      const row = createElement('li', `peer-row${peer.isOnline ? ' is-online' : ''}`);
+      const row = createElement('li', `peer-row${peer.isOnline ? ' is-online' : ''}${peer.isCrashed ? ' is-crashed' : ''}`);
       const name = createButton(`${peer.peerId} · #${peer.chordId}`, 'peer-name', () => this.onPeerSelected(peer.peerId));
       name.disabled = !peer.isOnline;
       const status = createElement('span', 'peer-status', peer.isOnline
         ? (peer.state?.isJoined ? tr('en el anillo', 'on the ring') : tr('uniéndose…', 'joining…'))
-        : tr('desconectado', 'offline'));
+        : (peer.isCrashed ? tr('apagado', 'switched off') : tr('fuera, encendido', 'off the ring, on')));
       row.append(name, status);
       if (allowMembership) {
         const actions = createElement('span', 'peer-actions');
@@ -46,7 +46,7 @@ export class PeersPanel {
             createButton(tr('Fallar', 'Fail'), 'tool-button tool-button-danger', () => this.onCommand({ action: 'fail', peerId: peer.peerId }))
           );
         } else {
-          actions.append(createButton(tr('Unir', 'Join'), 'tool-button', () => this.onCommand({ action: 'join', peerId: peer.peerId })));
+          actions.append(createButton(peer.isCrashed ? tr('Encender', 'Switch on') : tr('Unir', 'Join'), 'tool-button', () => this.onCommand({ action: 'join', peerId: peer.peerId })));
         }
         row.appendChild(actions);
       }

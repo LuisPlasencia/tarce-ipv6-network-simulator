@@ -367,6 +367,7 @@ public/javascripts/blockchain/    PoW blockchain over a Chord P2P network (/bloc
 │   ├── paymentStages.js          The seven stages of a payment and how far it has got
 │   ├── paymentFollower.js        Follows the latest payment: the stage of each message and which one to tell next
 │   ├── stageAdvancer.js          "Next stage": slow motion for messages, fast forward for mining, then stops
+│   ├── departureWatcher.js       Who first notices that a peer has gone and when nobody remembers it any more
 │   ├── messageFilter.js / activityReader.js  Filter (all, my payment, one node) and tagged reading of what happened
 │   └── blockchainWorker.js / blockchainClient.js  Worker and its wrapper for the page
 ├── levels/blockchainLevels.js    The six levels: settings, tabs, features and lesson
@@ -375,7 +376,8 @@ public/javascripts/blockchain/    PoW blockchain over a Chord P2P network (/bloc
 ├── page/                         Stage (graph + packets), stage controls (view switch, freeze, full screen,
 │                                 floating thumbnail), description of a frozen packet, role of each terminal
 │                                 (nodeRoles), what changed between snapshots (ledgerActivityTracker), balance
-│                                 changes rising from the nodes (moneyFlightLayer) and ?nivel= in the address
+│                                 changes rising from the nodes (moneyFlightLayer), block travelling to the chain
+│                                 (blockFlight), message filter (messageFilterBar) and ?nivel= in the address
 └── ui/                           Ring, peers, lookups, messages, metrics, wallet, mining, mempool, chain,
                                   block detail with Merkle proof, forks with histogram and attacks, narrator,
                                   block builder (mempool → candidate block), chain lane, payment journey, earnings
@@ -522,7 +524,9 @@ The document that inspired it proposed studying proof of work on top of the IPv6
 
 **Blocks, roles and coins** (levels 3–6). Above the graph, the **chain lane** shows the best chain: each block in the colour of its miner, with its transactions, what it paid (reward + fees), how many peers hold it and its confirmations; stale blocks hang below, marked as unpaid, and a dashed card is the block being mined. On the graph each terminal shows its **role** (lightning bolt: miner; stack of blocks: full node; phone: light client), its **balance** in the best tip, a dashed border while it lacks the latest block, a green halo when it validates and adopts one and a gold halo when its block enters the chain. Balance changes rise from the nodes (reward, received, paid, or reward lost to a stale block). These levels open on the Network view, with the block being built beside it.
 
-**Follow your payment** (inside the stage, in full screen too). A strip of seven stages (signed, handed over, mempools, picked, sealed, paid, confirmed) with the explanation of the chosen one. The **Send a payment / Next stage** button plays the simulation until the next stage and stops. The narrator's lines about that payment carry the number of their stage. To the right of the graph, the **wallets** of the payer, the payee and the miner, with what is pending and what has moved, and the **block builder**: the observed miner's mempool and its candidate block, with each nonce and the hash it gives. Automatic payments do not use the wallets of the followed payment, so that its balances add up at a glance. Under the stage, **Who gets paid** compares each miner's share of the hash rate with its share of the blocks and its earnings.
+**Leaving and failing are different.** *Leave* closes the application: the peer warns with `LEAVE`, the terminal stays on and, from level 3, acts as a light client. *Fail* switches the terminal off (`PeerNetwork.crashedPeerIds`): it does not send, mine, sign payments or answer HTTP/3 until "Switch on" is pressed. The others keep writing to it until their timeout expires; those messages carry a `lossCause` (`crashed` or `left`), stop at the router if the terminal is off, and the narrator explains it. The `silence` and `forgotten` events tell who notices and how long the ring takes to forget it.
+
+**Follow your payment** (inside the stage, in full screen too). A strip of seven stages (signed, handed over, mempools, picked, sealed, paid, confirmed) with the explanation of the chosen one. The **Send a payment / Next stage** button plays the simulation until the next stage and stops. The narrator's lines about that payment carry the number of their stage. To the right of the graph, the **wallets** of the payer, the payee and the miner, with what is pending and what has moved, the **race** (`miningRaceView.js`), with a lane per miner: attempts made on this block, chance of winning and whether it carries the payment; and the **block builder**: the observed miner's mempool and its candidate block, with each nonce and the hash it gives. ET3's attempts are counted; the others' are hash rate × time. Once sealed, the block flies from the winner's terminal to the chain lane (`blockFlight.js`) and the other lanes throw their candidate away. Automatic payments do not use the wallets of the followed payment, so that its balances add up at a glance. Under the stage, **Who gets paid** compares each miner's share of the hash rate with its share of the blocks and its earnings.
 
 **Observatory**: lookups, peer (finger table against the ideal), accounts and mempool, chain (block tree of the chosen peer and block detail with the 80 bytes and the Merkle proof), mining (live nonces and hashes), forks, attack, messages (every message with its IPv6, UDP, QUIC, HTTP/3 or P2P layers) and metrics.
 ---

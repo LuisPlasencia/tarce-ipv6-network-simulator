@@ -30,6 +30,8 @@ import { MinerPalette } from '../blockchain/ui/minerPalette.js';
 import { ChainLaneView } from '../blockchain/ui/chainLaneView.js';
 import { EarningsBoardView } from '../blockchain/ui/earningsBoardView.js';
 import { PaymentJourneyView } from '../blockchain/ui/paymentJourneyView.js';
+import { MiningRaceView } from '../blockchain/ui/miningRaceView.js';
+import { BlockFlight } from '../blockchain/page/blockFlight.js';
 import { PaymentWalletsView } from '../blockchain/ui/paymentWalletsView.js';
 import { stageLabel } from '../blockchain/ui/paymentStageLabels.js';
 import { MessageFilterBar } from '../blockchain/page/messageFilterBar.js';
@@ -90,6 +92,13 @@ async function initializeBlockchainPage() {
   const challengePanel = new ChallengePanel(byId('level-challenges'));
   const minerPalette = new MinerPalette();
   const chainLane = new ChainLaneView(byId('chain-lane'), { minerPalette, onBlockSelected: (hash) => openBlock(hash) });
+  const miningRace = new MiningRaceView(byId('mining-race'), { minerPalette });
+  const blockFlight = new BlockFlight({
+    stageElement: byId('blockchain-stage'),
+    topologyView: stage.view,
+    graphElement: byId('blockchain-graph'),
+    findChainCard: (hash) => chainLane.cardOf(hash)
+  });
   const earningsBoard = new EarningsBoardView(byId('earnings-board'), { minerPalette });
   const paymentJourney = new PaymentJourneyView(byId('payment-journey'));
   const paymentWallets = new PaymentWalletsView(byId('payment-wallets'));
@@ -358,6 +367,7 @@ async function initializeBlockchainPage() {
     blockBuilder.reset();
     minerPalette.reset();
     chainLane.reset();
+    miningRace.reset();
     earningsBoard.reset();
     paymentJourney.reset();
     paymentWallets.reset();
@@ -390,9 +400,9 @@ async function initializeBlockchainPage() {
     }
     if (message.snapshot) {
       session.snapshot = message.snapshot;
-      if (message.snapshot.ledger && hasLedgerView()) showLedgerActivity(message.snapshot.ledger);
       challengePanel.update(message.snapshot);
       renderSnapshot();
+      if (message.snapshot.ledger && hasLedgerView()) showLedgerActivity(message.snapshot.ledger);
     }
     if (message.stageOutcome) finishAdvancing(message.stageOutcome);
   }
@@ -401,6 +411,7 @@ async function initializeBlockchainPage() {
     const activity = ledgerActivity.update(ledger);
     stage.showActivity(activity);
     moneyFlights.show(activity.balanceChanges, ledger.coin);
+    for (const block of activity.chainedBlocks) blockFlight.launch(block, minerPalette.colorOf(block.minerPeerId));
   }
 
   function step() {
@@ -446,7 +457,11 @@ async function initializeBlockchainPage() {
       paymentWallets.render(snapshot);
       byId('advance-button').textContent = describeAdvanceButton(snapshot.followedPayment);
       byId('earnings-board').hidden = !ledger.hasMining;
-      if (ledger.hasMining) earningsBoard.render(snapshot);
+      byId('mining-race').hidden = !ledger.hasMining;
+      if (ledger.hasMining) {
+        earningsBoard.render(snapshot);
+        miningRace.render(snapshot);
+      }
     }
     ringView.render({ peers: snapshot.peers, selectedPeerId: session.selectedPeerId, lookup: latestLookup, minerPeerIds, attackerPeerIds });
     if (ledger && session.level.features.includes('block-builder')) {

@@ -25,7 +25,7 @@ export class MiningController {
 
   configure(minerSettings) {
     for (const { peerId, hashrate, isObserved } of minerSettings) {
-      this.minerByPeerId.set(peerId, { peerId, hashrate, isObserved: Boolean(isObserved), generation: 0, blocksFound: 0, wasActive: false });
+      this.minerByPeerId.set(peerId, { peerId, hashrate, isObserved: Boolean(isObserved), generation: 0, blocksFound: 0, wasActive: false, startedAt: this.scheduler.now() });
       if (isObserved) {
         this.observedMiner = new ObservedMiner({
           peerId,
@@ -67,6 +67,7 @@ export class MiningController {
   restart(miner) {
     miner.generation += 1;
     miner.wasActive = this.isActive(miner);
+    miner.startedAt = this.scheduler.now();
     if (miner.isObserved) {
       this.observedMiner.reset();
       return;
@@ -102,10 +103,25 @@ export class MiningController {
     });
   }
 
+  // Hashes tried for the current block: counted for the observed miner, hash rate × time for the others
+  attemptsOf(miner) {
+    if (!this.isActive(miner)) return 0;
+    return miner.isObserved ? this.observedMiner.roundAttempts : Math.round(miner.hashrate * (this.scheduler.now() - miner.startedAt));
+  }
+
+  // The block each miner is working on: it follows its own chain, which may lag behind the best one
+  describeCandidate(peerId) {
+    const observedTemplate = this.observedMiner?.peerId === peerId ? this.observedMiner.template : null;
+    const ledgerPeer = this.ledgerPeers.get(peerId);
+    const parentEntry = ledgerPeer.tipEntry();
+    const transactions = observedTemplate?.transactions ?? ledgerPeer.mempool.selectForBlock(parentEntry.state, MAXIMUM_BLOCK_TRANSACTIONS);
+    return { height: parentEntry.height + 1, txids: transactions.map((transaction) => transaction.txid) };
+  }
+
   mineStochastically(miner) {
     const template = this.buildTemplate(miner.peerId);
     const solution = searchNonce(template, { startNonce: Math.floor(this.random.next() * NONCE_RANGE) });
-    this.publish(miner.peerId, sealBlock(template, { ...solution, foundAt: this.scheduler.now() }));
+    this.publish(miner.peerId, sealBlock(template, { ...solution, attempts: this.attemptsOf(miner), foundAt: this.scheduler.now() }));
   }
 
   publish(peerId, block) {
@@ -124,7 +140,7 @@ export class MiningController {
 
   describe() {
     const miners = [...this.minerByPeerId.values()].map(({ peerId, hashrate, isObserved, blocksFound }) => ({
-      peerId, hashrate, isObserved, blocksFound, isActive: this.isActive(this.minerByPeerId.get(peerId))
+      peerId, hashrate, isObserved, blocksFound, isActive: this.isActive(this.minerByPeerId.get(peerId)), attempts: this.attemptsOf(this.minerByPeerId.get(peerId))
     }));
     return {
       miners,

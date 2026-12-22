@@ -27,7 +27,7 @@ function handoverStage(journey) {
   if (journey.path === 'double-spend') {
     return {
       state: STAGE_STATES.DONE,
-      title: tr('Entregado x2', 'Handed over x2'),
+      title: tr('Entregado x2', 'Delivered x2'),
       text: tr(
         `Mandas dos pagos con el mismo nonce a la vez, a ${journey.gatewayPeerIds.join(' y ')}: uno a ${journey.toTerminalId} y otro a ${journey.twin?.toTerminalId ?? '—'}. Solo uno podrá entrar en la cadena.`,
         `You send two payments with the same nonce at once, to ${journey.gatewayPeerIds.join(' and ')}: one to ${journey.toTerminalId} and another to ${journey.twin?.toTerminalId ?? '—'}. Only one can make it into the chain.`
@@ -78,7 +78,7 @@ function mempoolStage(journey, isRefused) {
   };
 }
 
-function candidateStage(journey, isRefused, lostToTwin) {
+function candidateStage(journey, isRefused, lostToTwin, candidateMinerIds) {
   const title = stageLabel(PAYMENT_STAGES.PICKED);
   if (isRefused || lostToTwin) return { state: STAGE_STATES.FAILED, title, text: tr('Nunca entrará en un bloque.', 'It will never enter a block.') };
   if (journey.inclusion.block) {
@@ -87,8 +87,8 @@ function candidateStage(journey, isRefused, lostToTwin) {
   if (!journey.hasMining) {
     return { state: STAGE_STATES.WAITING, title, text: tr('En este nivel nadie mina: se queda en las mempools sin confirmar. En el nivel 4 un minero lo metería en un bloque.', 'Nobody mines in this level: it stays in the mempools, unconfirmed. In level 4 a miner would put it in a block.') };
   }
-  if (journey.isInObservedCandidate) {
-    return { state: STAGE_STATES.ACTIVE, title, text: tr(`Está en el bloque candidato de ${journey.observedMinerPeerId}, que prueba nonces ahora mismo (míralo en «Bloque candidato»). Los demás mineros hacen lo mismo con su propio candidato.`, `It is in ${journey.observedMinerPeerId}'s candidate block, which is trying nonces right now (see it in “Candidate block”). The other miners do the same with their own candidate.`) };
+  if (candidateMinerIds.length > 0) {
+    return { state: STAGE_STATES.ACTIVE, title, text: tr(`Lo llevan en su bloque candidato ${candidateMinerIds.join(', ')}. Compiten probando nonces: el primero que acierte sella el suyo y los demás tiran el que tenían.`, `${candidateMinerIds.join(', ')} carry it in their candidate block. They compete by trying nonces: the first to succeed seals its own and the others throw theirs away.`) };
   }
   return { state: STAGE_STATES.ACTIVE, title, text: tr('Espera turno: los mineros llenan sus bloques con las comisiones más altas primero (8 por bloque).', 'Waiting its turn: miners fill their blocks with the highest fees first (8 per block).') };
 }
@@ -147,14 +147,14 @@ function balanceStage(journey, coin) {
 }
 
 // The seven stages of a payment with their state and explanation, in the order of PAYMENT_STAGES
-export function describeJourneyStages(journey, coin) {
+export function describeJourneyStages(journey, coin, candidateMinerIds) {
   const isRefused = isPaymentRefused(journey);
   const lostToTwin = hasLostToTwin(journey);
   const stages = [
     { key: PAYMENT_STAGES.SIGNED, ...signStage(journey, coin) },
     { key: PAYMENT_STAGES.HANDED_OVER, ...handoverStage(journey) },
     { key: PAYMENT_STAGES.MEMPOOLS, ...mempoolStage(journey, isRefused) },
-    { key: PAYMENT_STAGES.PICKED, ...candidateStage(journey, isRefused, lostToTwin) },
+    { key: PAYMENT_STAGES.PICKED, ...candidateStage(journey, isRefused, lostToTwin, candidateMinerIds) },
     { key: PAYMENT_STAGES.SEALED, ...minedStage(journey, coin, lostToTwin) },
     { key: PAYMENT_STAGES.PAID, ...balanceStage(journey, coin) },
     { key: PAYMENT_STAGES.CONFIRMED, ...confirmationsStage(journey) }

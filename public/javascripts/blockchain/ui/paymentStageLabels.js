@@ -3,7 +3,7 @@ import { PAYMENT_STAGES, PAYMENT_STAGE_ORDER } from '../engine/paymentStages.js'
 
 const STAGE_LABELS = {
   [PAYMENT_STAGES.SIGNED]: tr('Firmado', 'Signed'),
-  [PAYMENT_STAGES.HANDED_OVER]: tr('Entregado', 'Handed over'),
+  [PAYMENT_STAGES.HANDED_OVER]: tr('Entregado', 'Delivered'),
   [PAYMENT_STAGES.MEMPOOLS]: tr('Mempools', 'Mempools'),
   [PAYMENT_STAGES.PICKED]: tr('Elegido', 'Picked'),
   [PAYMENT_STAGES.SEALED]: tr('Sellado', 'Sealed'),
