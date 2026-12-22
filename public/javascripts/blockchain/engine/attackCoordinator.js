@@ -135,7 +135,7 @@ export class AttackCoordinator {
 
   describeMiner() {
     const miner = this.miner.describe();
-    return { peerId: miner.peerId, hashrate: miner.hashrate, isObserved: false, isAttacker: true, blocksFound: miner.blocksFound, isActive: miner.isActive };
+    return { peerId: miner.peerId, hashrate: miner.hashrate, isObserved: false, isAttacker: true, blocksFound: miner.blocksFound, isActive: miner.isActive, attempts: miner.attempts };
   }
 
   describe(bestTip) {

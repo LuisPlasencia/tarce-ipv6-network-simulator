@@ -145,11 +145,12 @@ function describeForks(ledger, bestTip) {
 function describeMining(ledger, bestTip) {
   const mining = ledger.mining.describe();
   const paymentTxid = ledger.walletService.lastSigned?.txid;
-  const honestMiners = mining.miners.map((miner) => {
-    const candidate = miner.isActive ? ledger.mining.describeCandidate(miner.peerId) : null;
-    return { ...miner, candidateHeight: candidate?.height ?? null, includesPayment: Boolean(paymentTxid && candidate?.txids.includes(paymentTxid)) };
-  });
-  const miners = ledger.attack ? [...honestMiners, ledger.attack.describeMiner()] : honestMiners;
+  const describeWork = (miner, describeCandidate) => {
+    const candidate = miner.isActive ? describeCandidate() : null;
+    return { ...miner, candidateHeight: candidate?.height ?? null, isSecret: Boolean(candidate?.isSecret), includesPayment: Boolean(paymentTxid && candidate?.txids.includes(paymentTxid)) };
+  };
+  const honestMiners = mining.miners.map((miner) => describeWork(miner, () => ledger.mining.describeCandidate(miner.peerId)));
+  const miners = ledger.attack ? [...honestMiners, describeWork(ledger.attack.describeMiner(), () => ledger.attack.miner.describeCandidate())] : honestMiners;
   const terminalOf = (address) => ledger.wallets.terminalOf(address);
   const observed = mining.observed?.transactions
     ? { ...mining.observed, transactions: mining.observed.transactions.map((transaction) => ({ ...transaction, fromTerminalId: terminalOf(transaction.from), toTerminalId: terminalOf(transaction.to) })) }

@@ -10,6 +10,8 @@ export class AttackerMiner {
     Object.assign(this, { peerId, peerNetwork, ledgerPeers, blockStore, wallets, scheduler, random, tracker, blockRelay, onBlockMined });
     this.hashrate = 0;
     this.generation = 0;
+    this.startedAt = scheduler.now();
+    this.wasActive = false;
     this.blocksFound = 0;
     this.privateEntries = [];
     this.privateTip = null;
@@ -44,7 +46,14 @@ export class AttackerMiner {
   }
 
   restart() {
+    this.startedAt = this.scheduler.now();
+    this.scheduleNextBlock();
+  }
+
+  // Redrawing the moment of its next block does not lose attempts: the process has no memory
+  scheduleNextBlock() {
     this.generation += 1;
+    this.wasActive = this.isActive();
     if (!this.isActive() || !this.strategy) return;
     const generation = this.generation;
     const difficulty = difficultyFromTarget(decodeCompactTarget(this.blockStore.nextBitsAfter(this.miningBase())));
@@ -53,9 +62,18 @@ export class AttackerMiner {
     });
   }
 
+  // Hash rate × time on the current block, like the honest miners that are not observed
+  attempts() {
+    return this.isActive() ? Math.round(this.hashrate * (this.scheduler.now() - this.startedAt)) : 0;
+  }
+
+  selectTransactions(parentEntry) {
+    return this.strategy.selectTransactions?.(parentEntry) ?? this.ledgerPeer().mempool.selectForBlock(parentEntry.state, MAXIMUM_BLOCK_TRANSACTIONS);
+  }
+
   mineBlock() {
     const parentEntry = this.miningBase();
-    const transactions = this.strategy.selectTransactions?.(parentEntry) ?? this.ledgerPeer().mempool.selectForBlock(parentEntry.state, MAXIMUM_BLOCK_TRANSACTIONS);
+    const transactions = this.selectTransactions(parentEntry);
     const template = buildBlockTemplate({
       parentEntry,
       transactions,
@@ -66,7 +84,7 @@ export class AttackerMiner {
       simulatedTime: this.scheduler.now()
     });
     const solution = searchNonce(template, { startNonce: Math.floor(this.random.next() * NONCE_RANGE) });
-    const block = sealBlock(template, { ...solution, foundAt: this.scheduler.now() });
+    const block = sealBlock(template, { ...solution, attempts: this.attempts(), foundAt: this.scheduler.now() });
     const { entry } = this.blockStore.validate(block);
     if (!entry) {
       this.restart();
@@ -121,7 +139,18 @@ export class AttackerMiner {
   }
 
   onMembershipChange() {
-    this.restart();
+    if (this.isActive() !== this.wasActive) this.restart();
+    else this.scheduleNextBlock();
+  }
+
+  // The block it is working on, which may hang from a secret branch
+  describeCandidate() {
+    const parentEntry = this.miningBase();
+    return {
+      height: parentEntry.height + 1,
+      txids: this.selectTransactions(parentEntry).map((transaction) => transaction.txid),
+      isSecret: this.privateTip !== null
+    };
   }
 
   describe() {
@@ -131,6 +160,7 @@ export class AttackerMiner {
       hashrate: this.hashrate,
       blocksFound: this.blocksFound,
       isActive: this.isActive(),
+      attempts: this.attempts(),
       strategy: this.strategy?.name ?? null,
       privateBlockCount: this.privateEntries.length,
       privateHeight: this.privateTip ? this.privateTip.height : publicTip.height,

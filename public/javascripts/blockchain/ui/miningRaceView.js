@@ -47,10 +47,11 @@ export class MiningRaceView {
         lane.style.setProperty('--miner-color', this.minerPalette.colorOf(miner.peerId));
         lane.classList.toggle('is-idle', !miner.isActive);
         lane.classList.toggle('is-winner', result?.winnerPeerId === miner.peerId);
-        lane.classList.toggle('is-beaten', Boolean(result) && miner.isActive && result.winnerPeerId !== miner.peerId);
+        lane.classList.toggle('is-beaten', Boolean(result) && miner.isActive && !miner.isSecret && result.winnerPeerId !== miner.peerId);
         lane.classList.toggle('has-payment', miner.includesPayment && !result);
         const [name, track, chance] = lane.children;
         name.textContent = miner.isObserved ? `${miner.peerId} ★` : miner.peerId;
+        name.title = miner.isAttacker ? tr('Atacante', 'Attacker') : '';
         track.firstChild.style.width = `${Math.min(100, ((miner.attempts || 0) / averageAttempts) * 100).toFixed(1)}%`;
         track.lastChild.textContent = this.describeLane(miner, result, ledger.coin);
         chance.textContent = miner.isActive ? formatPercent(miner.hashrate / networkHashrate) : '—';
@@ -70,7 +71,10 @@ export class MiningRaceView {
 
   describeLane(miner, result, coin) {
     if (!miner.isActive) return tr('parado', 'stopped');
-    if (miner.isAttacker) return tr('atacante: mina por su cuenta', 'attacker: mines on its own');
+    // A secret branch does not stop when the others find a block
+    if (miner.isSecret && result?.winnerPeerId !== miner.peerId) {
+      return tr(`${formatInteger(miner.attempts)} intentos · mina el #${miner.candidateHeight} en secreto`, `${formatInteger(miner.attempts)} attempts · mining #${miner.candidateHeight} in secret`);
+    }
     if (result) {
       return miner.peerId === result.winnerPeerId
         ? tr(`cobra +${formatInteger(result.prize)} ${coin}`, `earns +${formatInteger(result.prize)} ${coin}`)
